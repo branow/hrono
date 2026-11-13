@@ -255,7 +255,7 @@ def brief(
         "skipped_pinned": held,
     }
     if left:
-        outcome["left"] = left
+        outcome["topics_left"] = left
     tokens = spend.counts(
         [
             (w.result.usage.input_tokens, w.result.usage.output_tokens)

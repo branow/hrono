@@ -94,8 +94,22 @@ def get_job(
         typer.echo("result: none reported")
     else:
         typer.echo("result:")
+        _say_outcome(result)
         typer.echo(json.dumps(result, indent=2))
     _gate(str(job.get("status")))
+
+
+def _say_outcome(result: object) -> None:
+    """What the run did, one counted line each, as the dashboard says it.
+
+    A run that finished everything it had and one that left an item for the
+    next run are both ``succeeded``; the lines are where they differ.
+    """
+    from hrono.server import outcome
+
+    if isinstance(result, dict):
+        for line in outcome.read(result).did:
+            typer.echo(f"  {line}")
 
 
 def _gate(status: str) -> None:
@@ -145,10 +159,12 @@ def watch_job(job_id: str) -> None:
         if isinstance(progress, dict):
             shown += f"  {progress.get('done')}/{progress.get('total')}"
         typer.echo(shown)
-    if last.get("status") == "failed" and "error" not in last:
+    if last.get("status") in ("succeeded", "failed"):
         # the stream's frames carry the status only; the job holds the why
+        # and what the run did
         job = client.get(f"/jobs/{job_id}")
         last = job if isinstance(job, dict) else last
+        _say_outcome(last.get("result"))
     error = last.get("error")
     if isinstance(error, dict):
         details = error.get("details")

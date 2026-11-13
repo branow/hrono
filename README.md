@@ -140,7 +140,9 @@ the same at `/ui/guide`, with this install's numbers.
 
 Exit codes: 0 ok, 1 failure, 2 usage, 3 server unreachable or timed out,
 4 unauthorized or forbidden, 5 not found. `hrono jobs get` and `watch` exit 1
-for a job that failed or was canceled.
+for a job that failed or was canceled. Both print what a finished run did, one
+line per count (for example `1 section left for the next run, its call did not
+finish`), above the raw result.
 
 ### The export an agent reads
 

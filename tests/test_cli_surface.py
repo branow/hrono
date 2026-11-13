@@ -738,3 +738,48 @@ def test_tree_review_with_insights_off_says_so_and_queues_nothing(
     assert run.exit_code == 1
     assert "Insights is off for tree 'requests'" in run.stdout
     assert not [c for c in client.calls if c[0] == "POST"]
+
+
+def test_a_watched_job_says_what_it_left_for_the_next_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # `succeeded` alone reads the same for a run that finished everything and
+    # one that left a call's item behind; the counted lines are where they
+    # differ
+    class Streams(FakeClient):
+        def stream(self, path: str):
+            yield 'data: {"id": "j1", "status": "succeeded"}'
+
+    job = {
+        "id": "j1",
+        "op": "condense",
+        "status": "succeeded",
+        "result": {"condensed": 7, "left": 1},
+    }
+    _patch(monkeypatch, "hrono.jobs.commands", Streams(job))
+
+    run = runner.invoke(app, ["jobs", "watch", "j1"])
+
+    assert run.exit_code == 0
+    assert "7 sections condensed" in run.stdout
+    assert (
+        "1 section left for the next run, its call did not finish" in run.stdout
+    )
+
+
+def test_job_get_says_what_it_left_for_the_next_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    job = {
+        "id": "j1",
+        "op": "brief",
+        "status": "succeeded",
+        "result": {"briefed": 3, "topics_left": 2},
+    }
+    _patch(monkeypatch, "hrono.jobs.commands", FakeClient(job))
+
+    run = runner.invoke(app, ["jobs", "get", "j1"])
+
+    assert run.exit_code == 0
+    assert "3 briefs written" in run.stdout
+    assert "2 topics left for the next run" in run.stdout

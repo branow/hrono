@@ -656,7 +656,7 @@ def test_a_parent_whose_call_timed_out_is_left_for_the_next_run(
     # the first and says one was left
     outcome = brief_upper(job(), JobContext(database), client=Timeout(on=2))
 
-    assert outcome["briefed"] == 1 and outcome["left"] == 1
+    assert outcome["briefed"] == 1 and outcome["topics_left"] == 1
     resumed = FakeCompletion()
     outcome = brief_upper(job(), JobContext(database), client=resumed)
-    assert resumed.calls == 1 and "left" not in outcome
+    assert resumed.calls == 1 and "topics_left" not in outcome

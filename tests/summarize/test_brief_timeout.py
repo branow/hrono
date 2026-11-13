@@ -39,7 +39,7 @@ def test_a_real_claude_that_never_answers_leaves_every_topic_stale(
         client=ClaudeCodeClient(tmp_path / "cli", timeout=1),
     )
 
-    assert outcome["left"] == 2 and outcome["briefed"] == 0
+    assert outcome["topics_left"] == 2 and outcome["briefed"] == 0
     with database.connect() as conn:
         rows = [briefs.get(conn, node) for node in (one, two)]
     assert all(r is not None and r["stale"] == 1 for r in rows)
@@ -54,4 +54,4 @@ def test_a_real_claude_that_never_answers_leaves_every_topic_stale(
         client=ClaudeCodeClient(tmp_path / "cli"),
     )
 
-    assert outcome["briefed"] == 2 and "left" not in outcome
+    assert outcome["briefed"] == 2 and "topics_left" not in outcome
