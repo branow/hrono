@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from hrono.auth.users import create_user
 from hrono.crypto.masterkey import reconcile
 from hrono.db.database import Database, open_database
+from hrono.jobs import store
 from hrono.jobs.ops import JobContext
 from hrono.jobs.worker import enqueue
 from hrono.llm.client import (
@@ -62,6 +63,8 @@ def built(
 ) -> tuple[str, Reporting]:
     """A REAL multi-stage run — maintain, through the ledger's own writer."""
     run_id = enqueue(database, "maintain", {}, tree="default", started_by="ana")
+    with database.write() as conn:  # claimed, as the worker runs it
+        store.claim_next(conn, datetime.now(UTC).isoformat())
     context = job_context(database, tmp_path)
     maintain(
         job(),
