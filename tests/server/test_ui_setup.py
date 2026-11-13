@@ -394,7 +394,7 @@ def test_a_source_that_cannot_be_reached_is_refused_and_not_stored(
     setup.connect_claude_code()
     setup.register_models()
 
-    answer = setup.add_source(str(tmp_path / "nowhere"))
+    answer = setup.add_source(str(tmp_path / "nowhere-403"))
 
     assert answer.status_code == 200
     assert "cannot reach repository" in text(answer.text)
