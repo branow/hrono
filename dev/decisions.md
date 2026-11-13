@@ -212,3 +212,15 @@ What the PO decided for you, why, and how to undo it. Newest last.
   outcome lines, openai reasoning-model probe). Replaces: accept with
   `E074-followups.md` in the backlog. Undo: accept 18257fc and author the
   followups as an epic.
+- D34 2026-11-14 (E070 T3): T3 records what was measured instead of four
+  real-judge replays: step 6 with the real judge (qa's 96 calls) and step
+  16 as a dry run, no gate-off replays, no judge calls past D22's 150, and
+  the 6 + 2 gate verdicts for your hand check instead of ten. Why: steps 6
+  and 16 hold real changes next to the lint bump; the gate clears 6 of 48
+  and 2 of 38 topics, the judge said `mechanical` 0 times, so ten
+  mechanical verdicts do not exist and more replays would only confirm
+  it. The saving left is D32's `none` adopt (E072 t6). E070 also gains t6:
+  qa's three false `mechanical` cases (class-body field types and
+  dataclass fields, a typing import still used) and the claude-haiku-5-5
+  price row. Replaces: T3's "cost a small part" and its four replays.
+  Undo: raise D22's judge cap and run the remaining three replays.

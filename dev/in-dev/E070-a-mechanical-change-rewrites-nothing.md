@@ -49,15 +49,23 @@ Done when:
       word in the run's verdict counts (CLI and Runs page)
 - [ ] docs/summarization.md says the verdicts and the gate
 
-### 3 steps 6 and 16 replayed cost a small part of what they did
-Change: replay on copies of `~/hrono-incremental/db/step-05.db` and
-`step-15.db` with the real judge (D22) and fake brief models, twice each:
-gate on, and gate off (judge alone).
+### 3 steps 6 and 16 recorded as measured (ruled D34)
+Change: no new real judge calls (qa spent 99 of D22's 150) and no gate-off
+replays. Write what was measured into
+docs/evaluations/2026-11-incremental/README.md and commit qa's
+`data/replay-real/step6-on.json` beside it (untracked in the worktree).
 Done when:
-- [ ] calls, cost and verdicts of the four replays set beside 51.4% and
-      56.6% of a build in docs/evaluations/2026-11-incremental/README.md
-- [ ] ten `mechanical` verdicts listed with their diffs for a hand check
-- [ ] human: the ten sampled `mechanical` verdicts hold against the diff
+- [ ] README: step 6, real judge, gate on: 48 topics changed, 6
+      `mechanical` (ast-equal), judge none 16 / minor 13 / major 13 and 0
+      `mechanical`, 96 judge calls and their cost, 42 leaf + 17 upper
+      brief calls against the original 33 + 7 ($6.25, 51.4%); step 16,
+      fake judge, gate on: 38 topics, 2 `mechanical`, 36 judged. It says
+      plainly that both steps hold real changes next to the tool bump, so
+      the gate clears only the true mechanical diffs, and that the saving
+      left is D32's `none` adopt (E072 t6: 26 leaves on step 6, not 42)
+- [ ] the 6 + 2 gate verdicts listed with their diffs for a hand check,
+      rerun after t6 (say which, if any, t6 sends to the judge)
+- [ ] human: the sampled `mechanical` verdicts hold against the diff
 
 ### 4 server-level sync tests use one fake model server
 Change: a small fake openai-compatible server fixture (`tests/live/` or
@@ -84,6 +92,20 @@ Also: remove the -shm/-wal files beside the stored step dbs in
 `~/hrono-incremental/db` once no process holds them; open them only
 through copies.
 
+### 6 the gate never clears a change to what a class accepts
+Change: qa's three false `mechanical` cases (backlog/E070-followups.md)
+and the missing price row.
+Done when:
+- [ ] judged, not `mechanical`, each with a test that fails when its fix
+      is reverted: `a: int = 0` -> `a: str = 0` in a class body; `a = 0`
+      -> `a: int = 0` in a dataclass or pydantic model; removing
+      `from typing import cast` while `cast(...)` is still called
+- [ ] still `mechanical`: annotations added to function arguments and
+      returns, and the step 6 noqa and import-order diffs
+- [ ] `claude-haiku-5-5` has a row in `src/hrono/usage/prices.py` at the
+      published rates; replay.py and the run page's Spent card show a cost
+      for the step 6 judge calls, not $0 or "no price"
+
 ## Out of scope
 - Rename tolerance; non-code sources (Confluence, Notion) go to the judge.
 
@@ -100,3 +122,5 @@ through copies.
 - 2026-11-13 dev r1 part 2 t4 (71f1844): `tests/fake_model_server.py` (one openai-compatible server: /v1/embeddings, chat for condense, brief, upper and judge by upstream name, per-role call counts, the texts embedded) and `tests/server/test_sync_server.py` (production app on a real port via `cli._bootstrap` and uvicorn, CLI through CliRunner against a profile, a 37-file repo built once with the real UMAP recipe, 4 s). Six drives: tree built; changed leaf judged and re-briefed (fails with `_judge` returning none); three no-change syncs, 0 text calls and 0 embedded texts (fails with the member-signature freshness test inverted); talk-back brief retried once then left over three syncs (12 calls without the settle in `_rewritable`, 2 with it); unscoped embed never sends an orphan body of a former condense model (fails with 67faac9's src reverted); reformat-only change of a .py file: mechanical 1, judge 0, brief 0, brief text kept, signature moved, update_log gate ast-equal (fails with `mechanical.same` returning False). The app runs in a thread of the test process (what `hrono serve` runs after `_bootstrap`), not a subprocess: a subprocess pays the UMAP compile (9 s) per start.
 - 2026-11-13 dev r1 part 2 t3 (still open): the four real-judge replays and the ten-verdict hand check are not run; D22 gives qa 150 judge calls per epic, the four replays need about 310 (84 + 72 gate on, about the same off). No ruling came, so none were spent.
 - 2026-11-13 dev r1 part 3: fast suite 2334 passed; simplify (single pass, no agents) merged one duplicated tuple; T3 real-judge runs still not run (no ruling on D22 budget), left to qa.
+- 2026-11-14 qa r1 (f7075cf; dev handed off 2474505, review fixes 84ba667 and 1864970 on top): fail, ticket defect on T3. T1, T2, T4 and T5 hold: dev's drives green (116 tests); mutation imports-not-sorted fails 7 gate tests as logged; gate probed with 24 hostile cases (one more false yes, a dataclass field gained by annotation, to followups); step 6 replayed gate on with the REAL judge (96 judge calls, about $0.12 at haiku-5-5 rates): 48 topics, mechanical 6 (ast-equal), judge none 16, minor 13, major 13, judge said `mechanical` 0 times; fake brief calls 42 leaf + 17 upper against 33 + 7 in the original step 6 ($6.25, 51.4%); the 6 gate verdicts are all lint-comment or import-order diffs (data/replay-real/step6-on.json, untracked in the worktree); CLI result, Runs page, Home and activity (Decided by, filter verdict=mechanical) right in en and uk after a server restart; ui-check of Home and activity 8 views clean; T5's far change put to the real judge 3 times: major, minor, major. T3 cannot be met as written: four real-judge replays need about 330 judge calls against D22's 150 (99 spent), and steps 6 and 16 are not mechanical changes, so the gate clears 6 of 48 and 2 of 38 topics, ten mechanical verdicts do not exist (6 + 2), and "cost a small part" is false on step 6. Fixed: replay.py ruff-formatted (f7075cf). Full suite 2529 passed. Followups: backlog/E070-followups.md (2 lines added).
+- 2026-11-14 po: ruled T3 (D34): record step 6 (real judge) and step 16 (dry run) as measured, no more judge calls, no gate-off replays, 6 + 2 verdicts for the hand check; t6 added from qa followups 1-3 and the haiku-5-5 price row.

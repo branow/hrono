@@ -1,7 +1,7 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-13, E071 merged, E070 in qa, E074 back for round 2): 4 epics to merge, about 5.6 h and 980k (acceptance included)
+Left (2026-11-14, E070 ruled back to dev, E074 in qa round 2): 4 epics to merge, about 5.4 h and 960k (acceptance included)
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -11,7 +11,7 @@ the sync rules nobody has changed before add a rework round where marked.
 |---|------|--------------------|---------|---------|------|--------|
 | 1 | E068 | a sync rewrites every changed topic's brief and no other; no-change syncs cost nothing | O1, O7 asked | 4 | merged 3fa5d96 | 303k spent |
 | 2 | E069 | the judge sees the change and can say none; minor stops at the parent; judge in parallel, capped | O2 asked | 6 | merged 9d94da5 | spent |
-| 3 | E070 | a format, lint or typing commit rewrites nothing; steps 6 and 16 replayed; the judge sees the hunk of a long section | O2 asked | 5 | in qa: 0.5 + 0.05 + 0.4 = 0.95 left | 120k left |
+| 3 | E070 | a format, lint or typing commit rewrites nothing; steps 6 and 16 measured; the gate never clears a class field change; the judge sees the hunk of a long section | O2 asked | 6 | round 2: 0.4 + 0.3 + 0.05 = 0.75 left | 100k left |
 | 4 | E071 | a sync briefs each topic once and moves no topic on a re-brief alone | O3 asked | 5 | merged 15f8676 | spent |
 | 5 | E072 | fewer second asks; estimates contain the real cost; condense at low effort checked; a quiet webERP sync calls nothing; a `none` verdict keeps the brief | O4, O2 asked | 6 | 0.9 + 0.5 + 0.05 + 0.3 = 1.75 | 300k |
 | 6 | E073 | Runs counts the whole reclaimed job; Home loads fast; E064/E066/E067 copy fixed | O4, O6, O7 asked | 5 | 0.65 + 0.45 + 0.05 = 1.15 | 220k |
@@ -37,12 +37,16 @@ E074 review (D33): back one round; brief and upper leave a timed-out topic
 like condense, plus qa's five O5 followups: +0.45 h, +90k over its row,
 inside the plan.
 
+E070 ruling (D34): T3 records step 6 (real judge) and step 16 (dry run)
+as measured, no more judge calls; t6 adds qa's three gate false yeses and
+the haiku-5-5 price row: one round, +0.75 h, +100k, inside the plan.
+
 Model calls: per epic at most 10 real brief, review or upper calls and 150
 real judge calls, on copies of stored trees, never a rebuild (D22, Q4).
 
 Not in this plan (proposals): none.
 Needs you:
 - Q4 in questions.md (the run goes on with a).
-- Human checks: the ten sampled `mechanical` verdicts (E070); full re-runs
+- Human checks: the 6 + 2 sampled `mechanical` verdicts (E070); full re-runs
   of the webERP and streamlink evaluations with real models; the bcreg
   rebuild (Q3); one sync on a metered Anthropic key.
