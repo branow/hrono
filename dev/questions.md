@@ -28,3 +28,11 @@ A: (unanswered; going with a)
 Options: a) after this run, on your go (recommended: it bills the
 subscription for hours and is your call); b) in this run, as its last step.
 A: (unanswered; going with a)
+
+## Q4 (run 2026-11-13) real model calls while verifying sync fixes?
+Options: a) per epic at most 10 brief/review/upper calls and 150 judge
+calls on copies of stored trees, never a rebuild (recommended: the judge
+fixes can only be shown with a real judge; replaces Q2 for this run);
+b) 10 calls in all per epic, as before; c) fakes only, you run the real
+ones.
+A: (unanswered; going with a)

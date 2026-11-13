@@ -125,3 +125,22 @@ What the PO decided for you, why, and how to undo it. Newest last.
   of a new epic. Why: none stops an outcome, and an epic (~120k) plus
   acceptance 3 (~150k) exceeds the 232k left. Replaces: nothing. Undo:
   author an epic from backlog/E066-followups.md.
+- D21 2026-11-13: the run goal "go through backlog and start fixing app"
+  means every open file in dev/backlog/ on 2026-11-13, framed as outcomes
+  O1-O7 of goal.md, except the bcreg rebuild (waits on Q3) and the ui-check
+  item of E065-followups (a fix to the autodev plugin, not hrono). Why: the
+  user wrote or kept each of them that day, four with rulings. Replaces:
+  the insights run's goal. Undo: name the files to leave out; their
+  outcome lines go.
+- D22 2026-11-13: qa may spend, per epic, at most 10 real brief, review or
+  upper calls and 150 real judge calls (one-word verdicts on the judge
+  model), on copies of stored trees (flask bench, ~/hrono-weberp,
+  ~/hrono-incremental), never a rebuild. Why: the judge and sync fixes can
+  only be shown with a real judge; 150 haiku verdicts cost far less than
+  one webERP sync. Replaces: D2's 10 calls. Undo: answer Q4 b.
+- D23 2026-11-13: order: sync correctness (O1), the judge (O2, mechanical
+  last, then measured, as the user ruled), tree stability (O3), cost and
+  estimates (O4), clean ends of model calls (O5), tree and source
+  management (O6); small followups (O7) fold into the epic of their area.
+  Why: O2-O4 are measured on syncs O1 makes correct; a wrong rewrite count
+  would void their numbers. Undo: reorder plan.md.
