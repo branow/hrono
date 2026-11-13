@@ -23,15 +23,17 @@ from pydantic import BaseModel
 
 from hrono.auth.users import User
 from hrono.cluster import incubator
-from hrono.errors import NotFound
+from hrono.errors import BadRequest, NotFound
 from hrono.export.produce import Export, archive, produce
 from hrono.jobs.worker import enqueue
+from hrono.llm.client import LLMError
+from hrono.onboarding import estimate as sized
 from hrono.recall import log as recall_log
 from hrono.recall.ask import ask
 from hrono.registry.collections.trees import OUTSIDE, is_known, rename
 from hrono.registry.descriptor import RegistryName
 from hrono.server.auth import require_role
-from hrono.summarize import briefs
+from hrono.summarize import briefs, pool
 from hrono.summarize import store as condensations
 from hrono.summarize.resolve import resolve_text_model
 
@@ -266,6 +268,46 @@ def _paths_in(
     for row in rows:
         found.setdefault(row["h"], []).append(row["path"])
     return found
+
+
+@router.get("/trees/{name}/estimate")
+def estimate_tree(
+    name: str, request: Request, _: Reader, sections: int | None = None
+) -> dict[str, object]:
+    """What building ``name`` would cost, or what ``sections`` new ones would.
+
+    The Set up page's figures: the build of an unbuilt tree from its fetched
+    git sources, or, for a built tree, the sync that places ``sections`` new
+    sections, a range whose high end is every topic judged and briefed again.
+    Money is a range, and a subscription's is an estimate, never spend.
+    """
+    require_tree(request, name)
+    with request.app.state.db.connect() as conn:
+        built = bool(
+            conn.execute(
+                "SELECT 1 FROM nodes WHERE tree = ? LIMIT 1", (name,)
+            ).fetchone()
+        )
+        try:
+            if built:
+                if sections is None or sections < 0:
+                    raise BadRequest(
+                        f"tree {name} is built: say how many new sections "
+                        "to place, as ?sections=N"
+                    )
+                body = sized.sync(conn, name, sections, pool.width()).as_json()
+                return {**body, "unread": [], "elsewhere": []}
+            found = sized.for_tree(
+                conn, name, request.app.state.cache_root, pool.width()
+            )
+        except LLMError as error:
+            raise BadRequest(f"no estimate: {error}") from error
+    body = {} if found.estimate is None else found.estimate.as_json()
+    return {
+        **body,
+        "unread": list(found.unread),
+        "elsewhere": list(found.elsewhere),
+    }
 
 
 @router.get("/trees/{name}/pending")

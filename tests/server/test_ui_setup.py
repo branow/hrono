@@ -703,3 +703,79 @@ def test_a_source_name_with_query_syntax_stays_one_value(
 
     query = parse_qs(urlparse(moved.headers["location"]).query)
     assert query["source"] == ["x&source=repo"]
+
+
+def _priced(setup: Setup) -> None:
+    """Registering a model called it once; the ledger kept the id it ran."""
+    with setup.client.app.state.db.connect() as conn:  # type: ignore[attr-defined]
+        for model in ("condense", "brief", "brief-upper", "judge"):
+            conn.execute(
+                "INSERT INTO llm_calls (model, role, provider, "
+                "upstream_model, duration_ms, ok, created_at) VALUES "
+                "(?, 'validate', 'claude-code', 'claude-sonnet-5-5', "
+                "1, 1, 't')",
+                (model,),
+            )
+        conn.commit()
+
+
+def test_the_page_and_the_api_print_the_same_estimate(
+    setup: Setup, repo: Path
+) -> None:
+    _ready(setup, repo)
+    _priced(setup)
+
+    page = text(setup.page("build"))
+    got = setup.client.get(
+        f"/trees/{TREE}/estimate",
+        headers={"Authorization": f"Bearer {setup.tokens['reader']}"},
+    )
+
+    body = got.json()
+    assert got.status_code == 200 and body["kind"] == "build"
+    money = body["subscription"]
+    assert body["metered"] is None
+    assert f"about {body['calls']} model calls over" in page
+    assert f"${money['low']:,.2f}–${money['high']:,.2f}" in page
+    assert money["low"] < money["usd"] < money["high"]
+    assert [s["role"] for s in body["stages"]] == [
+        "condense",
+        "brief",
+        "brief-upper",
+    ]
+    assert body["basis"].startswith(f"{body['sections']} sections counted")
+
+
+def test_a_built_tree_is_estimated_by_the_sections_a_sync_places(
+    setup: Setup, repo: Path
+) -> None:
+    _ready(setup, repo)
+    _priced(setup)
+    with setup.client.app.state.db.connect() as conn:  # type: ignore[attr-defined]
+        conn.execute(
+            "INSERT INTO nodes (tree, level, label, created_at) "
+            "VALUES (?, 0, 0, 't')",
+            (TREE,),
+        )
+        conn.commit()
+    reader = {"Authorization": f"Bearer {setup.tokens['reader']}"}
+
+    refused = setup.client.get(f"/trees/{TREE}/estimate", headers=reader)
+    got = setup.client.get(
+        f"/trees/{TREE}/estimate?sections=40", headers=reader
+    )
+
+    assert refused.status_code == 400 and "?sections=N" in refused.text
+    body = got.json()
+    assert body["kind"] == "sync" and body["sections"] == 40
+    assert "judge" in {s["role"] for s in body["stages"]}
+    assert body["subscription"]["high"] > body["subscription"]["low"]
+
+
+def test_an_estimate_for_an_unknown_tree_is_refused(setup: Setup) -> None:
+    got = setup.client.get(
+        "/trees/nope/estimate",
+        headers={"Authorization": f"Bearer {setup.tokens['reader']}"},
+    )
+
+    assert got.status_code == 404

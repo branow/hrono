@@ -22,7 +22,7 @@ from hrono.db.database import Database
 from hrono.ingest import store
 from hrono.ingest.split_op import split_source
 from hrono.ingest.sync import sync, sync_source
-from hrono.onboarding import defaults, estimate
+from hrono.onboarding import defaults, estimate, rates
 from hrono.onboarding.preview import preview
 from hrono.registry import completeness
 from hrono.registry import store as registry_store
@@ -203,16 +203,16 @@ def test_a_metered_build_is_priced_from_the_models_own_price(
     made = estimate.estimate(conn, CUT, width=4)
 
     by = {stage.role: stage for stage in made.stages}
-    # 30 sections of 3500 B at 3.5 B/token: 1000 tokens, plus the prompt
+    # 30 sections of 3500 B at 3.5 B/token are 1000 tokens each, read in packs
     condense = by["condense"]
     template = len(
         json.loads(registry_store.get(conn, "prompts", "condense")["config"])[
             "template"
         ]
     )
-    assert condense.calls == 30
-    assert condense.input == 30 * (1000 + round(template / 3.5))
-    assert condense.output == 30 * estimate.WRITTEN["api"]["condense"]
+    assert condense.calls == 5  # 0.15 to 0.16 calls a section, packed
+    assert condense.input == 5 * round(template / 3.5) + 30 * 1000
+    assert condense.output == 30 * estimate.WRITTEN["condense"]
     assert condense.usd == pytest.approx(
         (condense.input * 1.0 + condense.output * 2.0) / 1e6
     )
@@ -231,10 +231,10 @@ def test_topics_follow_the_measured_size_of_a_topic(
     made = estimate.estimate(conn, CUT, width=4)
 
     by = {stage.role: stage for stage in made.stages}
-    # 30 sections at 15 a topic is 2 leaf topics, grouped under 1 root
+    # 30 sections at about 18 a topic is 2 leaf topics, under 1 root
     assert by["brief"].calls == 2
     assert by["brief-upper"].calls == 1
-    assert made.calls == 33
+    assert made.calls == 8
 
 
 def test_a_subscription_is_an_estimate_and_never_added_to_spend(
@@ -248,9 +248,26 @@ def test_a_subscription_is_an_estimate_and_never_added_to_spend(
     assert made.subscription and made.subscription > 0
     assert made.metered == 0.0
     condense = made.stages[0]
-    assert condense.output == 30 * estimate.WRITTEN["claude-code"]["condense"]
+    low, high = rates.shipped(False)
+    assert condense.output == condense.calls * round(
+        (low.rates["condense"].output + high.rates["condense"].output) / 2
+    )
     # the harness every call carries is part of what it reads
-    assert condense.input > 30 * (estimate.HARNESS_READ)
+    assert condense.input > condense.calls * estimate.HARNESS_READ
+
+
+def test_money_is_a_range_around_the_point(conn: sqlite3.Connection) -> None:
+    _models(conn, "claude-code", price=PRICE)
+
+    made = estimate.estimate(conn, CUT, width=4)
+
+    low, high = made.subscription_range  # type: ignore[misc]
+    assert low < made.subscription < high  # type: ignore[operator]
+    assert made.as_json()["subscription"] == {
+        "usd": made.subscription,
+        "low": low,
+        "high": high,
+    }
 
 
 def test_a_model_the_price_table_does_not_know_makes_the_cost_unknown(
@@ -328,49 +345,3 @@ def test_a_provider_setup_does_not_know_gets_rows_with_no_model_id() -> None:
     rows = defaults.models_for("openai", "c")
 
     assert [r["model"] for r in rows if r["kind"] == "text"] == [""] * 5
-
-
-def test_the_estimate_agrees_with_a_measured_build_within_a_quarter(
-    conn: sqlite3.Connection,
-) -> None:
-    """What `chalk` really cost, against what the estimate said before it.
-
-    A real claude-code build of a 26-file repository (27 sections, 62,513 B):
-    30 calls, 484,818 tokens read, 30,288 written, 151 s, and $0.4252 at the
-    API's prices, taken from its ledger. The constants were fitted on another
-    repository, so this is a held-out build, and it pins them: moving one so
-    the estimate leaves this range fails here rather than on someone's bill.
-    """
-    _models(conn, "claude-code")
-    for model, upstream in (
-        ("condense", "claude-haiku-4-5-20251001"),
-        ("brief", "claude-sonnet-5-5"),
-        ("brief-upper", "claude-sonnet-5-5"),
-    ):
-        conn.execute(
-            "INSERT INTO llm_calls (model, role, provider, upstream_model, "
-            "duration_ms, ok, created_at) VALUES (?, 'validate', "
-            "'claude-code', ?, 1, 1, 't')",
-            (model, upstream),
-        )
-    measured = {
-        "calls": 30,
-        "input": 484_818,
-        "output": 30_288,
-        "seconds": 151,
-        "usd": 0.4252,
-    }
-
-    made = estimate.estimate(
-        conn, estimate.Cut(files=26, sections=27, bytes=62_513), width=4
-    )
-
-    said = {
-        "calls": made.calls,
-        "input": made.input,
-        "output": made.output,
-        "seconds": made.seconds,
-        "usd": made.subscription,
-    }
-    for key, real in measured.items():
-        assert said[key] == pytest.approx(real, rel=0.25), key

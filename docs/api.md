@@ -129,6 +129,21 @@ unreviewed brief characters under a topic is derived from the stored briefs
 and the `insights_passes` rows, never stored. `hrono tree config set <name>
 -f <file> --dry-run` prints the same in words and writes nothing.
 
+`GET /trees/{name}/estimate` is what the Set up page prints, from the same
+function: for an unbuilt tree, its fetched git sources cut into sections
+(`unread` and `elsewhere` name the sources it could not count); for a built
+one, `?sections=N` new sections placed by a sync (400 without it). It returns
+`{kind, sections, calls, tokens: {input, output}, seconds, metered,
+subscription, unpriced, stages: [{role, model, calls, input, output}],
+basis, unread, elsewhere}`; `metered` and `subscription` are `{usd, low,
+high}` or null. Money is a RANGE: the tree's own ledger prices it when it has
+one (calls per stage and tokens per call measured there, plus or minus 20%),
+else the ratios measured on real builds (requests and streamlink for a plain
+tree, webERP for one with lookups). Every stage the tree runs is counted:
+condense, brief with its second asks, brief-upper and, when on, insights. A
+sync's high end adds every topic judged and its brief written again. A
+subscription's figure is the API-equivalent, an estimate and never spend.
+
 The clustering, recall and summarization constants are fixed in code, not
 config. See [clustering.md](clustering.md) and
 [summarization.md](summarization.md).
@@ -142,6 +157,7 @@ config. See [clustering.md](clustering.md) and
 | `POST /trees/{name}/recall` | reader | `{question, limit=10}` → `{hits, message}`; one hit per topic, at most 20 |
 | `GET /trees/{name}/export?levels=4` | reader | Rendered agent-facing tree as `{files: [{path, content}], shape}`. `levels` is the hop limit, at least 2 |
 | `GET /trees/{name}/export.zip?levels=4` | reader | The same export as a zip archive |
+| `GET /trees/{name}/estimate[?sections=N]` | reader | What a build (unbuilt tree) or a sync placing N new sections would cost; see below |
 | `GET /trees/{name}/pending` | reader | Incubator pool: sections in no topic yet |
 | `GET /trees/{name}/unusable-briefs` | reader | Stored briefs that are model refusals, prompt echoes or copies of one child |
 | `GET /trees/{name}/unusable-condensations` | reader | Condensations that are model refusals |
@@ -247,6 +263,7 @@ hrono tree config list | get | set | rm        the trees collection
 hrono tree config rename <old> <new>           rename a tree and its history
 
 hrono tree maintain <tree>                     cold build
+hrono tree estimate <tree> [--sections N]      what a build, or a sync of N sections, would cost
 hrono tree sync <tree>                         incremental update
 hrono tree review <tree>                       run the insights reviews due (queues settle, follows it)
 hrono tree export <tree> -o DIR [--levels 4]   write the rendered tree to DIR

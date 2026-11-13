@@ -202,7 +202,10 @@ the registry:
    largest, and what it leaves out and why. The preview uses the same filter
    ingest uses and makes no model call.
 4. **An estimate** of model calls, tokens, time and cost, with its basis
-   stated, ending in the build.
+   stated, ending in the build. The cost is a range (`hrono tree estimate
+   <tree>` prints the same figures); every stage is counted, the second asks
+   of lookup briefs and insights included, from this tree's own ledger when it
+   has one.
 
 A step is done when the registry says so, so leaving halfway and coming back
 resumes where you stopped. Nothing is built until the last step.

@@ -72,3 +72,73 @@ def test_pending_pluralises_a_bigger_pool(
     result = runner.invoke(cli.app, ["tree", "pending", "acme"])
     assert result.exit_code == 0
     assert "2 pending sections in tree 'acme'." in result.output
+
+
+class FakeEstimateClient:
+    def __init__(self, body: dict[str, object]) -> None:
+        self.body = body
+        self.calls: list[str] = []
+
+    def get(self, path: str) -> object:
+        self.calls.append(path)
+        return self.body
+
+
+ESTIMATE = {
+    "kind": "build",
+    "sections": 100,
+    "calls": 40,
+    "tokens": {"input": 1_000_000, "output": 50_000},
+    "seconds": 300,
+    "metered": None,
+    "subscription": {"usd": 5.0, "low": 4.5, "high": 5.5},
+    "unpriced": [],
+    "basis": "100 sections counted from 9 files",
+    "unread": ["docs"],
+    "elsewhere": [],
+}
+
+
+def test_estimate_prints_the_range_and_what_was_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeEstimateClient(ESTIMATE)
+    monkeypatch.setattr("hrono.tree.commands.from_profile", lambda: fake)
+
+    result = runner.invoke(cli.app, ["tree", "estimate", "acme"])
+
+    assert result.exit_code == 0
+    assert fake.calls == ["/trees/acme/estimate"]
+    assert "about 40 model calls over 100 sections" in result.output
+    assert "$4.50 to $5.50" in result.output
+    assert "estimate and not spend" in result.output
+    assert "not fetched yet: docs" in result.output
+
+
+def test_estimate_of_a_sync_asks_for_the_sections(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeEstimateClient({**ESTIMATE, "kind": "sync"})
+    monkeypatch.setattr("hrono.tree.commands.from_profile", lambda: fake)
+
+    result = runner.invoke(
+        cli.app, ["tree", "estimate", "acme", "--sections", "40"]
+    )
+
+    assert fake.calls == ["/trees/acme/estimate?sections=40"]
+    assert "Syncing 'acme'" in result.output
+
+
+def test_estimate_says_when_nothing_could_be_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = {"unread": ["docs"], "elsewhere": ["wiki"]}
+    monkeypatch.setattr(
+        "hrono.tree.commands.from_profile", lambda: FakeEstimateClient(body)
+    )
+
+    result = runner.invoke(cli.app, ["tree", "estimate", "acme"])
+
+    assert result.exit_code == 0
+    assert "Nothing to estimate for tree 'acme' yet." in result.output
+    assert "only git sources can be sized here: wiki" in result.output

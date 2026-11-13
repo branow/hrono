@@ -73,6 +73,74 @@ def sync(name: str) -> None:
     _started("sync", name, result)
 
 
+@app.command("estimate")
+def estimate(
+    name: str,
+    sections: Annotated[
+        int | None,
+        typer.Option(
+            "--sections",
+            help="For a built tree: how many new sections a sync places.",
+        ),
+    ] = None,
+) -> None:
+    """Say what a build (or a sync of --sections) would cost; nothing runs.
+
+    The figures the Set up page shows: calls, tokens, time and a range of
+    money. A subscription's money is what the same tokens cost at the API's
+    prices, an estimate and never spend.
+    """
+
+    query = "" if sections is None else f"?sections={sections}"
+    body = from_profile().get(f"/trees/{name}/estimate{query}")
+    if not isinstance(body, dict):
+        return
+    for line in _estimate_text(name, body):
+        typer.echo(line)
+
+
+def _estimate_text(name: str, body: dict[str, object]) -> list[str]:
+    lines: list[str] = []
+    if body.get("unread"):
+        lines.append(
+            "Not counted, not fetched yet: "
+            + ", ".join(body["unread"])  # type: ignore[arg-type]
+            + "."
+        )
+    if body.get("elsewhere"):
+        lines.append(
+            "Not counted, only git sources can be sized here: "
+            + ", ".join(body["elsewhere"])  # type: ignore[arg-type]
+            + "."
+        )
+    if "calls" not in body:
+        return [*lines, f"Nothing to estimate for tree '{name}' yet."]
+    tokens = body["tokens"]
+    what = "Syncing" if body["kind"] == "sync" else "Building"
+    lines.append(
+        f"{what} '{name}': about {body['calls']} model calls over "
+        f"{body['sections']} sections, {tokens['input']:,} tokens in and "  # type: ignore[index]
+        f"{tokens['output']:,} out, roughly {body['seconds']} s."  # type: ignore[index]
+    )
+    for key, said in (
+        ("metered", "Billed"),
+        ("subscription", "At the API's prices, an estimate and not spend"),
+    ):
+        money = body[key]
+        if isinstance(money, dict):
+            lines.append(f"{said}: {_span_text(money)}.")
+    if body["unpriced"]:
+        lines.append(f"No price known for: {', '.join(body['unpriced'])}.")  # type: ignore[arg-type]
+    lines.append(f"An estimate: {body['basis']}.")
+    return lines
+
+
+def _span_text(money: dict[str, object]) -> str:
+    if money["low"] is None:
+        return "unknown"
+    return f"${money['low']:,.2f} to ${money['high']:,.2f}"
+
+
 @app.command("review")
 def review(name: str) -> None:
     """Run the insights reviews a tree owes, and print what they found.

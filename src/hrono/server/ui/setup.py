@@ -41,17 +41,19 @@ from hrono.jobs.ops import JobContext
 from hrono.jobs.worker import enqueue
 from hrono.onboarding import defaults
 from hrono.onboarding.estimate import (
-    SECTIONS_PER_TOPIC,
+    LEDGER,
+    LOOKUPS,
     Estimate,
-    cut,
-    estimate,
+)
+from hrono.onboarding.estimate import (
+    for_tree as sized_for,
 )
 from hrono.onboarding.preview import Preview, preview
 from hrono.registry import completeness, engine, store
 from hrono.registry.collections.connections import CONNECTIONS
 from hrono.registry.collections.models import MODELS
 from hrono.registry.collections.sources import SOURCES
-from hrono.registry.collections.trees import is_known, scoped_sources
+from hrono.registry.collections.trees import is_known
 from hrono.server import forms
 from hrono.server.auth import allows
 from hrono.server.i18n import gettext as _
@@ -480,36 +482,35 @@ def _build(
         return {"estimate": None, "unread": [], "elsewhere": []}
     if state.model_gaps or not state.sources:
         return {"estimate": None, "unread": [], "elsewhere": []}
-    caches, unread, elsewhere = [], [], []
-    for name in scoped_sources(conn, tree):
-        config = next(one for one in state.sources if one["name"] == name)
-        cache = _cache(request, name)
-        if str(config["type"]) != "git":
-            elsewhere.append(name)
-        elif cache is None:
-            unread.append(name)
-        else:
-            filtered = config.get("filter")
-            caches.append(
-                (cache, filtered if isinstance(filtered, dict) else None)
-            )
-    found: Estimate | None = (
-        estimate(conn, cut(caches), pool.width()) if caches else None
-    )
+    sized = sized_for(conn, tree, request.app.state.cache_root, pool.width())
+    found = sized.estimate
     return {
         "estimate": found,
         "basis": "" if found is None else _basis(found),
-        "unread": unread,
-        "elsewhere": elsewhere,
+        "unread": list(sized.unread),
+        "elsewhere": list(sized.elsewhere),
     }
 
 
-BASIS = (
-    "{sections} sections counted from {files} files; calls and tokens sized "
-    "from a measured build of a similar repository (about {per_topic} "
-    "sections per topic); the number of topics, and so of briefs, is the "
-    "loosest part"
-)
+BASIS = {
+    LEDGER: (
+        "{sections} sections counted from {files} files; calls and tokens "
+        "per stage from this tree's own ledger ({asks} brief calls a topic, "
+        "about {per_topic} sections a topic)"
+    ),
+    LOOKUPS: (
+        "{sections} sections counted from {files} files; calls and tokens "
+        "per stage from a measured build of a tree with lookups (webERP; "
+        "about {per_topic} sections a topic); the number of topics, and so "
+        "of briefs, is the loosest part"
+    ),
+    "plain": (
+        "{sections} sections counted from {files} files; calls and tokens "
+        "per stage from measured builds of two repositories (requests and "
+        "streamlink; about {per_topic} sections a topic); the number of "
+        "topics, and so of briefs, is the loosest part"
+    ),
+}
 
 
 def _basis(found: Estimate) -> str:
@@ -519,10 +520,11 @@ def _basis(found: Estimate) -> str:
     from the same figures so it can say it in the reader's language.
     """
     return _(
-        BASIS,
+        BASIS[found.origin],
         sections=found.cut.sections,
         files=found.cut.files,
-        per_topic=SECTIONS_PER_TOPIC,
+        per_topic=found.per_topic,
+        asks=f"{found.asks:.1f}",
     )
 
 
@@ -620,6 +622,14 @@ def dollars(amount: float | None) -> str:
     return "<$0.01" if 0 < amount < 0.005 else f"${amount:,.2f}"
 
 
+def dollar_range(span: tuple[float, float] | None) -> str:
+    """The least and most a build could cost, as one figure with a dash."""
+    if span is None:
+        return _("unknown")
+    low, high = span
+    return dollars(low) + "\u2013" + dollars(high)
+
+
 # Why a file is left out, as `ingest.filter` says it: a fixed few reasons, and
 # one that names the built-in ignore group that caught the file.
 _IGNORED = "ignored by default: "
@@ -639,5 +649,6 @@ def reason(why: str) -> str:
 
 
 templates.env.filters["dollars"] = dollars
+templates.env.filters["dollar_range"] = dollar_range
 templates.env.filters["reason"] = reason
 templates.env.filters["taken"] = duration

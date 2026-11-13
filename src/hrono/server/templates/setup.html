@@ -213,8 +213,8 @@
     <div id="estimate" class="stack">
       <p>{{ _("Building this tree is about {calls} model calls over {sections} sections, around {input} tokens in and {output} out, taking roughly {time}.", calls=strong(estimate.calls), sections=strong(estimate.sections), input=strong("{:,}".format(estimate.input)), output=strong("{:,}".format(estimate.output)), time=strong(estimate.seconds|taken, plain=true))|safe }}</p>
       <p id="money">
-        {% if estimate.billed %}{{ _("It would be billed about {amount}", amount=strong(estimate.metered|dollars, spend="metered"))|safe }}{% if estimate.metered is none %} <span class="faint">{{ _("(no price known for {models})", models=estimate.unpriced|join(", ")) }}</span>{% endif %}.{% endif %}
-        {% if estimate.subscribed %}{{ _("Through your subscription nothing is charged per call; the same tokens would cost about {amount} at the API's prices, which is an estimate and not spend.", amount=strong(estimate.subscription|dollars, spend="estimate"))|safe }}{% endif %}
+        {% if estimate.billed %}{{ _("It would be billed about {amount}", amount=strong(estimate.metered_range|dollar_range, spend="metered"))|safe }}{% if estimate.metered is none %} <span class="faint">{{ _("(no price known for {models})", models=estimate.unpriced|join(", ")) }}</span>{% endif %}.{% endif %}
+        {% if estimate.subscribed %}{{ _("Through your subscription nothing is charged per call; the same tokens would cost about {amount} at the API's prices, which is an estimate and not spend.", amount=strong(estimate.subscription_range|dollar_range, spend="estimate"))|safe }}{% endif %}
       </p>
       <div class="table-wrap"><table>
         <thead><tr><th>{{ _("Job") }}</th><th>{{ _("Model") }}</th><th>{{ _("Calls") }}</th><th>{{ _("Tokens in") }}</th><th>{{ _("Tokens out") }}</th></tr></thead>
