@@ -197,24 +197,53 @@ def test_a_settled_echo_says_a_person_must_write_it_and_offers_no_button(
 def test_a_brief_flagged_as_copying_a_child_is_listed_and_settled(
     browser: Browser,
 ) -> None:
-    a, _, _ = browser.leaves
+    a, b, _ = browser.leaves
     conn = browser.conn
+    parent = int(
+        conn.execute(  # type: ignore[union-attr]
+            "SELECT parent_id FROM node_children WHERE child_id = ?", (a,)
+        ).fetchone()[0]
+    )
     with conn:  # type: ignore[union-attr]
-        briefs.upsert(
+        registry_store.insert(
             conn,  # type: ignore[arg-type]
-            a,
-            f"A summary of topic {a}, long enough to be a brief.",
-            model_name="m",
-            prompt_name="brief",
-            prompt_hash="h",
-            member_signature=briefs.member_signature(conn, a),  # type: ignore[arg-type]
-            input_tokens=1,
-            output_tokens=1,
-            flagged="copies-a-child",
+            "prompts",
+            "brief",
+            json.dumps({"name": "brief", "template": _default("brief")}),
+            None,
+            "t",
         )
+        child = (
+            "The signing module serialises a payload, signs it with the "
+            "current key and rotates keys on a schedule so older signatures "
+            "keep validating."
+        )
+        other = "The queue module retries failed jobs with exponential backoff."
+        for node, text, flagged in (
+            (a, child, ""),
+            (b, other, ""),
+            (
+                parent,
+                f"# Area\n\n{child} It also schedules jobs.",
+                "copies-a-child",
+            ),
+        ):
+            briefs.upsert(
+                conn,  # type: ignore[arg-type]
+                node,
+                text,
+                model_name="m",
+                prompt_name="brief",
+                prompt_hash="h",
+                member_signature=briefs.member_signature(conn, node),  # type: ignore[arg-type]
+                input_tokens=1,
+                output_tokens=1,
+                flagged=flagged,
+            )
+        conn.execute("UPDATE briefs SET stale = 0 WHERE node_id = ?", (parent,))  # type: ignore[union-attr]
     browser.sign_in()
 
-    row = _health(browser).split(f"/nodes/{a}?", 1)[1].split("</tr>", 1)[0]
+    row = _health(browser).split(f"/nodes/{parent}?", 1)[1].split("</tr>", 1)[0]
 
     assert "copies-a-child" in row
     assert "a person must write this brief by hand" in row
