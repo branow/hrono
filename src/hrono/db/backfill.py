@@ -107,9 +107,12 @@ def brief_uses_hashes(conn: sqlite3.Connection) -> None:
 
 
 def _upper_signature_before(conn: sqlite3.Connection, node_id: int) -> str:
-    """An upper node's signature as 0053 and earlier computed it."""
-    from hrono.summarize import briefs
+    """An upper node's signature as 0053 and earlier computed it.
 
+    Frozen: it must not call the live ``briefs`` text builders. Their wording
+    changes with the product, and a stored signature was made from the words of
+    its day, so re-reading it through today's words calls every upper stale.
+    """
     tokens = [
         f"n{row['child_id']}"
         for row in conn.execute(
@@ -118,9 +121,116 @@ def _upper_signature_before(conn: sqlite3.Connection, node_id: int) -> str:
             (node_id,),
         )
     ]
-    if beyond := briefs.outside(conn, node_id):
+    if beyond := _outside_0053(conn, node_id):
         tokens.append("o" + hashlib.sha256(beyond.encode()).hexdigest())
     return hashlib.sha256(",".join(tokens).encode("utf-8")).hexdigest()
+
+
+def _outside_0053(conn: sqlite3.Connection, node_id: int) -> str:
+    """The text ``briefs.outside`` returned before migration 54."""
+    tree = conn.execute(
+        "SELECT tree FROM nodes WHERE id = ?", (node_id,)
+    ).fetchone()
+    if tree is None:
+        return ""
+    inside = set(_leaves_under_0053(conn, node_id))
+    owner: dict[str, int] = {}
+    for row in conn.execute(
+        "SELECT m.node_id AS node, s.source AS source, s.path AS path "
+        "FROM node_members m JOIN sections s ON s.id = m.section_id "
+        "JOIN nodes n ON n.id = m.node_id WHERE n.tree = ? AND n.level = 0 "
+        "ORDER BY m.node_id",
+        (tree["tree"],),
+    ):
+        owner.setdefault(f"{row['source']}/{row['path']}", int(row["node"]))
+    lines: dict[int, list[str]] = {}
+    for row in conn.execute(
+        "SELECT node_id, file, statement FROM brief_uses ORDER BY node_id, file"
+    ):
+        user, other = int(row["node_id"]), owner.get(str(row["file"]))
+        if other is None or (user in inside) == (other in inside):
+            continue
+        here, there = (user, other) if user in inside else (other, user)
+        took = (
+            f"{_title_0053(conn, here)} took from it"
+            if user == here
+            else f"it took from {_title_0053(conn, here)}"
+        )
+        lines.setdefault(there, []).append(
+            f"  - {took} (`{row['file']}`): {row['statement']}"
+        )
+    blocks = []
+    for there, taken in lines.items():
+        found = conn.execute(
+            "SELECT text FROM briefs WHERE node_id = ?", (there,)
+        ).fetchone()
+        text = found["text"] if found is not None else ""
+        hazards = _hazards_0053(text)
+        blocks.append(
+            "\n".join(
+                [
+                    f"- {_title_0053(conn, there)}: {_lede_0053(text)}".rstrip(
+                        ": "
+                    ),
+                    *taken,
+                    *([f"  Its hazards: {hazards}"] if hazards else []),
+                ]
+            )
+        )
+    return "\n".join(blocks)
+
+
+def _leaves_under_0053(conn: sqlite3.Connection, node_id: int) -> list[int]:
+    found, frontier = [], [node_id]
+    while frontier:
+        node = frontier.pop()
+        children = [
+            int(row["child_id"])
+            for row in conn.execute(
+                "SELECT child_id FROM node_children WHERE parent_id = ? "
+                "ORDER BY child_id",
+                (node,),
+            )
+        ]
+        if children:
+            frontier.extend(children)
+        else:
+            found.append(node)
+    return found
+
+
+def _title_0053(conn: sqlite3.Connection, node_id: int) -> str:
+    row = conn.execute(
+        "SELECT n.title AS title, b.text AS text FROM nodes n "
+        "LEFT JOIN briefs b ON b.node_id = n.id WHERE n.id = ?",
+        (node_id,),
+    ).fetchone()
+    if row is None:
+        return "untitled"
+    return row["title"] or _first_line_0053(row["text"] or "")
+
+
+def _hazards_0053(text: str) -> str:
+    _, found, rest = text.partition("## Hazards")
+    if not found:
+        return ""
+    return " ".join(rest.split("\n## ", 1)[0].split())[:1200]
+
+
+def _lede_0053(text: str) -> str:
+    for block in text.split("\n\n"):
+        stripped = block.strip()
+        if stripped and not stripped.startswith("#"):
+            return " ".join(stripped.split())[:400]
+    return ""
+
+
+def _first_line_0053(text: str) -> str:
+    for line in text.splitlines():
+        stripped = line.strip().strip("#*").strip()
+        if stripped:
+            return stripped[:120]
+    return "untitled"
 
 
 def _orphaned_sources(conn: sqlite3.Connection) -> tuple[str, ...]:

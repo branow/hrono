@@ -453,28 +453,33 @@ def test_a_changed_relation_file_makes_the_areas_that_read_it_stale(
     assert again.calls == 2  # the area that took from it, and its own
 
 
-def test_an_upper_signed_the_old_way_is_resigned_not_made_stale(
-    db: tuple[Database, list[int]],
-) -> None:
-    database, (a, b, c, _) = db
-    _related(database, a, c)
+# What ``briefs.outside`` returned for the area of leaves a and b until
+# migration 54, with ``_related`` below. A stored signature was made from
+# these words; the backfill must read them as they were, not as briefs now
+# words them.
+OLD_OUTSIDE = (
+    "- child brief C about pipelines: child brief C about pipelines\n"
+    "  - child brief A about widgets took from it (`repo/c.py`): "
+    "c sends it again\n"
+    "  Its hazards: - lost on restart"
+)
+
+
+def _signed_the_old_way(database: Database, a: int, b: int) -> tuple[int, int]:
     brief_upper(job(), JobContext(database), client=FakeCompletion())
     first, second = _parents(database)
+    old = hashlib.sha256(
+        ",".join(
+            [
+                f"n{a}",
+                f"n{b}",
+                "o" + hashlib.sha256(OLD_OUTSIDE.encode()).hexdigest(),
+            ]
+        ).encode()
+    ).hexdigest()
     with database.connect() as conn, conn:
         # the signature 0053 and earlier wrote for the first, a stale one for
         # the second (its members moved since it was written)
-        old = hashlib.sha256(
-            ",".join(
-                [
-                    f"n{a}",
-                    f"n{b}",
-                    "o"
-                    + hashlib.sha256(
-                        briefs.outside(conn, first).encode()
-                    ).hexdigest(),
-                ]
-            ).encode()
-        ).hexdigest()
         conn.execute(
             "UPDATE briefs SET member_signature = ? WHERE node_id = ?",
             (old, first),
@@ -483,6 +488,16 @@ def test_an_upper_signed_the_old_way_is_resigned_not_made_stale(
             "UPDATE briefs SET member_signature = 'moved' WHERE node_id = ?",
             (second,),
         )
+    return first, second
+
+
+def test_an_upper_signed_the_old_way_is_resigned_not_made_stale(
+    db: tuple[Database, list[int]],
+) -> None:
+    database, (a, b, c, _) = db
+    _related(database, a, c)
+    first, second = _signed_the_old_way(database, a, b)
+    with database.connect() as conn, conn:
         upper_signature_over_files(conn)
     with database.connect() as conn:
         assert briefs.get(conn, first)["member_signature"] == (
@@ -492,6 +507,23 @@ def test_an_upper_signed_the_old_way_is_resigned_not_made_stale(
     again = FakeCompletion()
     brief_upper(job(), JobContext(database), client=again)
     assert again.calls == 1  # only the one that was already stale
+
+
+def test_the_resigning_does_not_follow_the_live_wording_of_outside(
+    db: tuple[Database, list[int]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # pre-54 trees upgrade the same however briefs words its outside text
+    database, (a, b, c, _) = db
+    _related(database, a, c)
+    first, _ = _signed_the_old_way(database, a, b)
+    monkeypatch.setattr(briefs, "outside", lambda *_: "reworded since")
+    with database.connect() as conn, conn:
+        upper_signature_over_files(conn)
+    with database.connect() as conn:
+        monkeypatch.undo()  # compare with the live signature, not a stub
+        assert briefs.get(conn, first)["member_signature"] == (
+            briefs.member_signature(conn, first)
+        )
 
 
 LONG_A = (
