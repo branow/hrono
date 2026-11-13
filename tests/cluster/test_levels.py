@@ -996,3 +996,60 @@ def test_a_topic_vector_is_its_brief_and_the_mean_of_its_sections_folders(
     # one child: the parent's folders are the child's, so its vector is the same
     assert top[parent] == pytest.approx(clustering_vector(text, mean))
     assert len(top[parent]) == DIMS + FOLDER_DIMS
+
+
+def _stored_misfit(db: Database) -> tuple[int, int]:
+    """A topic under alpha whose files and brief now read as beta's.
+
+    The same state a stored tree is in when a new rule says a child sits under
+    the wrong parent though nothing about it changed: it was placed by the
+    old rule. Returns (the topic, beta).
+    """
+    with db.connect() as conn, conn:
+        alpha = _parent(conn, [_leaf(conn, "alpha", i) for i in range(2)])
+        beta = _parent(conn, [_leaf(conn, "beta", i) for i in range(5)])
+        stray = _leaf(conn, "beta", 9)
+        cluster_store.add_child(
+            conn, alpha, stray, attached=False, similarity=None
+        )
+        monitor.measure_upper_levels(conn, TREE, MODEL)
+    return stray, beta
+
+
+def test_a_topic_no_sync_touched_stays_where_the_old_rule_put_it(
+    db: Database,
+) -> None:
+    stray, _beta = _stored_misfit(db)
+    before = _parent_of(db, stray)[0]
+
+    out = repair.repair(
+        _repair_job({"part": "topics", "dirty": []}), JobContext(db)
+    )
+
+    assert out["reparented"] == 0
+    assert _parent_of(db, stray)[0] == before
+
+
+def test_a_topic_the_sync_rewrote_may_move(db: Database) -> None:
+    stray, beta = _stored_misfit(db)
+
+    out = repair.repair(
+        _repair_job({"part": "topics", "dirty": [stray]}), JobContext(db)
+    )
+
+    assert out["reparented"] == 1
+    assert _parent_of(db, stray)[0] == beta
+
+
+def _repair_job(scope: dict[str, object]) -> Job:
+    return Job(
+        id="r1",
+        parent_id=None,
+        tree=TREE,
+        op="repair",
+        scope=scope,
+        status="running",
+        error=None,
+        created_at="t",
+        updated_at="t",
+    )

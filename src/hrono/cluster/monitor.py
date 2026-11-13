@@ -264,6 +264,24 @@ def drop_baseline(conn: sqlite3.Connection, tree: str) -> None:
     )
 
 
+def in_topic_space(conn: sqlite3.Connection, tree: str) -> bool:
+    """Whether the tree's topics were last measured by brief AND folders.
+
+    False only for a tree stored before that rule: its parents were chosen by
+    the brief alone, so what it measures now is not what it was placed by.
+    """
+    row = conn.execute(
+        "SELECT topic_space FROM tree_batch WHERE tree = ?", (tree,)
+    ).fetchone()
+    return row is None or bool(row["topic_space"])
+
+
+def enter_topic_space(conn: sqlite3.Connection, tree: str) -> None:
+    conn.execute(
+        "UPDATE tree_batch SET topic_space = 1 WHERE tree = ?", (tree,)
+    )
+
+
 def baseline(conn: sqlite3.Connection, tree: str) -> float | None:
     row = conn.execute(
         "SELECT baseline FROM tree_batch WHERE tree = ?", (tree,)

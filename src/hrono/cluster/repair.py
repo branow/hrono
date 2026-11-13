@@ -68,7 +68,9 @@ def repair(
     ``scope["part"]`` runs half: ``sections`` (split, migrate, dissolve: it
     reads section vectors only, so it can run before any brief is written) or
     ``topics`` (a topic changing parent: it reads brief vectors, so it runs
-    after the briefs). Without it, both run, sections first.
+    after the briefs). Without it, both run, sections first. ``scope["dirty"]``
+    names the topics a sync rewrote: only those (and any attached by
+    proximity) may change parent; without it every misfit one may.
     """
     tree = job.tree or DEFAULT_TREE
     part = job.scope.get("part")
@@ -87,7 +89,13 @@ def repair(
             _repair_sections(conn, tree, model, done, core_labeler)
         if part != SECTIONS:
             monitor.measure_upper_levels(conn, tree, model)
-            done["reparented"] = _repair_upper_levels(conn, tree, model)
+            dirty = job.scope.get("dirty")
+            done["reparented"] = _repair_upper_levels(
+                conn,
+                tree,
+                model,
+                {int(n) for n in dirty} if isinstance(dirty, list) else None,
+            )
         done["removed"] = _drop_childless(conn, tree)
     return done
 
@@ -179,7 +187,10 @@ def _sole_node(conn: sqlite3.Connection, tree: str, node_id: int) -> bool:
 
 
 def _repair_upper_levels(
-    conn: sqlite3.Connection, tree: str, model_name: str
+    conn: sqlite3.Connection,
+    tree: str,
+    model_name: str,
+    dirty: set[int] | None = None,
 ) -> int:
     """Re-parent misfit children at every level above the leaf.
 
@@ -203,7 +214,18 @@ def _repair_upper_levels(
             or store.attached_children(conn, p)
             for p in parents
         ):
-            moved += migrate_children(conn, tree, level, model_name)
+            moved += migrate_children(
+                conn,
+                tree,
+                level,
+                model_name,
+                only=None
+                if dirty is None
+                else dirty
+                | {
+                    c for p in parents for c in store.attached_children(conn, p)
+                },
+            )
     return moved
 
 

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import math
 import sqlite3
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 
 from hrono import pins
 from hrono.cluster import ClusterError, store
@@ -227,11 +227,17 @@ def upper_misfits(
 
 
 def migrate_children(
-    conn: sqlite3.Connection, tree: str, level: int, model_name: str
+    conn: sqlite3.Connection,
+    tree: str,
+    level: int,
+    model_name: str,
+    only: Collection[int] | None = None,
 ) -> int:
     """Move this level's misfit children to the parent that fits them better.
 
-    A child whose PARENTING is pinned is never moved.
+    A child whose PARENTING is pinned is never moved. With ``only``, no child
+    outside it moves: a sync passes the topics it rewrote, so a topic nothing
+    touched stays where it is however the rule that placed it has changed.
 
     ``repair.migrate`` one level up, and the same rule: a child moves only when
     another parent actually scores higher, so a child with nowhere better keeps
@@ -247,8 +253,8 @@ def migrate_children(
         if not others:
             continue
         for child_id, vector in kids[parent_id]:
-            if child_id in held:
-                continue  # a human hung it here
+            if child_id in held or (only is not None and child_id not in only):
+                continue  # a human hung it here, or nothing touched it
             target, best = _nearest(vector, others)
             if best > _dot(vector, centroids[parent_id]):
                 moves.append((child_id, target, best))

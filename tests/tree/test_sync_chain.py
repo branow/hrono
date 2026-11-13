@@ -618,6 +618,37 @@ def test_a_baseline_taken_on_raw_vectors_is_measured_again_after_an_upgrade(
     assert judge.calls == 0
 
 
+def test_a_tree_stored_before_the_topic_rule_gets_a_fresh_baseline_once(
+    built: tuple[Database, Path], tmp_path: Path
+) -> None:
+    # a tree stored before topics were placed by brief and folders holds a
+    # baseline measured in the old space: kept, the rule change alone would
+    # read as drift and trip settle. The first sync measures it afresh, says
+    # so, and the next one leaves it alone.
+    db, _origin = built
+    planted = 1e-9
+    with db.connect() as conn, conn:
+        capture_baseline(conn, TREE, planted)
+        conn.execute("UPDATE tree_batch SET topic_space = 0")
+    judge = Judge()
+
+    first = _run(db, tmp_path, judge)
+    with db.connect() as conn:
+        measured = baseline(conn, TREE)
+        entered = conn.execute("SELECT topic_space FROM tree_batch").fetchone()
+    with db.connect() as conn, conn:
+        capture_baseline(conn, TREE, planted)
+    _run(db, tmp_path, judge)
+    with db.connect() as conn:
+        kept = baseline(conn, TREE)
+
+    assert measured != planted
+    assert entered[0] == 1
+    assert kept == planted  # not measured again: only the first sync does
+    assert first["settle_due"] is False
+    assert judge.calls == 0
+
+
 def test_a_forced_assignment_is_counted(
     built: tuple[Database, Path], tmp_path: Path
 ) -> None:

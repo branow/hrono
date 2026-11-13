@@ -48,7 +48,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from hrono.cluster.levels import attach_orphans
-from hrono.cluster.monitor import drop_baseline, monitor
+from hrono.cluster.monitor import (
+    drop_baseline,
+    enter_topic_space,
+    in_topic_space,
+    monitor,
+)
 from hrono.cluster.repair import SECTIONS, TOPICS, repair
 from hrono.embed.op import embed
 from hrono.health import report
@@ -86,9 +91,11 @@ def sync(
     def embedded() -> Mapping[str, object]:
         return embed(_stage(tree, "embed"), context, encoder_for=encoder_for)
 
-    def repair_stage(part: str) -> Mapping[str, object]:
+    def repair_stage(
+        part: str, dirty: list[int] | None = None
+    ) -> Mapping[str, object]:
         return repair(
-            _stage(tree, "repair", part=part),
+            _stage(tree, "repair", part=part, dirty=dirty),
             context,
             core_labeler=core_labeler,
         )
@@ -111,7 +118,10 @@ def sync(
     # work in the space the tree will be in, and an unchanged source finds
     # nothing to move
     with context.database.connect() as conn:
-        respaced = moving_sections(conn, tree) > 0
+        # a tree whose topics were placed by the brief alone is measured by
+        # brief and folders now: the same fresh baseline, and no move for it
+        stored = not in_topic_space(conn, tree)
+        respaced = moving_sections(conn, tree) > 0 or stored
     run.run("embed", embedded)
     if respaced:
         # a baseline measured on the raw vectors compares nothing to the
@@ -123,6 +133,9 @@ def sync(
     )
     # the topics are final before the first brief: a topic a split makes or a
     # migration changes is judged and briefed once, not written and thrown away
+    if stored:
+        with context.database.write() as conn:
+            enter_topic_space(conn, tree)
     repaired = run.run("repair", lambda: repair_stage(SECTIONS))
     judged = run.run(
         "propagate",
@@ -139,7 +152,9 @@ def sync(
     ]
     # a topic changing parent compares brief vectors: the briefs just written
     run.run("embed", embedded)
-    above = run.run("repair", lambda: repair_stage(TOPICS))
+    with context.database.connect() as conn:
+        rewritten = changes.rewritten(conn, tree, before)
+    above = run.run("repair", lambda: repair_stage(TOPICS, sorted(rewritten)))
     repaired = {
         key: _total(value, above.get(key)) if key != "pinned" else value
         for key, value in repaired.items()
@@ -341,12 +356,15 @@ def _stage(
     *,
     level: int | None = None,
     part: str | None = None,
+    dirty: list[int] | None = None,
 ) -> Job:
     scope: dict[str, object] = {}
     if level is not None:
         scope["level"] = level
     if part is not None:
         scope["part"] = part
+    if dirty is not None:
+        scope["dirty"] = dirty
     return Job(
         id=f"sync-{op}",
         parent_id=None,

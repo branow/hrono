@@ -125,7 +125,10 @@ sample. The first run records the baseline; a fresh build's rate is nonzero
 by nature (0.031 measured, since clusters are not spheres), so every threshold
 is relative to it. A tree built before condensations were embedded moves to
 condensation vectors on its next sync; that sync drops the baseline taken on
-the raw vectors and the monitor records it again on the new space.
+the raw vectors and the monitor records it again on the new space. The same
+holds for a tree stored before topics were placed by brief and folders
+(`tree_batch.topic_space` = 0): its first sync measures the baseline again,
+sets the flag, and moves no topic for the rule change alone (below).
 
 ## Repair
 
@@ -137,7 +140,10 @@ the raw vectors and the monitor records it again on the new space.
   none is over the cap or none splits further.
 - **Migrate**: misfit share over `MISFIT_THRESHOLD`, or any forced member →
   each misfit moves to the topic that fits it and is recorded unforced. Upper
-  levels migrate children in topic-vector space.
+  levels migrate children in topic-vector space. In a sync only a topic whose
+  brief the run rewrote, or one attached by proximity, may change parent: a
+  topic nothing touched stays where the rule that placed it left it, so a
+  stored tree is not rearranged by a new rule.
 - **Dissolve**: below 2 members → survivors re-enter placement.
 
 A sync runs these in two halves (`repair` takes `scope.part`): split, migrate
