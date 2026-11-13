@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 from collections.abc import Iterator
 
 import numpy as np
@@ -8,11 +9,18 @@ import pytest
 from hrono import pins
 from hrono.cluster import monitor, repair
 from hrono.cluster import store as cluster_store
+from hrono.cluster.blend import (
+    FOLDER_DIMS,
+    clustering_vector,
+    folder_vector,
+    unit,
+)
 from hrono.cluster.build import core_labels
 from hrono.cluster.levels import (
     _sole_ancestor,
     attach_orphans,
     cluster_briefs,
+    level_vectors,
     migrate_children,
     upper_misfits,
 )
@@ -888,3 +896,103 @@ def nodes_texts(nodes: dict[int, str]) -> tuple[str, ...]:
         for name in ("alpha", "beta")
         for i in range(per_group)
     )
+
+
+def _rebrief(
+    conn: object, node_id: int, text: str, vector: list[float]
+) -> None:
+    """The node's brief is written again, with these words and this vector."""
+    briefs.upsert(
+        conn,  # type: ignore[arg-type]
+        node_id,
+        text,
+        model_name=MODEL,
+        prompt_name="brief",
+        prompt_hash="h",
+        member_signature="sig2",
+        input_tokens=1,
+        output_tokens=1,
+    )
+    body = text.encode("utf-8")
+    upsert_content(conn, content_hash(body), body)  # type: ignore[arg-type]
+    upsert_vector(conn, content_hash(body), MODEL, vector)  # type: ignore[arg-type]
+
+
+def test_a_re_brief_over_the_same_sections_moves_no_topic(
+    db: Database,
+) -> None:
+    # a topic was placed by its brief alone, so new words moved it with its
+    # files unchanged (webERP t2: 8 parents changed). Its folders hold it.
+    with db.connect() as conn, conn:
+        alpha = _parent(conn, [_leaf(conn, "alpha", i) for i in range(5)])
+        _parent(conn, [_leaf(conn, "beta", i) for i in range(5)])
+        stray = _leaf(conn, "alpha", 9)
+        cluster_store.add_child(
+            conn, alpha, stray, attached=False, similarity=None
+        )
+        assert migrate_children(conn, TREE, 1, MODEL) == 0
+        # the same files, a brief that now reads halfway to beta (50 degrees)
+        leaning = [0.0] * DIMS
+        leaning[0], leaning[1] = (
+            math.cos(math.radians(50)),
+            math.sin(math.radians(50)),
+        )
+        _rebrief(conn, stray, "alpha topic, reworded toward beta", leaning)
+
+        moved = migrate_children(conn, TREE, 1, MODEL)
+
+    assert moved == 0
+    assert _parent_of(db, stray)[0] == alpha
+
+
+def test_a_topic_moves_when_its_files_move_too(db: Database) -> None:
+    # the folders hold a topic, they do not pin it: the same brief over
+    # sections that now live in beta's folders goes to beta.
+    with db.connect() as conn, conn:
+        alpha = _parent(conn, [_leaf(conn, "alpha", i) for i in range(5)])
+        beta = _parent(conn, [_leaf(conn, "beta", i) for i in range(5)])
+        stray = _leaf(conn, "alpha", 9)
+        cluster_store.add_child(
+            conn, alpha, stray, attached=False, similarity=None
+        )
+        conn.execute(
+            "UPDATE sections SET path = 'beta/' || path WHERE id IN "
+            "(SELECT section_id FROM node_members WHERE node_id = ?)",
+            (stray,),
+        )
+        leaning = [0.0] * DIMS
+        leaning[1] = 1.0
+        _rebrief(conn, stray, "now about beta", leaning)
+
+        assert migrate_children(conn, TREE, 1, MODEL) == 1
+
+    assert _parent_of(db, stray)[0] == beta
+
+
+def test_a_topic_vector_is_its_brief_and_the_mean_of_its_sections_folders(
+    db: Database,
+) -> None:
+    with db.connect() as conn, conn:
+        leaf = _leaf(conn, "alpha", 0)
+        parent = _parent(conn, [leaf])
+        sections = [
+            (str(row["source"]), str(row["path"]))
+            for row in conn.execute(
+                "SELECT s.source, s.path FROM sections s "
+                "JOIN node_members m ON m.section_id = s.id "
+                "WHERE m.node_id = ?",
+                (leaf,),
+            )
+        ]
+        _rebrief(conn, parent, "parent words", [1.0] + [0.0] * (DIMS - 1))
+        placed = level_vectors(conn, TREE, 0, MODEL)
+        top = level_vectors(conn, TREE, 1, MODEL)
+
+    folders = [folder_vector(*one) for one in sections]
+    mean = unit([sum(column) for column in zip(*folders, strict=True)])
+    text = [0.0] * DIMS
+    text[0] = 1.0
+    assert placed[leaf] == pytest.approx(clustering_vector(text, mean))
+    # one child: the parent's folders are the child's, so its vector is the same
+    assert top[parent] == pytest.approx(clustering_vector(text, mean))
+    assert len(top[parent]) == DIMS + FOLDER_DIMS

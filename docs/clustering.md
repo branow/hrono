@@ -16,7 +16,7 @@ All baked in code, not config.
 
 | Name | Value | Where | Why |
 |---|---|---|---|
-| `TEXT_WEIGHT`, `FOLDER_WEIGHT` | 0.6, 0.4 | `cluster/blend.py` | Section vector = `[√0.6·text ; √0.4·folders]`, so a dot product is `0.6·text_sim + 0.4·folder_sim`. Text is the embedding of the section's condensation (its raw content until condensed). Folders: every leading prefix of `source/folders/file`, the one at depth d weighing 1/d, hashed into `FOLDER_DIMS` (2048); two paths score the weight of their shared prefixes over the geometric mean of their totals. Chosen in `evaluations/2026-10-cluster-formula/`. Briefs have no path and cluster on content only. |
+| `TEXT_WEIGHT`, `FOLDER_WEIGHT` | 0.6, 0.4 | `cluster/blend.py` | Section vector = `[√0.6·text ; √0.4·folders]`, so a dot product is `0.6·text_sim + 0.4·folder_sim`. Text is the embedding of the section's condensation (its raw content until condensed). Folders: every leading prefix of `source/folders/file`, the one at depth d weighing 1/d, hashed into `FOLDER_DIMS` (2048); two paths score the weight of their shared prefixes over the geometric mean of their totals. Chosen in `evaluations/2026-10-cluster-formula/`. A topic above the sections is placed the same way: `[√0.6·brief ; √0.4·folders]`, the folders being the renormalised mean of the folder vectors of every section under it (not their common root), so a re-brief alone does not move it. |
 | `ALPHA` | 0.5 | `cluster/blend.py` | Recall's blend of content with the embedded path string, `[√(1−α)·content ; √α·path]`. Not used for clustering. |
 | Recipe ladder | ≥ 27 points: UMAP 25 dims, 15 neighbours, `min_cluster_size` 5. ≥ 12 points: 10 dims, 10 neighbours, `min_cluster_size` 3. | `cluster/recipe.py` | One pipeline at every level, scaled to the point count. UMAP's spectral init needs N ≥ dims + 2 (UMAP-25 fails at 26 points). Below 12 points a level cannot be reduced and is one topic. |
 | UMAP | cosine, seed 42, warm `init` from stored coords | `cluster/build.py` | Build and settle only; never during an update. |
@@ -55,7 +55,7 @@ noise is attached rather than shrunk. Attachment also stabilizes rebuilds:
 warm rebuild agreement rises from ARI 0.55–0.59 (cores only) to 0.81–0.82.
 
 Upper levels (`cluster-briefs`, `cluster/levels.py`) run the same build over
-the level's brief vectors, until one root remains (`summarize/build_tree.py`).
+the level's topic vectors (the brief and the folders of the sections under it, weighted 0.6 and 0.4 as above), until one root remains (`summarize/build_tree.py`).
 
 ## Update
 
@@ -118,7 +118,7 @@ mean of its members. A section is a **misfit** iff its similarity to another
 topic's centroid exceeds its similarity to its own. A forced member is a misfit
 while its own similarity is below `TAU`, because nearest-centroid attachment
 makes `own` the maximum by construction. Upper levels ask the same question in
-brief space over child edges.
+topic-vector space (brief and folders) over child edges.
 
 Per-topic counts persist, so a batch re-checks only dirty topics plus a
 sample. The first run records the baseline; a fresh build's rate is nonzero
@@ -137,7 +137,7 @@ the raw vectors and the monitor records it again on the new space.
   none is over the cap or none splits further.
 - **Migrate**: misfit share over `MISFIT_THRESHOLD`, or any forced member →
   each misfit moves to the topic that fits it and is recorded unforced. Upper
-  levels migrate children in brief space.
+  levels migrate children in topic-vector space.
 - **Dissolve**: below 2 members → survivors re-enter placement.
 
 A sync runs these in two halves (`repair` takes `scope.part`): split, migrate

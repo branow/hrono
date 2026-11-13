@@ -5,15 +5,16 @@ The tree is recursive — cluster -> brief -> embed briefs -> cluster the briefs
 over BRIEF TEXT instead of leaf sections, proving the pipeline is level-agnostic
 not section-only. For a source level N: register each level-N node's brief text
 as embeddable content (embed-once by content hash), run the embed op to
-vectorise it, then cluster the brief vectors with the cluster build (same baked
+vectorise it, then cluster the topic vectors with the cluster build (same baked
 constants) and persist level N+1 nodes whose members are the level-N node ids
 (via node_children).
 
-Path-blend is content-ONLY for briefs: a topic has no file path, so there is
-nothing to blend (docs/architecture.md) — the clustering vector is the brief's
-L2-normalised content vector (alpha = 0), not a combined one, and no synthetic
-path is invented. Heavy compute runs outside the write lock, as in the cluster
-build.
+A topic is placed by its brief AND where its files live, as a section is: its
+clustering vector is ``[sqrt(0.6) brief ; sqrt(0.4) folders]`` (``blend``), the
+folders being the renormalised mean of the ``folder_vector`` of every section
+under it, not their common root. A re-brief alone then cannot move a topic: the
+half of its place that the words do not decide stays where the files are.
+Heavy compute runs outside the write lock, as in the cluster build.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from collections.abc import Callable, Sequence
 
 from hrono import pins
 from hrono.cluster import ClusterError, store
+from hrono.cluster.blend import FOLDER_DIMS, clustering_vector, folder_features
 from hrono.cluster.placement import TAU
 from hrono.embed.model import resolve_embedding_model
 from hrono.embed.op import embed
@@ -64,16 +66,17 @@ def cluster_briefs(
 
     with context.database.connect() as conn:
         model_name = str(resolve_embedding_model(conn, job.scope)["name"])
-        pairs = [
-            (node_id, get_vector(conn, content_hash(text.encode()), model_name))
-            for node_id, text in node_briefs
-        ]
-    ready = [(node_id, vec) for node_id, vec in pairs if vec is not None]
+        placed = level_vectors(conn, tree, source_level, model_name)
+    ready = [
+        (node_id, placed[node_id])
+        for node_id, _ in node_briefs
+        if node_id in placed
+    ]
     if not ready:
         return
 
     child_ids = [node_id for node_id, _ in ready]
-    vectors = [_unit(vec) for _, vec in ready]
+    vectors = [vec for _, vec in ready]
     result = builder(vectors, init=None)
 
     members = [
@@ -111,8 +114,9 @@ def attach_orphans(
     membership and invalidate the briefs over them, which is the incremental
     promise inverted; this places the leaf by the same move the placement rule
     makes at level 0, in the same space the level above was clustered in: the
-    unit vector of its BRIEF against each candidate parent's centroid (the mean
-    of its children's brief vectors), best dot product wins.
+    topic vector (its BRIEF and its sections' folders) against each candidate
+    parent's centroid (the mean of its children's topic vectors), best dot
+    product wins.
 
     Below TAU it still attaches, to the nearest parent, recorded as
     ``attached = 1`` — the schema's meaning of the flag (0009_nodes.sql): 1 is
@@ -159,12 +163,7 @@ def attach_orphans(
     with context.database.connect() as conn:
         model_name = str(resolve_embedding_model(conn, job.scope)["name"])
         centroids = _parent_centroids(conn, tree, parent_level, model_name)
-        vectors = {
-            node_id: get_vector(
-                conn, content_hash(text.encode("utf-8")), model_name
-            )
-            for node_id, text in orphans
-        }
+        vectors = level_vectors(conn, tree, level, model_name)
     if not centroids:
         return _collect_under_single_parent(
             context, tree, parent_level, orphans
@@ -176,7 +175,7 @@ def attach_orphans(
             vector = vectors.get(node_id)
             if vector is None:
                 continue
-            parent, similarity = _nearest(_unit(vector), centroids)
+            parent, similarity = _nearest(vector, centroids)
             store.add_child(
                 conn,
                 parent,
@@ -193,8 +192,8 @@ def upper_misfits(
 ) -> tuple[tuple[int, int, int], ...]:
     """Misfit counts for the parents at ``level``, measured over their children.
 
-    The level >= 1 twin of ``monitor._misfits``, in brief space rather than
-    combined-vector space: a child is a misfit of its parent when some other
+    The level >= 1 twin of ``monitor._misfits``, over topic vectors rather than
+    section vectors: a child is a misfit of its parent when some other
     parent's centroid is nearer, OR when it was attached by proximity and sits
     below TAU. The second half is the one that matters — attach places a child
     under the NEAREST parent, so ``best_other > own`` can never fire for the
@@ -204,12 +203,13 @@ def upper_misfits(
     Rows are ``(parent_id, misfits, children)``, the shape ``misfit`` stores, so
     upper levels land in the same table the rate and the repairs already read.
     """
-    centroids = _parent_centroids(conn, tree, level, model_name)
+    kids = _children_vectors(conn, tree, level, model_name)
+    centroids = _centroids(kids)
     rows: list[tuple[int, int, int]] = []
     for parent_id in sorted(centroids):
         attached = store.attached_children(conn, parent_id)
         misfits = children = 0
-        for child_id, vector in _child_vectors(conn, parent_id, model_name):
+        for child_id, vector in kids[parent_id]:
             children += 1
             own = _dot(vector, centroids[parent_id])
             best_other = max(
@@ -238,14 +238,15 @@ def migrate_children(
     its place AND its flag, and the next pass looks again. Moving it records the
     placement unforced, so the flag keeps meaning "not yet revisited".
     """
-    centroids = _parent_centroids(conn, tree, level, model_name)
+    kids = _children_vectors(conn, tree, level, model_name)
+    centroids = _centroids(kids)
     held = pins.pinned(conn, pins.PARENTING)
     moves: list[tuple[int, int, float]] = []
     for parent_id in sorted(centroids):
         others = {p: c for p, c in centroids.items() if p != parent_id}
         if not others:
             continue
-        for child_id, vector in _child_vectors(conn, parent_id, model_name):
+        for child_id, vector in kids[parent_id]:
             if child_id in held:
                 continue  # a human hung it here
             target, best = _nearest(vector, others)
@@ -263,7 +264,7 @@ def replace_children(
 
     The upper-level twin of ``repair.retire``: that re-places a leaf topic's
     MEMBERS through the placement rule, and this re-places an upper topic's
-    CHILDREN through attach-by-proximity — the child's unit brief vector against
+    CHILDREN through attach-by-proximity — the child's topic vector against
     each candidate parent's centroid, nearest wins, attaching below TAU rather
     than parking because a node with no parent is unreachable and that is worse
     than an imperfect parent.
@@ -280,12 +281,13 @@ def replace_children(
     level = _level_of(conn, node_id)
     if level is None:
         return ()
-    centroids = _parent_centroids(conn, tree, level, model_name)
+    kids = _children_vectors(conn, tree, level, model_name)
+    centroids = _centroids(kids)
     others = {nid: c for nid, c in centroids.items() if nid != node_id}
     if not others:
         return ()
     moved: list[tuple[int, int, float]] = []
-    for child_id, vector in _child_vectors(conn, node_id, model_name):
+    for child_id, vector in kids.get(node_id, ()):
         target, similarity = _nearest(vector, others)
         store.move_child(conn, child_id, target, similarity=similarity)
         moved.append((child_id, target, similarity))
@@ -309,25 +311,6 @@ def _level_of(conn: sqlite3.Connection, node_id: int) -> int | None:
         "SELECT level FROM nodes WHERE id = ?", (node_id,)
     ).fetchone()
     return None if row is None else int(row["level"])
-
-
-def _child_vectors(
-    conn: sqlite3.Connection, parent_id: int, model_name: str
-) -> tuple[tuple[int, tuple[float, ...]], ...]:
-    """(child id, unit brief vector) for a parent's children that have one."""
-    out: list[tuple[int, tuple[float, ...]]] = []
-    for row in conn.execute(
-        "SELECT c.child_id AS id, b.text AS text FROM node_children c "
-        "JOIN briefs b ON b.node_id = c.child_id WHERE c.parent_id = ? "
-        "ORDER BY c.child_id",
-        (parent_id,),
-    ).fetchall():
-        vector = get_vector(
-            conn, content_hash(row["text"].encode("utf-8")), model_name
-        )
-        if vector is not None:
-            out.append((int(row["id"]), _unit(vector)))
-    return tuple(out)
 
 
 def _dot(a: Sequence[float], b: Sequence[float]) -> float:
@@ -412,31 +395,94 @@ def _parent_level(
 def _parent_centroids(
     conn: sqlite3.Connection, tree: str, level: int, model_name: str
 ) -> dict[int, tuple[float, ...]]:
-    """Each parent's centroid: the mean of its children's brief vectors."""
-    children: dict[int, list[tuple[float, ...]]] = {}
-    parents = [
-        int(row["id"])
-        for row in conn.execute(
-            "SELECT id FROM nodes WHERE tree = ? AND level = ? ORDER BY id",
-            (tree, level),
-        ).fetchall()
-    ]
-    for parent_id in parents:
-        for row in conn.execute(
-            "SELECT b.text AS text FROM node_children c "
-            "JOIN briefs b ON b.node_id = c.child_id WHERE c.parent_id = ?",
-            (parent_id,),
-        ).fetchall():
-            vector = get_vector(
-                conn, content_hash(row["text"].encode("utf-8")), model_name
-            )
-            if vector is not None:
-                children.setdefault(parent_id, []).append(_unit(vector))
+    """Each parent's centroid: the mean of its children's topic vectors."""
+    return _centroids(_children_vectors(conn, tree, level, model_name))
+
+
+def _centroids(
+    kids: dict[int, tuple[tuple[int, tuple[float, ...]], ...]],
+) -> dict[int, tuple[float, ...]]:
     return {
-        parent_id: _mean(vectors)
-        for parent_id, vectors in children.items()
-        if vectors
+        parent_id: _mean([vector for _, vector in children])
+        for parent_id, children in kids.items()
+        if children
     }
+
+
+def _children_vectors(
+    conn: sqlite3.Connection, tree: str, level: int, model_name: str
+) -> dict[int, tuple[tuple[int, tuple[float, ...]], ...]]:
+    """(child id, topic vector) of the children of every parent at ``level``.
+
+    Children without a brief vector are left out; a parent with none is absent.
+    """
+    placed = level_vectors(conn, tree, level - 1, model_name)
+    out: dict[int, list[tuple[int, tuple[float, ...]]]] = {}
+    for row in conn.execute(
+        "SELECT c.parent_id AS parent, c.child_id AS child "
+        "FROM node_children c JOIN nodes p ON p.id = c.parent_id "
+        "WHERE p.tree = ? AND p.level = ? ORDER BY c.parent_id, c.child_id",
+        (tree, level),
+    ):
+        if int(row["child"]) in placed:
+            out.setdefault(int(row["parent"]), []).append(
+                (int(row["child"]), placed[int(row["child"])])
+            )
+    return {parent: tuple(children) for parent, children in out.items()}
+
+
+def level_vectors(
+    conn: sqlite3.Connection, tree: str, level: int, model_name: str
+) -> dict[int, tuple[float, ...]]:
+    """The clustering vector of every briefed topic at ``level``.
+
+    ``[sqrt(0.6) brief ; sqrt(0.4) folders]`` (see the module doc); a topic
+    whose brief has no vector yet is absent.
+    """
+    folders = _topic_folders(conn, tree, level)
+    out: dict[int, tuple[float, ...]] = {}
+    for row in conn.execute(
+        "SELECT n.id AS id, b.text AS text FROM nodes n "
+        "JOIN briefs b ON b.node_id = n.id WHERE n.tree = ? AND n.level = ? "
+        "ORDER BY n.id",
+        (tree, level),
+    ):
+        vector = get_vector(
+            conn, content_hash(row["text"].encode("utf-8")), model_name
+        )
+        if vector is not None:
+            out[int(row["id"])] = clustering_vector(
+                vector, folders.get(int(row["id"]), (0.0,) * FOLDER_DIMS)
+            )
+    return out
+
+
+def _topic_folders(
+    conn: sqlite3.Connection, tree: str, level: int
+) -> dict[int, tuple[float, ...]]:
+    """Each topic at ``level``: the renormalised mean of the folder vectors of
+    every section under it, in one walk down the level's subtrees."""
+    sums: dict[int, dict[int, float]] = {}
+    for row in conn.execute(
+        "WITH RECURSIVE under(root, node) AS ("
+        "SELECT id, id FROM nodes WHERE tree = ? AND level = ? "
+        "UNION ALL SELECT u.root, c.child_id FROM under u "
+        "JOIN node_children c ON c.parent_id = u.node) "
+        "SELECT u.root AS root, s.source AS source, s.path AS path "
+        "FROM under u JOIN node_members m ON m.node_id = u.node "
+        "JOIN sections s ON s.id = m.section_id",
+        (tree, level),
+    ):
+        total = sums.setdefault(int(row["root"]), {})
+        for bucket, value in folder_features(row["source"], row["path"]):
+            total[bucket] = total.get(bucket, 0.0) + value
+    out: dict[int, tuple[float, ...]] = {}
+    for root, total in sums.items():
+        dense = [0.0] * FOLDER_DIMS
+        for bucket, value in total.items():
+            dense[bucket] = value
+        out[root] = _unit(dense)
+    return out
 
 
 def _mean(vectors: Sequence[Sequence[float]]) -> tuple[float, ...]:

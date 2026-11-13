@@ -35,6 +35,7 @@ them in. Nothing reads those vectors since recall moved to plain cosine
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import math
 import sqlite3
@@ -157,12 +158,29 @@ def folder_vector(source: str, path: str) -> tuple[float, ...]:
     such vectors is the 1/d weight of their shared prefixes over the
     geometric mean of their totals, up to hashing collisions.
     """
-    segments = [source, *path.split("/")] if source else path.split("/")
     vector = [0.0] * FOLDER_DIMS
+    for bucket, value in folder_features(source, path):
+        vector[bucket] = value
+    return tuple(vector)
+
+
+@functools.lru_cache(maxsize=65536)
+def folder_features(source: str, path: str) -> tuple[tuple[int, float], ...]:
+    """``folder_vector`` as its non-zero (bucket, value) pairs.
+
+    A path has a handful of prefixes, so the sparse form is what a topic sums
+    over thousands of sections without a 2048-wide list for each.
+    """
+    segments = [source, *path.split("/")] if source else path.split("/")
+    vector: dict[int, float] = {}
     for depth in range(1, len(segments) + 1):
         bucket, sign = _bucket("/".join(segments[:depth]))
-        vector[bucket] += sign * math.sqrt(1 / depth)
-    return unit(vector)
+        vector[bucket] = vector.get(bucket, 0.0) + sign * math.sqrt(1 / depth)
+    norm = math.sqrt(sum(value * value for value in vector.values()))
+    return tuple(
+        (bucket, value / norm if norm else value)
+        for bucket, value in sorted(vector.items())
+    )
 
 
 def _bucket(prefix: str) -> tuple[int, float]:

@@ -92,7 +92,7 @@ def monitor(job: Job, context: JobContext) -> Mapping[str, object]:
 def measure_upper_levels(
     conn: sqlite3.Connection, tree: str, model_name: str
 ) -> None:
-    """Measure every level above the leaf, in brief space.
+    """Measure every level above the leaf, in topic-vector space.
 
     Upper levels are small — a handful of parents per level — so they are
     measured in full rather than sampled; the bounded sample exists for the

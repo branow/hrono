@@ -20,7 +20,7 @@ later full rebuild matches them.
   member unforced, so the flag keeps meaning "not yet revisited".
 - ``dissolve`` — a cluster below two members retires; each survivor re-enters
   the placement rule against the remaining clusters.
-- upper levels get the migrate rule too, in brief space over child edges:
+- upper levels get the migrate rule too, in topic-vector space over child edges:
   a child attached by proximity below TAU is the level >= 1 twin of a
   forced member, and without this it would stay under the wrong parent for
   ever —
