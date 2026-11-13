@@ -21,33 +21,16 @@ HERE = Path(__file__).parent
 DATA = HERE / "data"
 CONFIG = (Path.home() / "hrono-weberp" / "home" / "config.toml").read_text()
 TOKEN = next(
-    line.split('"')[1]
-    for line in CONFIG.splitlines()
-    if line.startswith("token")
+    line.split('"')[1] for line in CONFIG.splitlines() if line.startswith("token")
 )
 PORTS = {"A": 8801, "B": 8802}
 
 
 def claude(prompt, model):
     out = subprocess.run(
-        [
-            "claude",
-            "-p",
-            prompt,
-            "--model",
-            model,
-            "--setting-sources",
-            "",
-            "--strict-mcp-config",
-            "--tools",
-            "",
-            "--output-format",
-            "json",
-        ],
-        capture_output=True,
-        text=True,
-        stdin=subprocess.DEVNULL,
-        check=True,
+        ["claude", "-p", prompt, "--model", model, "--setting-sources", "",
+         "--strict-mcp-config", "--tools", "", "--output-format", "json"],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, check=True,
     )
     reply = json.loads(out.stdout)
     return reply["result"], reply.get("total_cost_usd", 0.0)
@@ -57,19 +40,13 @@ def recall(port, question):
     request = urllib.request.Request(
         f"http://127.0.0.1:{port}/trees/weberp/recall",
         data=json.dumps({"question": question, "limit": 10}).encode(),
-        headers={
-            "Authorization": f"Bearer {TOKEN}",
-            "content-type": "application/json",
-        },
+        headers={"Authorization": f"Bearer {TOKEN}",
+                 "content-type": "application/json"},
     )
     hits = json.load(urllib.request.urlopen(request))["hits"]
     return [
-        {
-            "path": h["path"],
-            "source": h["source"],
-            "kind": h["kind"],
-            "text": f"{h['header']}\n{h['body']}",
-        }
+        {"path": h["path"], "source": h["source"], "kind": h["kind"],
+         "text": f"{h['header']}\n{h['body']}"}
         for h in hits
     ]
 
@@ -107,23 +84,15 @@ def answer():
                 f"[{i}] {h['path']}\n{h['text']}" for i, h in enumerate(hits, 1)
             )
             text, c = claude(
-                ANSWER.format(
-                    ctx=", using only the material below",
-                    question=q["question"],
-                    material=f"\nMaterial:\n{material}",
-                ),
-                "sonnet",
-            )
+                ANSWER.format(ctx=", using only the material below",
+                              question=q["question"],
+                              material=f"\nMaterial:\n{material}"),
+                "sonnet")
             row["answers"][arm] = text
             usd += c
         text, c = claude(
-            ANSWER.format(
-                ctx=" from what you already know",
-                question=q["question"],
-                material="",
-            ),
-            "sonnet",
-        )
+            ANSWER.format(ctx=" from what you already know", question=q["question"],
+                          material=""), "sonnet")
         row["answers"]["none"] = text
         usd += c
         out.append(row)
@@ -132,9 +101,7 @@ def answer():
 
 
 def grade():
-    questions = {
-        q["id"]: q for q in json.loads((DATA / "questions.json").read_text())
-    }
+    questions = {q["id"]: q for q in json.loads((DATA / "questions.json").read_text())}
     rows = json.loads((DATA / "answers.json").read_text())
     rng = random.Random(7)
     grades, usd = [], 0.0
@@ -146,9 +113,7 @@ def grade():
         text, c = claude(
             JUDGE.format(
                 question=q["question"],
-                facts="\n".join(
-                    f"{i}. {f}" for i, f in enumerate(q["facts"], 1)
-                ),
+                facts="\n".join(f"{i}. {f}" for i, f in enumerate(q["facts"], 1)),
                 answers="\n\n".join(
                     f"{labels[a]}:\n{row['answers'][a]}" for a in arms
                 ),
@@ -156,22 +121,15 @@ def grade():
             "opus",
         )
         usd += c
-        verdict = json.loads(text[text.index("{") : text.rindex("}") + 1])
-        verdict = {
-            k.replace("Answer", "").strip(): v for k, v in verdict.items()
-        }
-        grades.append(
-            {
-                "id": row["id"],
-                "half": row["half"],
-                "labels": labels,
-                "facts": len(q["facts"]),
-                "covered": {
-                    a: verdict[labels[a].replace("Answer", "").strip()]
-                    for a in arms
-                },
-            }
-        )
+        verdict = json.loads(text[text.index("{"): text.rindex("}") + 1])
+        verdict = {k.replace("Answer", "").strip(): v for k, v in verdict.items()}
+        grades.append({
+            "id": row["id"], "half": row["half"], "labels": labels,
+            "facts": len(q["facts"]),
+            "covered": {
+                a: verdict[labels[a].replace("Answer", "").strip()] for a in arms
+            },
+        })
         print(row["id"], f"${usd:.2f}", flush=True)
     (DATA / "grades.json").write_text(json.dumps(grades, indent=1))
 
@@ -187,17 +145,13 @@ def report():
         }
         diffs = [b - a for a, b in zip(recall_of["A"], recall_of["B"])]
         boots = sorted(
-            sum(rng.choice(diffs) for _ in diffs) / len(diffs)
-            for _ in range(10000)
+            sum(rng.choice(diffs) for _ in diffs) / len(diffs) for _ in range(10000)
         )
         print(
-            half,
-            len(rows),
+            half, len(rows),
             {arm: round(sum(v) / len(v), 3) for arm, v in recall_of.items()},
-            "B-A",
-            round(sum(diffs) / len(diffs), 3),
-            "95% CI",
-            (round(boots[249], 3), round(boots[9749], 3)),
+            "B-A", round(sum(diffs) / len(diffs), 3),
+            "95% CI", (round(boots[249], 3), round(boots[9749], 3)),
         )
 
 

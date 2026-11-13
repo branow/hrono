@@ -168,9 +168,7 @@ def main():
             else "",
             "calls": {r: v[0] for r, v in sorted(roles.items())},
             "usd": round(usd, 4),
-            "usd_by_role": {
-                r: round(v[1], 4) for r, v in sorted(roles.items())
-            },
+            "usd_by_role": {r: round(v[1], 4) for r, v in sorted(roles.items())},
             "share_of_build": round(usd / build_cost, 4) if build_cost else "",
             "model_seconds": round(sum(c[7] for c in calls) / 1000, 1),
             "failed_calls": sum(1 - c[8] for c in calls),
