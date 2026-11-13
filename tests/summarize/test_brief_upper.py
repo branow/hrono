@@ -12,6 +12,7 @@ from hrono.jobs.ops import JobContext
 from hrono.llm.client import (
     CompletionRequest,
     CompletionResult,
+    Interrupted,
     LLMError,
     Usage,
 )
@@ -42,6 +43,20 @@ class FakeCompletion:
             "This branch gathers the signing and serialization modules.",
             Usage(50, 20),
         )
+
+
+class Timeout(FakeCompletion):
+    """A call that is cut off (timed out) on its ``on``-th request."""
+
+    def __init__(self, on: int) -> None:
+        super().__init__()
+        self._on = on
+
+    def complete(self, request: CompletionRequest) -> CompletionResult:
+        if self.calls + 1 == self._on:
+            self.calls += 1
+            raise Interrupted("claude-code call timed out")
+        return super().complete(request)
 
 
 def register(conn: object) -> None:
@@ -631,3 +646,17 @@ def test_the_parts_line_says_areas_above_level_one(
         "THE PARTS BELOW ARE AREAS, each made of topics." in c
         for c in client.contents
     )
+
+
+def test_a_parent_whose_call_timed_out_is_left_for_the_next_run(
+    db: Database,
+) -> None:
+    database, _ = db
+    # the second parent's call is cut off: the run does not fail, it writes
+    # the first and says one was left
+    outcome = brief_upper(job(), JobContext(database), client=Timeout(on=2))
+
+    assert outcome["briefed"] == 1 and outcome["left"] == 1
+    resumed = FakeCompletion()
+    outcome = brief_upper(job(), JobContext(database), client=resumed)
+    assert resumed.calls == 1 and "left" not in outcome

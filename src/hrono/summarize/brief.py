@@ -208,7 +208,9 @@ def brief(
             ),
         )
 
-    def keep(entry: Pending, written: Written) -> None:
+    def keep(entry: Pending, written: Written | None) -> None:
+        if written is None:  # cut off: stays stale for the next run
+            return
         node_id, inputs, signature = entry
         text = written.text
         with context.database.write() as conn:
@@ -235,13 +237,15 @@ def brief(
                 (written.lookups, node_id),
             )
 
-    briefed = pool.mapped(
-        pending,
-        call,
-        keep,
-        workers=pool.width(),
-        proceed=pool.running(context.database, job.id),
-        named=lambda entry: f"topic {entry[0]}",
+    briefed, left = pool.finished(
+        pool.mapped(
+            pending,
+            pool.leaving(call),
+            keep,
+            workers=pool.width(),
+            proceed=pool.running(context.database, job.id),
+            named=lambda entry: f"topic {entry[0]}",
+        )
     )
     # what a pin HELD is as much the run's outcome as what it wrote: an
     # operator who sees "briefed 0" needs to know whether there was nothing to
@@ -250,6 +254,8 @@ def brief(
         "briefed": len(briefed),
         "skipped_pinned": held,
     }
+    if left:
+        outcome["left"] = left
     tokens = spend.counts(
         [
             (w.result.usage.input_tokens, w.result.usage.output_tokens)

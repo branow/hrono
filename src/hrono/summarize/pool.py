@@ -52,6 +52,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from hrono.db.database import Database
 from hrono.jobs import store
 from hrono.jobs.stages import note_item
+from hrono.llm.client import Interrupted
 
 DEFAULT_WIDTH = 4
 ENV_WIDTH = "HRONO_LLM_CONCURRENCY"
@@ -108,6 +109,27 @@ def mapped[Item, Made](
     if failure is not None:
         raise failure
     return made
+
+
+def leaving[Item, Made](
+    compute: Callable[[Item], Made],
+) -> Callable[[Item], Made | None]:
+    """``compute``, but a call that was cut off (timed out, server stopped)
+    gives None: the item is left as it was for the next run, not failed."""
+
+    def attempt(item: Item) -> Made | None:
+        try:
+            return compute(item)
+        except Interrupted:
+            return None
+
+    return attempt
+
+
+def finished[Made](made: Sequence[Made | None]) -> tuple[list[Made], int]:
+    """What ``leaving`` computed, and how many items it left."""
+    done = [one for one in made if one is not None]
+    return done, len(made) - len(done)
 
 
 def width() -> int:

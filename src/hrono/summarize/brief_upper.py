@@ -115,7 +115,9 @@ def brief_upper(
             result, flagged, json.dumps(faithfulness(result.text, source))
         )
 
-    def keep(entry: Pending, written: Written) -> None:
+    def keep(entry: Pending, written: Written | None) -> None:
+        if written is None:  # cut off: stays stale for the next run
+            return
         node_id, _, ids, signature = entry
         text = written.result.text
         with context.database.write() as conn:
@@ -136,18 +138,22 @@ def brief_upper(
             )
             store_brief(conn, node_id, text, signature)
 
-    briefed = pool.mapped(
-        pending,
-        call,
-        keep,
-        workers=pool.width(),
-        proceed=pool.running(context.database, job.id),
-        named=lambda entry: f"topic {entry[0]}",
+    briefed, left = pool.finished(
+        pool.mapped(
+            pending,
+            pool.leaving(call),
+            keep,
+            workers=pool.width(),
+            proceed=pool.running(context.database, job.id),
+            named=lambda entry: f"topic {entry[0]}",
+        )
     )
     outcome: dict[str, object] = {
         "briefed": len(briefed),
         "skipped_pinned": held,
     }
+    if left:
+        outcome["left"] = left
     tokens = spend.counts(
         [
             (w.result.usage.input_tokens, w.result.usage.output_tokens)
