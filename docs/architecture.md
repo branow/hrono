@@ -32,11 +32,13 @@ one server and one knowledge base. See [api.md](api.md).
   queue and cancels every model call in flight (`llm/inflight.py`), which ends
   the `claude` subprocess behind each, and shutdown waits up to 25 s for that.
   A call that times out, or is cut off by the stop, raises `Interrupted`. The
-  item it was for is left as it was, with no refusal on record, and the run
-  reports it (`left` for condense, `topics_left` for brief and upper):
-  condense leaves the section, brief and upper leave the topic stale, and an
-  insights review stores no pass, so the topic stays due. The next run asks
-  again.
+  item it was for is left as it was, with no refusal on record. After a
+  timeout the run goes on and reports it (`left` for condense, `topics_left`
+  for brief and upper): condense leaves the section, brief and upper leave
+  the topic stale, and an insights review stores no pass, so the topic stays
+  due. After a stop the op, and a sync or maintain around it, ends at once
+  and starts no more calls (each stage polls the worker's job, which no
+  longer reads `running`). The next run asks again.
 - **Registry** (`src/hrono/registry/`): five collections, `sources`,
   `connections`, `models`, `prompts` and `trees`, on one generic CRUD engine.
   A write is validated (reachability, auth, prompt placeholders) and a dry run
