@@ -319,3 +319,17 @@ def _materialize(
             continue
         written += 1
     return written, tuple(refused)
+
+
+def rename(
+    old: str,
+    new: str,
+) -> None:
+    """Rename a tree: its topics, history and settings follow, no model call."""
+
+    said = from_profile().post(f"/trees/{old}/rename", {"name": new})
+    outside = said.get("outside", []) if isinstance(said, dict) else []
+    typer.echo(f"Renamed {old} to {new}.")
+    typer.echo(
+        f"Still named {old} outside the server: " + "; ".join(outside) + "."
+    )

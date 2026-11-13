@@ -122,7 +122,8 @@ the same at `/ui/guide`, with this install's numbers.
 | `hrono serve` | Run the server (`--host`, `--port`, `--key-file`, `--db`). |
 | `hrono profile add\|list\|use\|current\|set-token\|rm` | Manage client profiles. |
 | `hrono connections\|models\|prompts\|sources list\|get\|set\|rm` | Manage the registry; `set` reads JSON from `-f` or stdin. |
-| `hrono tree config list\|get\|set\|rm` | Manage trees and the sources each maps. |
+| `hrono tree config list\|get\|set\|rm` | Manage trees and the sources each maps; `rm` says what it will delete before it asks. |
+| `hrono tree config rename <old> <new>` | Rename a tree; its topics, runs and history follow, with no model call. |
 | `hrono tree maintain <tree>` | Build a tree from scratch. |
 | `hrono tree sync <tree>` | Bring a built tree up to date incrementally. |
 | `hrono tree review <tree>` | Run the insights reviews a tree owes. |

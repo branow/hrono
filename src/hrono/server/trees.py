@@ -28,7 +28,8 @@ from hrono.export.produce import Export, archive, produce
 from hrono.jobs.worker import enqueue
 from hrono.recall import log as recall_log
 from hrono.recall.ask import ask
-from hrono.registry.collections.trees import is_known
+from hrono.registry.collections.trees import OUTSIDE, is_known, rename
+from hrono.registry.descriptor import RegistryName
 from hrono.server.auth import require_role
 from hrono.summarize import briefs
 from hrono.summarize import store as condensations
@@ -45,6 +46,24 @@ Reader = Annotated[User, Depends(require_role("reader"))]
 class RecallRequest(BaseModel):
     question: str
     limit: int = 10
+
+
+class RenameRequest(BaseModel):
+    name: RegistryName
+
+
+@router.post("/trees/{name}/rename")
+def rename_tree(
+    name: str, body: RenameRequest, request: Request, user: Writer
+) -> dict[str, object]:
+    """Rename a tree, its data and its history, in one transaction.
+
+    No model call. Refuses a taken name and a tree a job is working on. The
+    answer names what outside the server still says the old name.
+    """
+    with request.app.state.db.write() as conn:
+        rename(conn, name, body.name)
+    return {"renamed": name, "to": body.name, "outside": list(OUTSIDE)}
 
 
 @router.post("/trees/{name}/maintain")

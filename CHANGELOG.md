@@ -8,6 +8,17 @@ and the project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `hrono tree config rename`, `POST /trees/{name}/rename` and the Name field
+  of a tree's form rename a tree with its topics, runs and history.
+
+### Changed
+
+- Removing a tree deletes its topics, briefs and history. Removing a source
+  deletes its sections, passages and vectors, and is refused while a tree
+  lists it. `hrono ... rm` and the dashboard say what goes before the yes.
+
 ## [0.1.0]
 
 The first release.

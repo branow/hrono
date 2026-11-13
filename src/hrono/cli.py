@@ -38,6 +38,7 @@ from hrono.registry.commands import build_app
 from hrono.registry.seeding import seed_defaults
 from hrono.server.app import create_app
 from hrono.tree.commands import app as tree_app
+from hrono.tree.commands import rename as rename_tree
 from hrono.usage.commands import usage
 
 app = typer.Typer(cls=Boundary, no_args_is_help=True)
@@ -49,7 +50,9 @@ app.command("usage")(usage)
 # `trees` config hangs under `hrono tree config` rather than beside it: a
 # `hrono trees` next to `hrono tree` reads as a typo, and the work commands and
 # the config for the same noun belong together.
-tree_app.add_typer(build_app("trees"), name="config")
+trees_config = build_app("trees")
+trees_config.command("rename")(rename_tree)
+tree_app.add_typer(trees_config, name="config")
 for _descriptor in COLLECTIONS:
     if _descriptor.collection != "trees":
         app.add_typer(

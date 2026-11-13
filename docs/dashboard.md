@@ -212,7 +212,14 @@ resumes where you stopped. Nothing is built until the last step.
 Settings shows one collection at a time (trees, sources, connections, models,
 prompts) as a table, with each form field labelled and explained. It says at
 the top whether the registry is complete enough to build, and a delete or a
-reset shows what it would leave stale before you confirm it.
+reset shows what it would leave stale before you confirm it. Deleting a tree
+says "Deletes tree <t>: N topics, M briefs, K runs of history." and deleting a
+source says "Deletes source <s>: N sections from trees <a, b>."; a source a
+tree lists is not deleted, the page names the tree and offers no button. On an
+existing tree's form the Name field renames it: the topics, runs, activity and
+health follow, and the page says what outside the server still uses the old
+name (`~/.hrono/agent.json`, export folders). A taken name or a running job
+shows as an error on the field.
 
 A tree's form carries the insights switch and its threshold. A line beneath
 them says what turning it on would cost, from the same dry run as `PUT
