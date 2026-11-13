@@ -177,3 +177,28 @@ def test_recall_log_migration_keeps_existing_data(tmp_path: Path) -> None:
 
     assert conn.execute("SELECT count(*) FROM nodes").fetchone()[0] == 1
     assert conn.execute("SELECT count(*) FROM recall_log").fetchone()[0] == 0
+
+
+def test_a_tree_stored_before_the_topic_rule_is_marked_so_even_unsynced(
+    tmp_path: Path,
+) -> None:
+    # a tree built and never synced has no tree_batch row; read as "on the
+    # topic rule", its first sync would review every stored attached edge by
+    # the new rule and move topics for the rule change alone (D31)
+    conn = make_conn(tmp_path)
+    Migrator(tuple(m for m in packaged() if m.version <= 55)).apply(conn)
+    with conn:
+        for tree in ("built", "synced"):
+            conn.execute(
+                "INSERT INTO nodes(tree, level, label, created_at) "
+                "VALUES (?, 1, 0, 'now')",
+                (tree,),
+            )
+        conn.execute("INSERT INTO tree_batch(tree, batch) VALUES ('synced', 3)")
+
+    migrate(conn)
+
+    rows = conn.execute(
+        "SELECT tree, batch, topic_space FROM tree_batch ORDER BY tree"
+    ).fetchall()
+    assert [tuple(r) for r in rows] == [("built", 0, 0), ("synced", 3, 0)]
