@@ -299,3 +299,29 @@ def test_an_older_brief_over_a_topic_that_splits_is_not_paid_for_itself(
 
     assert "3 briefs were written by an older prompt" in home
     assert "about 6 model calls" in home
+
+
+def test_an_older_topic_above_a_split_is_paid_for_once(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the parent is older AND above topics that split: one brief-upper call
+    # (6 halves + 1 parent = 7), not one for each reason (8)
+    with tree.conn:  # type: ignore[attr-defined]
+        parent = tree.conn.execute(  # type: ignore[attr-defined]
+            "INSERT INTO nodes(tree, level, label, created_at) "
+            "VALUES (?, 1, 0, 't')",
+            (TREE,),
+        ).lastrowid
+        for leaf in tree.nodes:
+            cluster_store.add_child(
+                tree.conn,  # type: ignore[arg-type]
+                int(parent),
+                leaf,
+                attached=False,
+                similarity=None,
+            )
+    tree.nodes.append(int(parent))
+    tree.write_briefs("an-older-prompt")
+    _moving_and_over_the_cap(tree, monkeypatch)
+
+    assert "about 7 model calls" in tree.home()

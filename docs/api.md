@@ -201,6 +201,11 @@ The registered ops (`OPS` in `src/hrono/jobs/ops.py`, filled by each stage
 module) are `maintain`, `sync-tree`, `sync`, `split`, `embed`, `cluster`,
 `cluster-briefs`, `condense`, `brief`, `brief-upper`, `brief-preview`,
 `build-tree`, `update`, `propagate`, `monitor`, `repair`, `settle` and `noop`.
+`repair` takes two scope keys beside `type`: `part` (`sections`: split,
+migrate, dissolve; `topics`: a topic changing parent; without it both run,
+sections first) and `dirty` (a list of topic ids a sync rewrote: only those,
+and any edge attached by proximity after the topic rule, may change parent;
+anything but a list of numbers fails the job with a named error).
 `settle` also runs the insights reviews that are due when nothing drifted (see
 `docs/summarization.md`, "Where it runs"): `settled: false` and an `insights`
 count, or no call when none is due. Scope is `{"type": "all"}` (the default) or `{"type": "source", "name": ...}`.

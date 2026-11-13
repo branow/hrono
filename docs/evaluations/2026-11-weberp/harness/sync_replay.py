@@ -14,7 +14,8 @@ deterministic fake (no network, no spend; the embedding model is the real
 one, so topics sit where real vectors put them). Originals are never opened.
 
 It prints, as JSON: model calls by role, topics that changed parent, the
-stages and the sync's outcome counts. On the snapshot, three files (sql/demo.sql, sql/mysql/upgrade2.9-2.9a.sql,
+stages and the sync's outcome counts. On the snapshot, three files
+(sql/demo.sql, sql/mysql/upgrade2.9-2.9a.sql,
 companies/weberpdemo/reportwriter/labels.xml) differ on every sync whatever
 the commit, so a sync is never quiet; ``--exclude`` them, and sync the copy
 once, to get a tree that is (the first run removes their sections).
@@ -35,9 +36,9 @@ from pathlib import Path
 
 from hrono.db.database import Database
 from hrono.jobs.model import Job
+from hrono.jobs.ops import JobContext
 from hrono.llm.client import CompletionRequest, CompletionResult, Usage
 from hrono.paths import cache_root
-from hrono.jobs.ops import JobContext
 from hrono.tree.sync_chain import sync
 
 TREE = "weberp"
@@ -81,15 +82,19 @@ def main() -> None:
     ap.add_argument("work", type=Path)
     ap.add_argument("commit")
     ap.add_argument(
-        "--snapshot", type=Path,
+        "--snapshot",
+        type=Path,
         default=Path.home() / "hrono-weberp/db/snap-842d073.db",
     )
     ap.add_argument(
-        "--mirror", type=Path,
+        "--mirror",
+        type=Path,
         default=Path.home() / "hrono-weberp/mirror/webERP.git",
     )
     ap.add_argument(
-        "--exclude", action="append", default=[],
+        "--exclude",
+        action="append",
+        default=[],
         help="a glob added to the source's exclude filter (repeatable)",
     )
     args = ap.parse_args()
@@ -97,12 +102,17 @@ def main() -> None:
     work.mkdir(parents=True)
     shutil.copy(args.snapshot, work / "hrono.db")
     mirror = work / "webERP.git"
-    shutil.copytree(
-        args.mirror, mirror, ignore=shutil.ignore_patterns("._*")
-    )
+    shutil.copytree(args.mirror, mirror, ignore=shutil.ignore_patterns("._*"))
     subprocess.run(
-        ["git", "--git-dir", str(mirror), "update-ref", "--no-deref", "HEAD",
-         args.commit],
+        [
+            "git",
+            "--git-dir",
+            str(mirror),
+            "update-ref",
+            "--no-deref",
+            "HEAD",
+            args.commit,
+        ],
         check=True,
     )
     db = Database.at(work / "hrono.db")
@@ -120,8 +130,15 @@ def main() -> None:
     before = parents(db)
     fake = Fake()
     job = Job(
-        id="replay", parent_id=None, tree=TREE, op="sync-tree", scope={},
-        status="running", error=None, created_at="t", updated_at="t",
+        id="replay",
+        parent_id=None,
+        tree=TREE,
+        op="sync-tree",
+        scope={},
+        status="running",
+        error=None,
+        created_at="t",
+        updated_at="t",
     )
     outcome = sync(
         job, JobContext(db, None, cache_root(work / "hrono.db")), client=fake
@@ -137,6 +154,7 @@ def main() -> None:
                 "moved_children": moved,
                 "repaired": outcome["repaired"],
                 "adopted": outcome["adopted"],
+                "topics_judged": outcome["judged"],
                 "changed": outcome["changed"],
                 "stages": [
                     [s["op"], round(s["seconds"], 1)] for s in outcome["stages"]

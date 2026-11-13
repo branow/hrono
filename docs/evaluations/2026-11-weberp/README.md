@@ -883,7 +883,16 @@ to a main checkout). Same copy, same models, one sync each.
 | judge calls | 153 | 177 |
 
 E071 changes 47 fewer parents. Briefs fall by 8: a topic that splits is
-briefed once. Judge calls rise by 24; the cause was not investigated. The 31 that still move
+briefed once. Judge calls rise by 24 (153 to 177). The cause: the section repair now runs
+before propagate, so the leaves of the 10 migrated sections have a changed
+member set when the judge looks and are judged (2 calls each; the judge stops
+at a majority), where on main they were migrated after propagate and never
+judged, only re-briefed. Rerun on 2026-11-13 after rebasing on main (the
+judge's cost moved with E069; same snapshot, same fakes): topics judged 51 on
+main, 59 on E071 (8 more), judge calls 102 and 118 (16 more), parents changed
+78 and 31. The extra judging is the price of briefing each topic once: the
+verdict decides whether the brief is rewritten, and it is made on the final
+member set. The 31 that still move
 are topics whose brief the sync rewrote, or that are attached by
 proximity. A stored tree synced at its own commit is not quiet on either
 branch (3 files re-diff every sync; backlog

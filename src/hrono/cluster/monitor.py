@@ -277,6 +277,17 @@ def in_topic_space(conn: sqlite3.Connection, tree: str) -> bool:
 
 
 def enter_topic_space(conn: sqlite3.Connection, tree: str) -> None:
+    """Switch the tree to the topic rule, moving nothing.
+
+    An edge stored as attached by proximity was placed by the old rule, so it
+    is recorded unforced in place: an ordinary child of its parent, reviewed
+    only when a sync rewrites it. Edges attached after this are reviewed.
+    """
+    conn.execute(
+        "UPDATE node_children SET attached = 0 WHERE attached = 1 AND "
+        "parent_id IN (SELECT id FROM nodes WHERE tree = ?)",
+        (tree,),
+    )
     conn.execute(
         "UPDATE tree_batch SET topic_space = 1 WHERE tree = ?", (tree,)
     )

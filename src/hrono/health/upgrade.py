@@ -81,7 +81,8 @@ def plan(conn: sqlite3.Connection, tree: str) -> Plan:
         # the sync splits before it writes a brief
         leaves -= sum(1 for one in older if one.node_id in split)
         leaves += SPLIT_INTO * len(split)
-        upper += len(above)
+        # a topic above a split that is also older is one call, not two
+        upper += len(above - {one.node_id for one in older})
     return _priced(conn, tree, older, moving, leaves, upper)
 
 

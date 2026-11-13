@@ -39,7 +39,7 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 
 from hrono import pins
-from hrono.cluster import monitor, placement, store
+from hrono.cluster import ClusterError, monitor, placement, store
 from hrono.cluster.blend import combined_vector
 from hrono.cluster.levels import migrate_children
 from hrono.embed.model import resolve_embedding_model
@@ -94,10 +94,20 @@ def repair(
                 conn,
                 tree,
                 model,
-                {int(n) for n in dirty} if isinstance(dirty, list) else None,
+                _dirty_ids(dirty),
             )
         done["removed"] = _drop_childless(conn, tree)
     return done
+
+
+def _dirty_ids(dirty: object) -> set[int] | None:
+    if dirty is None:
+        return None
+    if not isinstance(dirty, list) or not all(
+        isinstance(n, int) and not isinstance(n, bool) for n in dirty
+    ):
+        raise ClusterError("scope.dirty must be a list of topic ids (numbers)")
+    return set(dirty)
 
 
 def _repair_sections(

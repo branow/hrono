@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from hrono import pins
-from hrono.cluster import monitor, repair
+from hrono.cluster import ClusterError, monitor, repair
 from hrono.cluster import store as cluster_store
 from hrono.cluster.blend import (
     FOLDER_DIMS,
@@ -1025,6 +1025,47 @@ def test_a_topic_the_sync_rewrote_may_move(db: Database) -> None:
 
     assert out["reparented"] == 1
     assert _parent_of(db, stray)[0] == beta
+
+
+def test_a_dirty_list_with_a_non_number_is_refused_by_name(
+    db: Database,
+) -> None:
+    with pytest.raises(ClusterError, match=r"scope\.dirty"):
+        repair.repair(
+            _repair_job({"part": "topics", "dirty": ["x"]}), JobContext(db)
+        )
+
+
+def test_an_edge_attached_after_the_switch_is_reviewed_and_moves(
+    db: Database,
+) -> None:
+    # attached by proximity AFTER the topic rule: nothing placed it by the old
+    # rule, so every sync reviews it, rewritten or not
+    _alpha, stray, home = _mis_attached(db, with_a_better_home=True)
+
+    out = repair.repair(
+        _repair_job({"part": "topics", "dirty": []}), JobContext(db)
+    )
+
+    assert out["reparented"] == 1
+    assert _parent_of(db, stray)[0] == home
+
+
+def test_an_edge_stored_as_attached_is_unforced_in_place_by_the_switch(
+    db: Database,
+) -> None:
+    alpha, stray, _home = _mis_attached(db, with_a_better_home=True)
+
+    with db.write() as conn:
+        monitor.enter_topic_space(conn, TREE)
+    out = repair.repair(
+        _repair_job({"part": "topics", "dirty": []}), JobContext(db)
+    )
+
+    assert out["reparented"] == 0
+    assert _parent_of(db, stray)[0] == alpha
+    with db.connect() as conn:
+        assert not cluster_store.attached_children(conn, alpha)
 
 
 def _repair_job(scope: dict[str, object] | None = None) -> Job:

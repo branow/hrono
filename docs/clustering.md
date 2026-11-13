@@ -141,9 +141,13 @@ sets the flag, and moves no topic for the rule change alone (below).
 - **Migrate**: misfit share over `MISFIT_THRESHOLD`, or any forced member →
   each misfit moves to the topic that fits it and is recorded unforced. Upper
   levels migrate children in topic-vector space. In a sync only a topic whose
-  brief the run rewrote, or one attached by proximity, may change parent: a
-  topic nothing touched stays where the rule that placed it left it, so a
-  stored tree is not rearranged by a new rule.
+  brief the run rewrote, or one attached by proximity after the topic rule,
+  may change parent: a topic nothing touched stays where the rule that placed
+  it left it, so a stored tree is not rearranged by a new rule. On the sync
+  that sets `topic_space` to 1, every edge stored as attached by proximity is
+  recorded unforced in place (an ordinary child of its parent, not reviewed),
+  since the old rule placed it; edges attached after the switch are reviewed
+  every sync.
 - **Dissolve**: below 2 members → survivors re-enter placement.
 
 A sync runs these in two halves (`repair` takes `scope.part`): split, migrate
