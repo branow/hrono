@@ -524,6 +524,32 @@ def test_the_upgrade_records_files_for_a_brief_that_still_matches(
             "",
             True,
         ),
+        # qa r2 probes: aliases, nesting and scopes of the class-body rule
+        (
+            "from typing import cast as c\n\nx = c(int, y)\n",
+            "x = c(int, y)\n",
+            "",
+            False,
+        ),
+        (
+            "def f():\n    class A(BaseModel):\n        a: int = 0\n",
+            "def f():\n    class A(BaseModel):\n        a: str = 0\n",
+            "",
+            False,
+        ),
+        (
+            "@dataclass\nclass A:\n    a: ClassVar[int] = 0\n",
+            "@dataclass\nclass A:\n    a: int = 0\n",
+            "",
+            False,  # a class variable becomes a field
+        ),
+        (
+            "class A:\n    def f(self, a):\n        x = a\n        return x\n",
+            "class A:\n    def f(self, a: int) -> int:\n"
+            "        x: int = a\n        return x\n",
+            "",
+            True,  # a method's annotations are not fields
+        ),
     ],
 )
 def test_python_gate(before: str, after: str, brief: str, expect: bool) -> None:
