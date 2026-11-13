@@ -17,7 +17,14 @@ plugin's settings) for its workspace; its recall answers from the live tree,
 so the run refuses to start unless the source mirror's pin is BASE. The
 recall text the hook attaches is saved as <run>.recall.md.
 """
-import fcntl, json, os, re, shutil, subprocess, sys, time
+
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 ROOT = Path.home() / "hrono-weberp"
@@ -26,8 +33,12 @@ PLUGIN = Path("/Users/orest/repos/hrono/plugins/hrono")
 MODEL = os.environ.get("MODEL", "sonnet")
 TURNS = int(os.environ.get("TURNS", "200"))
 TOOLS = "Read,Grep,Glob,Edit,Write,TodoWrite,Skill"
-HOME = ROOT / "home"  # HRONO_HOME: the plugin settings (agent.json) and the CLI profile
-BIN = ROOT / "hr"  # hrono CLI on the venv binary (uv run is slower than the hook timeout)
+HOME = (
+    ROOT / "home"
+)  # HRONO_HOME: the plugin settings (agent.json) and the CLI profile
+BIN = (
+    ROOT / "hr"
+)  # hrono CLI on the venv binary (uv run is slower than the hook timeout)
 # THREADS=<dir>: the repository's GitHub threads (issues, pull requests,
 # discussions) as markdown, copied into both arms' workspaces as github/.
 THREADS = os.environ.get("THREADS")
@@ -44,7 +55,8 @@ MIDDLE_TEXT = (
     " you change any file, read root.md, then the brief of each area the request touches, then"
     " the leaf briefs of the parts you will change and of the other places the same data or"
     " work reaches. Do not read briefs unrelated to the change. Go to the source code where you"
-    " implement, for the detail.")
+    " implement, for the detail."
+)
 # READ_MAP=4 (amendments 12, 13: Grep the map, 14: read what Grep finds, briefs over code): read only the briefs of the parts the feature touches, take
 # from them what code does instead of reading that code, open source only where it changes.
 PLAN_TEXT = (
@@ -56,14 +68,27 @@ PLAN_TEXT = (
     " cover a subject or a name, then read those briefs in full; a matching line is not the"
     " brief. Where a brief tells you what a module does or how a flow works, take it from the"
     " brief and do not open that code. Open source code only for the files you will change,"
-    " and only the parts of them you change.")
+    " and only the parts of them you change."
+)
+
+
 # READ_MAP=5 (amendment 15): no map instruction in the prompt (the plugin's session note is the
 # one instruction); the prompt only lists every brief of the map, by area, path and title.
 def listing(export: Path) -> str:
-    lines = [f"\n\nThe map in {export}, by area. A leaf's brief is <area>/<leaf>/brief.md."]
-    for area in sorted(p for p in export.iterdir() if (p / "brief.md").exists()):
-        lines.append(f"{area.name}: {(area / 'brief.md').open().readline().lstrip('# ').strip()}")
-        lines += [f"  {leaf.name}" for leaf in sorted(area.iterdir()) if (leaf / "brief.md").exists()]
+    lines = [
+        f"\n\nThe map in {export}, by area. A leaf's brief is <area>/<leaf>/brief.md."
+    ]
+    for area in sorted(
+        p for p in export.iterdir() if (p / "brief.md").exists()
+    ):
+        lines.append(
+            f"{area.name}: {(area / 'brief.md').open().readline().lstrip('# ').strip()}"
+        )
+        lines += [
+            f"  {leaf.name}"
+            for leaf in sorted(area.iterdir())
+            if (leaf / "brief.md").exists()
+        ]
     return "\n".join(lines)
 
 
@@ -84,7 +109,8 @@ MUST_TEXT = (
     "3. You MUST take how the system works from the briefs. Do not open source code to learn"
     " how something works when a brief describes it. Open source files only to change them,"
     " or to confirm one specific claim from a brief.\n"
-    "4. Do not read briefs unrelated to the work.")
+    "4. Do not read briefs unrelated to the work."
+)
 
 # READ_MAP=7 (amendment 17): as 6, but the code a change edits or calls must be read.
 MUST_CODE_TEXT = MUST_TEXT.replace(
@@ -94,7 +120,8 @@ MUST_CODE_TEXT = MUST_TEXT.replace(
     "3. You MUST take how the system works as a whole from the briefs, not by reading code."
     " But before you edit an existing file, or call or extend an existing function, table,"
     " setting or install step, you MUST read that code: the briefs tell you where and why,"
-    " the code gives the exact detail (signatures, argument formats, column order).\n")
+    " the code gives the exact detail (signatures, argument formats, column order).\n",
+)
 assert MUST_CODE_TEXT != MUST_TEXT
 
 
@@ -103,14 +130,16 @@ RULES_TEXT = (
     " After reading, write in NOTES.md, under 'Rules from the map', every rule, convention, decision"
     " and other place the same data reaches that the briefs state for this change, each with the brief"
     " it comes from. Follow each one in the change. Before you finish, go through that list and fix"
-    " anything the change does not yet follow.")
+    " anything the change does not yet follow."
+)
 READ_MAP_TEXT = (
     "\n\nBefore you change any file, read the project's map in {export}: root.md, the"
     " brief of every area the request touches, and every topic brief under those areas"
     " whose title touches the request, including the project-history briefs (issues,"
     " pull requests, discussions) on the same subjects. Read each in full. Where a"
     " brief states a convention or a decision that differs from what older code does,"
-    " follow the brief. Then do the task.")
+    " follow the brief. Then do the task."
+)
 
 
 # RECALL=0 (amendment 12): no recalled passages. The prompt only points at task/task.md, so
@@ -123,18 +152,33 @@ def configure(ws: Path, export: Path) -> None:
     path = HOME / "agent.json"
     with open(HOME / "agent.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        data = json.loads(path.read_text()) if path.exists() else {"projects": {}}
-        data["projects"][str(ws.resolve())] = {"tree": TREE, "folder": str(export), "bin": str(BIN),
-                                               "recall": RECALL}
+        data = (
+            json.loads(path.read_text()) if path.exists() else {"projects": {}}
+        )
+        data["projects"][str(ws.resolve())] = {
+            "tree": TREE,
+            "folder": str(export),
+            "bin": str(BIN),
+            "recall": RECALL,
+        }
         path.write_text(json.dumps(data, indent=1))
 
 
 def recalled(ws: Path, prompt: str) -> str:
     """What the plugin's recall hook attaches to ``prompt`` (same code, same tree)."""
-    event = {"hook_event_name": "UserPromptSubmit", "cwd": str(ws.resolve()), "prompt": prompt,
-             "session_id": "harness"}
-    run = subprocess.run(["node", str(PLUGIN / "scripts" / "hooks" / "recall.js")], input=json.dumps(event),
-                         capture_output=True, text=True, env={**os.environ, "HRONO_HOME": str(HOME)})
+    event = {
+        "hook_event_name": "UserPromptSubmit",
+        "cwd": str(ws.resolve()),
+        "prompt": prompt,
+        "session_id": "harness",
+    }
+    run = subprocess.run(
+        ["node", str(PLUGIN / "scripts" / "hooks" / "recall.js")],
+        input=json.dumps(event),
+        capture_output=True,
+        text=True,
+        env={**os.environ, "HRONO_HOME": str(HOME)},
+    )
     try:
         return json.loads(run.stdout)["hookSpecificOutput"]["additionalContext"]
     except (ValueError, KeyError):
@@ -146,17 +190,34 @@ def workspace(task: str, base: str, arm: str, attempt: str) -> Path:
     if ws.exists():
         shutil.rmtree(ws)
     ws.mkdir(parents=True)
-    tar = subprocess.run(["git", "-C", str(ROOT / "upstream.git"), "archive", base],
-                         capture_output=True, check=True).stdout
+    tar = subprocess.run(
+        ["git", "-C", str(ROOT / "upstream.git"), "archive", base],
+        capture_output=True,
+        check=True,
+    ).stdout
     subprocess.run(["tar", "-x", "-C", str(ws)], input=tar, check=True)
     if THREADS:
         shutil.copytree(THREADS, ws / "github")
     (ws / "task").mkdir()
-    for src in sorted((EVAL / "tasks" / task).iterdir()):  # task.md and its inputs (brd.md), never the answers
+    for src in sorted(
+        (EVAL / "tasks" / task).iterdir()
+    ):  # task.md and its inputs (brd.md), never the answers
         if src.name not in ("checklist.md", "reference.diff"):
             shutil.copy(src, ws / "task" / src.name)
-    for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=eval", "-c", "user.email=eval@local",
-                                                 "commit", "-q", "-m", "baseline"]):
+    for args in (
+        ["init", "-q"],
+        ["add", "-A"],
+        [
+            "-c",
+            "user.name=eval",
+            "-c",
+            "user.email=eval@local",
+            "commit",
+            "-q",
+            "-m",
+            "baseline",
+        ],
+    ):
         subprocess.run(["git", "-C", str(ws), *args], check=True)
     return ws
 
@@ -168,27 +229,65 @@ def main() -> None:
     prompt += "\n\nThe webERP repository is in the current directory; the task is task/task.md."
     prompt += " There is nothing to run against: deliver the change as files."
     if THREADS:
-        prompt += (" The repository's GitHub issues, pull requests and discussions up to"
-                   " the base date are in github/, one markdown file per thread.")
-    if os.environ.get("BUDGET_NOTE") == "1":  # amendment 7: both arms are told the turn budget
-        prompt += (f" You have a budget of {TURNS} turns for the whole task; plan your reading so"
-                   " that the change is complete and NOTES.md written within it.")
-    argv = ["claude", "-p", prompt, "--model", MODEL, "--max-turns", str(TURNS),
-            "--setting-sources", "", "--strict-mcp-config",
-            "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
-            "--disallowedTools", "Bash,WebFetch,WebSearch,Task,NotebookEdit",
-            "--allowedTools", TOOLS]
+        prompt += (
+            " The repository's GitHub issues, pull requests and discussions up to"
+            " the base date are in github/, one markdown file per thread."
+        )
+    if (
+        os.environ.get("BUDGET_NOTE") == "1"
+    ):  # amendment 7: both arms are told the turn budget
+        prompt += (
+            f" You have a budget of {TURNS} turns for the whole task; plan your reading so"
+            " that the change is complete and NOTES.md written within it."
+        )
+    argv = [
+        "claude",
+        "-p",
+        prompt,
+        "--model",
+        MODEL,
+        "--max-turns",
+        str(TURNS),
+        "--setting-sources",
+        "",
+        "--strict-mcp-config",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--permission-mode",
+        "acceptEdits",
+        "--disallowedTools",
+        "Bash,WebFetch,WebSearch,Task,NotebookEdit",
+        "--allowedTools",
+        TOOLS,
+    ]
     out = ROOT / "runs"
     env = dict(os.environ)
     if arm == "hrono":
-        pin = subprocess.run(["git", "-C", str(ROOT / "mirror" / "webERP.git"), "rev-parse", "master"],
-                             capture_output=True, text=True, check=True).stdout.strip()
+        pin = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(ROOT / "mirror" / "webERP.git"),
+                "rev-parse",
+                "master",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
         if pin != base:
-            sys.exit(f"the live tree is at {pin}, not {base}: recall would answer from the wrong commit")
+            sys.exit(
+                f"the live tree is at {pin}, not {base}: recall would answer from the wrong commit"
+            )
         export = ROOT / "exports" / (EXPORT or base)
         configure(ws, export)
         if os.environ.get("READ_MAP") in ("6", "7"):
-            text = MUST_CODE_TEXT if os.environ.get("READ_MAP") == "7" else MUST_TEXT
+            text = (
+                MUST_CODE_TEXT
+                if os.environ.get("READ_MAP") == "7"
+                else MUST_TEXT
+            )
             prompt += text.format(export=export) + listing(export)
             argv[2] = prompt
         elif os.environ.get("READ_MAP") == "5":
@@ -213,8 +312,15 @@ def main() -> None:
     (out / f"{ws.name}.argv.json").write_text(json.dumps(argv, indent=1))
     t0 = time.time()
     started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    proc = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=ws, env=env,
-                          timeout=4 * 3600)
+    proc = subprocess.run(
+        argv,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        cwd=ws,
+        env=env,
+        timeout=4 * 3600,
+    )
     (out / f"{ws.name}.jsonl").write_text(proc.stdout)
     (out / f"{ws.name}.stderr").write_text(proc.stderr)
     result, models = {}, set()
@@ -228,16 +334,34 @@ def main() -> None:
         if ev.get("type") == "assistant":
             models.add(ev.get("message", {}).get("model"))
     subprocess.run(["git", "-C", str(ws), "add", "-A"], check=True)
-    stat = subprocess.run(["git", "-C", str(ws), "diff", "--cached", "--stat"], capture_output=True, text=True).stdout
+    stat = subprocess.run(
+        ["git", "-C", str(ws), "diff", "--cached", "--stat"],
+        capture_output=True,
+        text=True,
+    ).stdout
     with open(out / f"{ws.name}.diff", "w") as fh:
-        subprocess.run(["git", "-C", str(ws), "diff", "--cached"], stdout=fh, check=True)
-    summary = {"task": task, "base": base, "arm": arm, "try": attempt, "model_alias": MODEL,
-               "models_reported": sorted(m for m in models if m), "started_utc": started,
-               "seconds": round(time.time() - t0), "turns": result.get("num_turns"),
-               "max_turns": TURNS, "subtype": result.get("subtype"), "is_error": result.get("is_error"),
-               "cost_usd": result.get("total_cost_usd"), "usage": result.get("usage"),
-               "exit_code": proc.returncode,
-               "stat": stat.strip().splitlines()[-1:] if stat else [], "stderr_tail": proc.stderr[-500:]}
+        subprocess.run(
+            ["git", "-C", str(ws), "diff", "--cached"], stdout=fh, check=True
+        )
+    summary = {
+        "task": task,
+        "base": base,
+        "arm": arm,
+        "try": attempt,
+        "model_alias": MODEL,
+        "models_reported": sorted(m for m in models if m),
+        "started_utc": started,
+        "seconds": round(time.time() - t0),
+        "turns": result.get("num_turns"),
+        "max_turns": TURNS,
+        "subtype": result.get("subtype"),
+        "is_error": result.get("is_error"),
+        "cost_usd": result.get("total_cost_usd"),
+        "usage": result.get("usage"),
+        "exit_code": proc.returncode,
+        "stat": stat.strip().splitlines()[-1:] if stat else [],
+        "stderr_tail": proc.stderr[-500:],
+    }
     (out / f"{ws.name}.summary.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary))
 

@@ -129,7 +129,9 @@ for tpath, sids in thread_sections.items():
     for _ in range(100):
         sample = rng.sample(code_list, len(linked))
         r_areas = {
-            area_of_leaf.get(leaf_of[s]) for f in sample for s in code_sections[f]
+            area_of_leaf.get(leaf_of[s])
+            for f in sample
+            for s in code_sections[f]
         }
         hits += bool(t_areas & r_areas)
     random_area.append((how, hits / 100))

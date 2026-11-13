@@ -125,9 +125,6 @@ def _rewritable(conn: sqlite3.Connection, row: sqlite3.Row) -> bool:
     if not unusable(conn, row):
         return False
     if row["flagged"]:
-        # asked twice (the retry is inside the call), flagged twice: the same
-        # members, prompt and model answer the same. Settled while the gate
-        # still raises; a flag it would no longer raise is retried.
         return not refusal(
             conn, row["node_id"], "", row["text"], row["template"]
         )
