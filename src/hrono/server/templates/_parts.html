@@ -77,7 +77,7 @@
 {% endmacro %}
 
 {# Every field of a registry form, grouped, each with its label and help. #}
-{% macro form_fields(form, scope) %}
+{% macro form_fields(form, scope, rename=false) %}
   {% for group, fields in form.sections %}
   <fieldset class="fields">
     {% if group %}<legend>{{ group }}</legend>{% endif %}
@@ -86,11 +86,12 @@
     <div class="field{% if field.kind in ('roomy', 'json', 'lines', 'multi') %} wide{% endif %}">
       {% set says = (field.help ~ " " if field.help else "") ~ _("Key: {key}", key="`" ~ field.path ~ "`") %}
       {% if field.kind != "toggle" %}
-      <label for="{{ id }}">{{ field.label or field.path }}{% if field.required %}<span class="needed" title="{{ _("required") }}">*</span>{% endif %}<span class="tip" tabindex="0" role="note" data-tip="{{ says }}">?</span></label>
+      <label for="{{ id }}">{{ _("Rename") if rename and field.path == "name" else (field.label or field.path) }}{% if field.required %}<span class="needed" title="{{ _("required") }}">*</span>{% endif %}<span class="tip" tabindex="0" role="note" data-tip="{{ says }}">?</span></label>
       {{ input_for(field, id) }}
       {% else %}
       <div class="row">{{ input_for(field, id) }}<span class="tip" tabindex="0" role="note" data-tip="{{ says }}">?</span></div>
       {% endif %}
+      {% if rename and field.path == "name" %}<p class="hint">{{ _("A new name moves the topics, runs, activity and health with it. Nothing is rebuilt.") }}</p>{% endif %}
       {% if field.kind == "secret" and field.value == "***" %}<p class="hint">{{ _("Leave") }} <code>***</code> {{ _("to keep the stored one.") }}</p>{% endif %}
     </div>
     {% endfor %}

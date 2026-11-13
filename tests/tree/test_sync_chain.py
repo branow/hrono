@@ -21,6 +21,7 @@ from hrono.llm.client import (
     Usage,
 )
 from hrono.registry import store as registry_store
+from hrono.registry.collections.sources import SOURCES
 from hrono.summarize import briefs, review
 from hrono.tree import sync_chain
 from hrono.tree.maintain import maintain
@@ -963,3 +964,26 @@ def test_a_failed_pass_stops_the_sync_and_the_next_sync_reviews_again(
     assert len(_passes(db)) > before and reviewed
     assert outcome["insights"]["reviews"] >= 1  # type: ignore[index]
     assert "brief-saw" in client.log[client.log.index("extend") :]
+
+
+def test_removing_the_source_leaves_a_sync_to_repair_the_topics(
+    built: tuple[Database, Path], tmp_path: Path
+) -> None:
+    """A source's removal deletes its sections and nothing else: the topics
+    that held them are retired by the next sync, as when a file leaves a
+    repository."""
+    db, _origin = built
+    with db.write() as conn:
+        SOURCES.on_delete(conn, "repo")  # type: ignore[misc]
+        registry_store.delete(conn, "sources", "repo")
+    with db.connect() as conn:
+        leaves = "SELECT COUNT(*) FROM nodes WHERE tree = ? AND level = 0"
+        assert conn.execute(leaves, (TREE,)).fetchone()[0] > 0
+        gone = "SELECT COUNT(*) FROM sections WHERE source = 'repo'"
+        assert conn.execute(gone).fetchone()[0] == 0
+
+    outcome = _run(db, tmp_path, Judge())
+
+    with db.connect() as conn:
+        assert conn.execute(leaves, (TREE,)).fetchone()[0] == 0
+    assert outcome["tree"]["topics_removed"] > 0  # type: ignore[index]

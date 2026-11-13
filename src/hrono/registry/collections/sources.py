@@ -19,11 +19,22 @@ as well as name — so this closes the remaining one.
 
 from __future__ import annotations
 
+import json
+import sqlite3
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, RootModel, field_validator
 
-from hrono.registry.descriptor import Descriptor, RegistryName
+from hrono.errors import Conflict
+from hrono.ingest import store as sections
+from hrono.recall import fts
+from hrono.registry import store
+from hrono.registry.descriptor import (
+    Descriptor,
+    RegistryName,
+    Removal,
+    ValidationContext,
+)
 from hrono.registry.validation.source_validation import validate_source
 
 RESERVED_PREFIX = "node-"
@@ -490,10 +501,77 @@ class Source(
     """
 
 
+def _before_delete(name: str, context: ValidationContext) -> Removal | None:
+    """Refuse while a scoped tree names the source; else count what goes.
+
+    A tree that lists the source is configured to read it, and would be left
+    pointing at nothing. An unscoped tree maps every source, so it is not a
+    reason to refuse: it repairs the topics that held the sections on its next
+    sync.
+    """
+    with context.database.connect() as conn:
+        naming = sorted(
+            str(row["name"])
+            for row in store.list_all(conn, "trees")
+            if name in json.loads(row["config"]).get("sources", ())
+        )
+        if naming:
+            raise Conflict(
+                f"source {name} is read by tree {', '.join(naming)}; take it "
+                "out of that tree's sources (hrono tree config set "
+                f"{naming[0]}) or remove the tree (hrono tree config rm "
+                f"{naming[0]}) first",
+                details={"trees": naming},
+            )
+        held = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM sections WHERE source = ?", (name,)
+            ).fetchone()[0]
+        )
+        trees = tuple(
+            str(row["tree"])
+            for row in conn.execute(
+                "SELECT DISTINCT n.tree FROM node_members m "
+                "JOIN nodes n ON n.id = m.node_id "
+                "JOIN sections s ON s.id = m.section_id "
+                "WHERE s.source = ? ORDER BY n.tree",
+                (name,),
+            )
+        )
+    return Removal(kind="source", name=name, sections=held, trees=trees)
+
+
+def _on_delete(conn: sqlite3.Connection, name: str) -> None:
+    """Drop the source's sections, passages and vectors with its row.
+
+    Sections take their passages, topic memberships, pins and notes by
+    cascade; the text index is cleared by hand. Bodies, vectors and
+    condensations are shared by content hash, so only those no remaining
+    section or passage uses go. Topics left short of members are repaired by
+    the next sync, as when a file leaves a repository.
+    """
+    sections.clear_source(conn, name)
+    fts.clear_source(conn, name)
+    conn.execute("DELETE FROM source_state WHERE source = ?", (name,))
+    unused = (
+        "content_hash NOT IN (SELECT content_hash FROM sections) "
+        "AND content_hash NOT IN (SELECT content_hash FROM passages)"
+    )
+    for table in (
+        "embeddings",
+        "condensations",
+        "condense_refusals",
+        "contents",
+    ):
+        conn.execute(f"DELETE FROM {table} WHERE {unused}")  # noqa: S608
+
+
 SOURCES = Descriptor(
     collection="sources",
     model=Source,
     secret_paths=(("auth", "token"), ("auth", "key")),
     write_role="writer",
     validate=validate_source,
+    before_delete=_before_delete,
+    on_delete=_on_delete,
 )

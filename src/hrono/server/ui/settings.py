@@ -55,12 +55,15 @@ from hrono.errors import AppError, NotFound
 from hrono.jobs.worker import enqueue
 from hrono.registry import completeness, engine, impact, store
 from hrono.registry.collections import COLLECTIONS
-from hrono.registry.descriptor import Descriptor
+from hrono.registry.collections.trees import OUTSIDE
+from hrono.registry.collections.trees import rename as rename_tree_data
+from hrono.registry.descriptor import Descriptor, Removal
 from hrono.registry.write import decrypt, unmask
 from hrono.server import config_view, forms
 from hrono.server import preview as preview_view
 from hrono.server.auth import allows, require_role
 from hrono.server.i18n import gettext as _
+from hrono.server.i18n import ngettext as n_
 from hrono.server.ui import Reader, _trees, router, templates
 from hrono.summarize import insights, pool
 
@@ -228,6 +231,31 @@ async def item_from_the_page(
     body = forms.config_from(descriptor, form, options)
     row = existing(descriptor, name, request)
     spot = _spot(collection, name, picked, body)
+    renamed = ""
+    new_name = str(body.get("name", name))
+    if (
+        collection == "trees"
+        and row is not None
+        and new_name != name
+        and not preview
+    ):
+        # the Name field of an existing tree's form renames it, with its data
+        try:
+            await run_in_threadpool(_rename_tree, request, name, new_name)
+        except AppError as exc:
+            return _render(
+                request,
+                user,
+                tree,
+                **spot,
+                draft=_refused(
+                    collection, [problem(exc.message, field="name")]
+                ),
+            )
+        renamed, name = name, new_name
+        tree = new_name if tree == renamed else tree
+        row = existing(descriptor, name, request)
+        spot = _spot(collection, name, picked, body)
     if row is not None and row["is_default"]:
         return _render(
             request,
@@ -266,6 +294,17 @@ async def item_from_the_page(
                 previewed=True,
             ),
         )
+    if renamed:
+        return _settled(
+            tree,
+            collection,
+            done=_(
+                "Renamed {old} to {new}. Still named {old} outside hrono: {where}.",  # noqa: E501
+                old=renamed,
+                new=name,
+                where="; ".join(_(line) for line in OUTSIDE),
+            ),
+        )
     return _settled(
         tree,
         collection,
@@ -275,6 +314,11 @@ async def item_from_the_page(
             name=sent.get("name", name),
         ),
     )
+
+
+def _rename_tree(request: Request, old: str, new: str) -> None:
+    with request.app.state.db.write() as conn:
+        rename_tree_data(conn, old, new)
 
 
 def _spot(
@@ -365,6 +409,11 @@ async def delete_from_the_page(
             error=_("confirm to delete: {name}", name=name),
         )
     try:
+        removal = (
+            descriptor.before_delete(name, engine.context(request))
+            if descriptor.before_delete
+            else None
+        )
         result = await run_in_threadpool(
             engine.delete_item, descriptor, name, request
         )
@@ -380,7 +429,6 @@ async def delete_from_the_page(
                 name=name,
             ),
         )
-    note = result.get("note", "")
     return _settled(
         tree,
         collection,
@@ -389,7 +437,7 @@ async def delete_from_the_page(
             collection=_named(collection),
             name=name,
         )
-        + (f" — {note}" if note else ""),
+        + (f" — {_counts(removal)}" if removal else ""),
     )
 
 
@@ -600,8 +648,11 @@ def _collection(
         if editing in held and held[editing].is_default:
             mode = "frozen"
     doomed = held.get(deleting) if writable else None
+    note, blocked = "", False
     if doomed is not None:
         mode = "delete"
+        if not doomed.is_default:
+            note, blocked = _delete_note(descriptor, doomed.name, request)
     return {
         "insights": _insights_line(request, descriptor, editing, config)
         if mode == "form" and not (refused and refused["errors"])
@@ -632,9 +683,8 @@ def _collection(
             "name": doomed.name,
             "is_default": doomed.is_default,
             "config": doomed.config,
-            "note": ""
-            if doomed.is_default
-            else _delete_note(descriptor, doomed.name, request),
+            "note": note,
+            "refused": blocked,
             "impact": _removal(descriptor, doomed, request),
         },
         "draft": refused,
@@ -733,19 +783,57 @@ def _table(request: Request, collection: str) -> config_view.Table:
     raise NotFound(f"no such collection: {collection}")
 
 
-def _delete_note(descriptor: Descriptor, name: str, request: Request) -> str:
-    """What deleting this row would arm, asked BEFORE it is offered.
+def _delete_note(
+    descriptor: Descriptor, name: str, request: Request
+) -> tuple[str, bool]:
+    """What deleting this row would take, and whether it is refused, asked
+    BEFORE it is offered.
 
-    The same hook the DELETE runs, called here for its warning — so what the
+    The same hook the DELETE runs, called here for its answer — so what the
     operator reads beside the button is what the operation itself would say,
-    rather than a copy of it kept in a template.
+    rather than a copy of it kept in a template. A refusal is shown in place
+    of the button.
     """
     if descriptor.before_delete is None:
-        return ""
+        return "", False
     try:
-        return descriptor.before_delete(name, engine.context(request)) or ""
+        removal = descriptor.before_delete(name, engine.context(request))
     except AppError as exc:
-        return exc.message
+        return exc.message, True
+    return (_removal_said(removal) if removal else ""), False
+
+
+def _counts(removal: Removal) -> str:
+    """What a delete takes, counted, in the reader's language."""
+    if removal.kind == "tree":
+        return _(
+            "{topics}, {briefs}, {runs}",
+            topics=n_(removal.topics, "{n} topic", "{n} topics"),
+            briefs=n_(removal.briefs, "{n} brief", "{n} briefs"),
+            runs=n_(removal.runs, "{n} run of history", "{n} runs of history"),
+        )
+    sections = n_(removal.sections, "{n} section", "{n} sections")
+    if not removal.trees:
+        return sections
+    return _(
+        "{sections} from trees {trees}",
+        sections=sections,
+        trees=", ".join(removal.trees),
+    )
+
+
+def _removal_said(removal: Removal) -> str:
+    if removal.kind == "tree":
+        return _(
+            "Deletes tree {name}: {counts}.",
+            name=removal.name,
+            counts=_counts(removal),
+        )
+    return _(
+        "Deletes source {name}: {counts}.",
+        name=removal.name,
+        counts=_counts(removal),
+    )
 
 
 def kept_secrets(

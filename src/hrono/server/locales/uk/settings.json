@@ -479,5 +479,24 @@
   "Up to": "До дати",
   "Leave out everything from this date on: threads opened, comments made and states reached. Empty reads up to now.": "Пропустити все від цієї дати: відкриті обговорення, коментарі та зміни стану. Порожнє — до сьогодні.",
   "Longest post": "Найдовший допис",
-  "Cut any post past this many characters (8,000 when empty): the long ones are pasted logs and file lists.": "Обрізати допис, довший за стільки символів (8 000, якщо порожнє): довгі — це вставлені журнали та списки файлів."
+  "Cut any post past this many characters (8,000 when empty): the long ones are pasted logs and file lists.": "Обрізати допис, довший за стільки символів (8 000, якщо порожнє): довгі — це вставлені журнали та списки файлів.",
+  "Deletes tree {name}: {counts}.": "Видалить дерево {name}: {counts}.",
+  "Deletes source {name}: {counts}.": "Видалить джерело {name}: {counts}.",
+  "{topics}, {briefs}, {runs}": "{topics}, {briefs}, {runs}",
+  "{sections} from trees {trees}": "{sections} з дерев {trees}",
+  "{n} brief|{n} briefs": [
+    "{n} опис",
+    "{n} описи",
+    "{n} описів"
+  ],
+  "{n} run of history|{n} runs of history": [
+    "{n} запуск в історії",
+    "{n} запуски в історії",
+    "{n} запусків в історії"
+  ],
+  "Not deleted: {name} is in use": "Не видалено: {name} використовується",
+  "Renamed {old} to {new}. Still named {old} outside hrono: {where}.": "Перейменовано {old} на {new}. Поза hrono все ще називається {old}: {where}.",
+  "project entries in ~/.hrono/agent.json": "записи проєктів у ~/.hrono/agent.json",
+  "export folders made under the old name": "папки експорту, створені під старою назвою",
+  "A new name moves the topics, runs, activity and health with it. Nothing is rebuilt.": "Нова назва переносить теми, запуски, активність і стан дерева. Нічого не перебудовується."
 }

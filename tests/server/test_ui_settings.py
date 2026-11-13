@@ -572,6 +572,19 @@ def test_the_json_view_is_the_whole_collection(browser: Browser) -> None:
     }
 
 
+def test_dropping_a_source_a_tree_reads_from_the_document_is_refused(
+    browser: Browser,
+) -> None:
+    """The JSON view is another door to the same delete."""
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+
+    answer = browser.replace("sources", [])
+
+    assert "is read by tree beta" in answer.text
+    assert browser.stored("sources", "gh") is not None
+
+
 def test_an_entry_added_to_the_document_is_added_to_the_collection(
     browser: Browser,
 ) -> None:
@@ -725,14 +738,11 @@ def test_a_tree_with_no_source_is_refused_against_the_field(
     assert browser.stored("trees", "beta") is None
 
 
-def test_the_delete_warning_is_shown_before_the_deletion(
+def test_the_delete_preview_is_shown_before_the_deletion(
     browser: Browser,
 ) -> None:
-    """`before_delete` says what removing a tree's config ARMS.
-
-    An operator has to read that beside the button, not in the receipt — by
-    then the next maintain is already unscoped.
-    """
+    """What removing a tree takes is counted beside the button, not in the
+    receipt; and a removed tree is never read as one that maps every source."""
     browser.sign_in()
     browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
     _a_topic_in(browser, "beta")
@@ -741,9 +751,120 @@ def test_the_delete_warning_is_shown_before_the_deletion(
     page = browser.config(delete="trees:beta")
 
     assert "delete=trees:beta" in listing  # a row action, not a disclosure
-    assert "tree beta now maps EVERY source" in page
-    assert "Nothing in any tree goes stale" not in page  # it would contradict
+    assert "Deletes tree beta: 1 topic, 0 briefs, 0 runs of history." in page
+    assert "EVERY" not in page
     assert browser.stored("trees", "beta") is not None
+
+
+def test_deleting_a_tree_from_the_page_removes_its_data(
+    browser: Browser,
+) -> None:
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+    _a_topic_in(browser, "beta")
+
+    answer = browser.remove("trees", "beta", confirm="1", tree="default")
+
+    assert "deleted beta" in answer.text
+    assert "1 topic, 0 briefs, 0 runs of history" in answer.text
+    assert browser.stored("trees", "beta") is None
+    assert (
+        browser.conn.execute(  # type: ignore[attr-defined]
+            "SELECT COUNT(*) FROM nodes WHERE tree = 'beta'"
+        ).fetchone()[0]
+        == 0
+    )
+
+
+def test_the_delete_preview_speaks_ukrainian(browser: Browser) -> None:
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+    _a_topic_in(browser, "beta")
+    browser.client.cookies.set("hrono_lang", "uk")
+
+    page = browser.config(delete="trees:beta")
+
+    assert (
+        "Видалить дерево beta: 1 тема, 0 описів, 0 запусків в історії." in page
+    )
+
+
+def test_a_source_a_tree_reads_is_refused_on_the_page_with_the_tree_named(
+    browser: Browser,
+) -> None:
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+
+    page = browser.config(delete="sources:gh")
+    posted = browser.remove("sources", "gh", confirm="1", tree="default")
+
+    assert "is read by tree beta" in page
+    assert "/ui/config/sources/gh/delete" not in page  # no button to press
+    assert "is read by tree beta" in posted.text
+    assert browser.stored("sources", "gh") is not None
+
+
+def test_the_name_field_of_a_tree_renames_it_with_its_data(
+    browser: Browser,
+) -> None:
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+    _a_topic_in(browser, "beta")
+
+    answer = browser.item(
+        "trees",
+        name="beta",
+        tree="beta",
+        **{"f.name": "gamma", "f.sources": ["gh"]},
+    )
+
+    assert (
+        "Renamed beta to gamma. Still named beta outside hrono" in answer.text
+    )
+    assert "agent.json" in answer.text and "export folders" in answer.text
+    assert browser.stored("trees", "beta") is None
+    assert browser.stored("trees", "gamma")["sources"] == ["gh"]  # type: ignore[index]
+    assert (
+        browser.conn.execute(  # type: ignore[attr-defined]
+            "SELECT COUNT(*) FROM nodes WHERE tree = 'gamma'"
+        ).fetchone()[0]
+        == 1
+    )
+
+
+def test_a_taken_name_or_a_running_job_refuses_the_rename_on_the_field(
+    browser: Browser,
+) -> None:
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+    browser.item(
+        "sources",
+        variant="git",
+        **{
+            "f.name": "docs",
+            "f.url": str(browser.repos["docs"]),
+            "f.auth.method": "none",
+        },
+    )
+    browser.item("trees", **{"f.name": "other", "f.sources": ["docs"]})
+
+    taken = browser.item(
+        "trees", name="beta", **{"f.name": "other", "f.sources": ["gh"]}
+    )
+    with browser.conn:  # type: ignore[attr-defined]
+        browser.conn.execute(  # type: ignore[attr-defined]
+            "INSERT INTO jobs(id, tree, op, scope, status, created_at, "
+            "updated_at, heartbeat) VALUES ('j', 'beta', "
+            "'sync', '{}', 'running', 't', 't', '9999')"
+        )
+    busy = browser.item(
+        "trees", name="beta", **{"f.name": "gamma", "f.sources": ["gh"]}
+    )
+
+    assert "<code>name</code> name taken" in taken.text
+    assert "<code>name</code> a job is running on tree beta" in busy.text
+    assert browser.stored("trees", "beta") is not None
+    assert browser.stored("trees", "gamma") is None
 
 
 def _two_levels(browser: Browser, tree: str) -> None:

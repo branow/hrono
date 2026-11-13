@@ -215,7 +215,7 @@
   {% if c.draft.errors %}{{ problems(c.draft.errors, _("Not saved — nothing was changed")) }}{% endif %}
   {{ impact_of(c.draft) }}
   {% endif %}
-  {{ form_fields(form, c.name) }}
+  {{ form_fields(form, c.name, rename=(c.name == "trees" and c.editing)) }}
   {% if c.insights %}
   {{ insights_line(c.insights) }}
   <script>
@@ -314,13 +314,16 @@
     {{ removal_of(c.doomed.impact, _("Nothing reset yet — this is what it would do")) }}
     {% else %}
     {# a note is the delete's own account of what it arms; "nothing goes stale" beside it would contradict it #}
-    {% if c.doomed.impact or not c.doomed.note %}{{ removal_of(c.doomed.impact, _("Nothing deleted yet — this is what it would do")) }}{% endif %}
+    {% if not c.doomed.refused and (c.doomed.impact or not c.doomed.note) %}{{ removal_of(c.doomed.impact, _("Nothing deleted yet — this is what it would do")) }}{% endif %}
     {% endif %}
     {% if c.doomed.note %}
     <div class="callout warn">
-      <div class="body"><div class="title">{{ _("Before you delete {name}", name=c.doomed.name) }}</div><p class="hint">{{ c.doomed.note }}</p></div>
+      <div class="body"><div class="title">{{ _("Not deleted: {name} is in use", name=c.doomed.name) if c.doomed.refused else _("Before you delete {name}", name=c.doomed.name) }}</div><p class="hint">{{ c.doomed.note }}</p></div>
     </div>
     {% endif %}
+    {% if c.doomed.refused %}
+    <p class="act-row"><a class="btn quiet" href="{{ listing }}">{{ _("Cancel") }}</a></p>
+    {% else %}
     <form class="act-row" method="post" action="/ui/config/{{ c.name }}/{{ c.doomed.name }}/delete">
       <input type="hidden" name="tree" value="{{ tree }}">
       <input type="hidden" name="confirm" value="1">
@@ -331,6 +334,7 @@
       {% endif %}
       <a class="btn quiet" href="{{ listing }}">{{ _("Cancel") }}</a>
     </form>
+    {% endif %}
   {% else %}
     {{ item_form(c, _("Save") if c.editing else _("Create")) }}
   {% endif %}
