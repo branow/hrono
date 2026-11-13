@@ -28,6 +28,8 @@ if sys.argv[1:2] in (["-v"], ["--version"]):
     print("{version} (Claude Code)")
     sys.exit(0)
 plan = json.loads((here / "claude.json").read_text())
+with open(here / "pids", "a") as pids:
+    pids.write(str(os.getpid()) + "\\n")
 time.sleep(plan["sleep"])
 for line in sys.stdin:
     message = json.loads(line)
@@ -93,6 +95,14 @@ def stub_claude(
     plan = {"result": answer, "exit": exit, "stderr": stderr, "sleep": sleep}
     (directory / "claude.json").write_text(json.dumps(plan))
     return binary
+
+
+def pids(directory: Path) -> list[int]:
+    """The pid of every stub ``claude`` process started from ``directory``."""
+    log = directory / "pids"
+    return (
+        [int(line) for line in log.read_text().split()] if log.exists() else []
+    )
 
 
 def calls(directory: Path) -> list[dict[str, object]]:

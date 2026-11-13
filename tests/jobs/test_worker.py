@@ -508,3 +508,38 @@ def test_a_dead_supervisor_makes_the_worker_unhealthy(tmp_path: Path) -> None:
         release.set()
         beating.join(timeout=3)
     db.close()
+
+
+def test_stopping_hands_the_running_job_back_and_ends_its_calls(
+    tmp_path: Path,
+) -> None:
+    db = database(tmp_path)
+    started, ended = threading.Event(), threading.Event()
+    seen: list[str | None] = []
+
+    def long_op(job, context) -> dict[str, object]:
+        started.set()
+        # what ``pool.running`` reads: the op goes on until its job is no
+        # longer ``running``
+        while status_of(db, job.id) == "running":
+            time.sleep(0.01)
+        seen.append(status_of(db, job.id))
+        ended.set()
+        return {"done": 1}
+
+    job_id = enqueue(db, "long", {})
+    worker = Worker(db, {"long": long_op})
+    worker.start()
+    assert started.wait(5)
+
+    worker.stop()
+    worker.join(timeout=5)
+
+    assert ended.is_set() and seen == ["pending"]
+    # the op's own finish did not overwrite the hand-back, and no attempt
+    # was counted: stopping is not a crash
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT status, attempts FROM jobs WHERE id = ?", (job_id,)
+        ).fetchone()
+    assert tuple(row) == ("pending", 0)

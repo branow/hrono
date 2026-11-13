@@ -37,6 +37,7 @@ from hrono.jobs.model import (
 )
 from hrono.jobs.ops import OPS, Handler, JobContext
 from hrono.jobs.stages import StageFailed
+from hrono.llm import inflight
 
 HEARTBEAT_INTERVAL = 5.0
 _BEAT_GRACE = 4  # missed beats before the reclaimer counts as gone
@@ -169,7 +170,19 @@ class Worker(threading.Thread):
         return time.monotonic() - self._last_beat <= grace
 
     def stop(self) -> None:
+        """Stop claiming, hand the running job back and end its model calls.
+
+        The job goes back to ``pending`` first, so its op sees it is no longer
+        running and starts no more calls; then every call in flight is
+        cancelled, which ends the ``claude`` subprocess behind it. What the op
+        had stored stays, and the next start runs the job again over the rest.
+        """
         self._stopped.set()
+        held = self._held
+        if held is not None:
+            with self._database.write() as conn:
+                store.release(conn, held, _now())
+        inflight.cancel_all()
 
     def _supervise(self) -> None:
         """Run cycles until stopped, surviving a cycle that raises.
@@ -282,6 +295,13 @@ class Worker(threading.Thread):
                     ),
                 )
         except Exception as exc:  # noqa: BLE001 - a leaf failure is recorded
+            if self._stopped.is_set():
+                # the stop cut the op short and handed its job back: that is
+                # not a failure of the job
+                _logger.info(
+                    "job %s (%s) stopped with the server", job.id, job.op
+                )
+                return
             # the record keeps the CODE; the driver's own wording lives here,
             # where an operator can read it and a client cannot.
             _logger.exception("job %s (%s) failed", job.id, job.op)

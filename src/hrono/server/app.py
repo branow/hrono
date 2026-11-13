@@ -157,6 +157,10 @@ def _warm_query_encoder(database: Database) -> None:
     start_loading(model_id)
 
 
+# seconds the worker gets to end its model calls on shutdown
+_STOP_WAIT = 25.0
+
+
 def create_app(
     *,
     db_path: Path = DEFAULT_PATH,
@@ -220,7 +224,9 @@ def create_app(
         finally:
             if worker is not None:
                 worker.stop()
-                worker.join(timeout=5)
+                # a claude call takes up to ~20 s to end its CLI (stdin
+                # close, SIGTERM, SIGKILL); wait for it, not for the join
+                worker.join(timeout=_STOP_WAIT)
             if owned:
                 database.close()
 

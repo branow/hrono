@@ -49,6 +49,17 @@ class Unfinished(LLMError):
     code = "llm-unfinished"
 
 
+class Interrupted(Unfinished):
+    """A call that was cut off, not one the content defeated.
+
+    The call timed out, or the server was stopped under it. A retry of the
+    same material may well finish, so a caller leaves its item pending for the
+    next run instead of recording a refusal.
+    """
+
+    code = "llm-interrupted"
+
+
 @dataclass(frozen=True)
 class Usage:
     """Token accounting for one completion (drives cost/provenance later).

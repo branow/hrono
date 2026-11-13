@@ -165,6 +165,22 @@ def reclaim(
     return tuple(requeued), tuple(looping)
 
 
+def release(conn: sqlite3.Connection, job_id: str, now: str) -> None:
+    """Put a running job back on the queue, as if it had not been claimed.
+
+    A stopping server does this to the job it is running: the job reads
+    ``pending`` from then on, so its op launches no more calls, and its
+    worker's own finish (which writes only over ``running``) cannot mark it
+    done or failed. No attempt is counted: stopping is not a crash.
+    """
+    with tx(conn):
+        conn.execute(
+            "UPDATE jobs SET status = 'pending', heartbeat = NULL, "
+            "updated_at = ? WHERE id = ? AND status = 'running'",
+            (now, job_id),
+        )
+
+
 def set_status(
     conn: sqlite3.Connection,
     job_id: str,

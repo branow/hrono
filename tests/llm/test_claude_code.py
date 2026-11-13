@@ -4,6 +4,8 @@ import asyncio
 import dataclasses
 import os
 import sys
+import threading
+import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -18,6 +20,7 @@ from claude_agent_sdk import (
 )
 from claude_agent_sdk import query as sdk_query
 
+from hrono.llm import inflight
 from hrono.llm.claude_code import (
     BACKOFF,
     MAX_TURNS,
@@ -27,8 +30,13 @@ from hrono.llm.claude_code import (
     ClaudeCodeClient,
 )
 from hrono.llm.claude_code import _options as sdk_options
-from hrono.llm.client import CompletionRequest, LLMError, Unfinished
-from tests.claude_stub import calls, result, stub_claude
+from hrono.llm.client import (
+    CompletionRequest,
+    Interrupted,
+    LLMError,
+    Unfinished,
+)
+from tests.claude_stub import calls, pids, result, stub_claude
 
 MODEL: dict[str, object] = {"name": "cc", "model": "haiku", "params": {}}
 SCHEMA: dict[str, object] = {
@@ -254,7 +262,7 @@ def test_an_upstream_error_is_reported_as_one(tmp_path: Path) -> None:
         ClaudeCodeClient(tmp_path, query=query).complete(_request())
 
 
-def test_a_timeout_surfaces_as_one_llm_error(tmp_path: Path) -> None:
+def test_a_timeout_leaves_the_item_for_the_next_run(tmp_path: Path) -> None:
     class Slow(FakeQuery):
         async def __call__(
             self, *, prompt: str, options: ClaudeAgentOptions
@@ -264,8 +272,48 @@ def test_a_timeout_surfaces_as_one_llm_error(tmp_path: Path) -> None:
 
     client = ClaudeCodeClient(tmp_path, query=Slow(), timeout=0.05)
 
-    with pytest.raises(LLMError, match="timed out"):
+    with pytest.raises(Interrupted, match="timed out after 0 s"):
         client.complete(_request())
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_stopping_the_server_ends_the_claude_process_of_a_call_in_flight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the REAL SDK against a stub `claude` that never answers: cancelling the
+    # call must close the SDK's generator, which ends the subprocess
+    bin_dir = tmp_path / "bin"
+    stub_claude(bin_dir, answer=_frame(), sleep=120)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    client = ClaudeCodeClient(tmp_path / "cli")
+    outcome: list[BaseException] = []
+
+    def call() -> None:
+        try:
+            client.complete(_request())
+        except BaseException as exc:  # noqa: BLE001 - what the thread ended on
+            outcome.append(exc)
+
+    thread = threading.Thread(target=call)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and not (
+        pids(bin_dir) and inflight.cancel_all()
+    ):
+        time.sleep(0.05)
+    [pid] = pids(bin_dir)
+    thread.join(timeout=25)
+
+    assert not thread.is_alive()
+    assert isinstance(outcome[0], Interrupted)
+    assert not _alive(pid)
 
 
 def test_the_timeout_is_generous(tmp_path: Path) -> None:

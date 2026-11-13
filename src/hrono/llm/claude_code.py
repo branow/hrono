@@ -75,9 +75,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from hrono.llm import inflight
 from hrono.llm.client import (
     CompletionRequest,
     CompletionResult,
+    Interrupted,
     LLMError,
     Unfinished,
     Usage,
@@ -187,7 +189,9 @@ class ClaudeCodeClient:
                 _result(query, request.content, options, self._timeout)
             )
         except TimeoutError as exc:
-            raise LLMError("claude-code call timed out") from exc
+            raise Interrupted(
+                f"claude-code call timed out after {self._timeout:.0f} s"
+            ) from exc
         except sdk.CLINotFoundError as exc:
             raise LLMError("claude-code CLI could not be run") from exc
         except sdk.ClaudeSDKError as exc:
@@ -281,13 +285,21 @@ async def _result(
 
     sdk = _sdk()
     found: dict[str, Any] | None = None
+    loop = asyncio.get_running_loop()
     try:
-        # an anyio deadline, not asyncio's: the SDK shields its cleanup from
-        # anyio cancellation only, and a cancelled call must not orphan its CLI
-        with anyio.fail_after(timeout):
-            async for message in query(prompt=content, options=options):
-                if isinstance(message, sdk.ResultMessage):
-                    found = _payload(message)
+        # an anyio scope and deadline, not asyncio's: the SDK shields its
+        # cleanup from anyio cancellation only, and a cancelled call must not
+        # orphan its CLI. The outer scope is what a stopping server cancels.
+        with anyio.CancelScope() as scope:
+            with inflight.registered(
+                lambda: loop.call_soon_threadsafe(scope.cancel)
+            ):
+                with anyio.fail_after(timeout):
+                    async for message in query(prompt=content, options=options):
+                        if isinstance(message, sdk.ResultMessage):
+                            found = _payload(message)
+        if scope.cancelled_caught:
+            raise Interrupted("the server stopped while claude-code answered")
     except sdk.ClaudeSDKError as exc:
         # the CLI's exit after a result it already reported adds nothing
         if found is not None:
