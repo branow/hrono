@@ -339,3 +339,26 @@ def test_embed_of_an_unscoped_tree_vectorises_only_the_current_condense_model(
         assert (
             vstore.get_vector(conn, content_hash(other.encode()), "emb") is None
         )
+
+
+def test_embed_of_an_unscoped_tree_skips_an_orphan_body_of_a_former_model(
+    db: Database,
+) -> None:
+    """A former condense model's text can sit in ``contents`` as an orphan
+    body; the unscoped path embeds every body, so it must filter it out."""
+    current, other = _condensed_section(db, ("cur", "old"))
+    with db.write() as conn:
+        istore.upsert_content(
+            conn, content_hash(other.encode()), other.encode()
+        )
+
+    embed(job("emb", "e-orph"), JobContext(db), encoder_for=fake_encoder(4))
+
+    with db.connect() as conn:
+        assert (
+            vstore.get_vector(conn, content_hash(current.encode()), "emb")
+            is not None
+        )
+        assert (
+            vstore.get_vector(conn, content_hash(other.encode()), "emb") is None
+        )

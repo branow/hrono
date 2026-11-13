@@ -44,11 +44,12 @@ def embed(
     with context.database.write() as conn:
         _register_condensations(conn, tree)
     with context.database.connect() as conn:
-        allowed = _allowed(conn, job.tree or DEFAULT_TREE)
+        allowed = _allowed(conn, tree)
+        foreign = _foreign_condensations(conn) if allowed is None else ()
         hashes = tuple(
             digest
             for digest in store.missing(conn, model_name)
-            if allowed is None or digest in allowed
+            if (allowed is None or digest in allowed) and digest not in foreign
         )
         bodies = [get_content(conn, digest) for digest in hashes]
     if not hashes:
@@ -106,6 +107,27 @@ def _condensations(
             f"WHERE d.model_name = ?{where}",  # noqa: S608
             (model, *args),
         ).fetchall()
+    )
+
+
+def _foreign_condensations(conn: object) -> frozenset[str]:
+    """Hashes of other condense models' condensation texts.
+
+    The unscoped path embeds every stored body; a body left by a former
+    condense model is never read by placement, so it must not be paid for.
+    A text the current model also produced stays.
+    """
+    model = condense_model(conn)  # type: ignore[arg-type]
+    rows = conn.execute(  # type: ignore[attr-defined]
+        "SELECT text, model_name = ? AS own FROM condensations",
+        (model,),
+    ).fetchall()
+    own = {content_hash(str(r["text"]).encode()) for r in rows if r["own"]}
+    return frozenset(
+        h
+        for r in rows
+        if not r["own"]
+        and (h := content_hash(str(r["text"]).encode())) not in own
     )
 
 
