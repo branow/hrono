@@ -79,6 +79,18 @@ class OpenAIClient:
         payload = self._post(key, base, request, messages, None)
         return _completion(payload)
 
+    def _cap_field(self, connection: object) -> str:
+        """The name the endpoint takes for its output cap.
+
+        api.openai.com refuses ``max_tokens`` from its reasoning models and
+        takes ``max_completion_tokens``; compatible servers (ollama, vllm,
+        lm-studio) still know only the old name.
+        """
+        with self._database.connect() as conn:
+            row = store.get(conn, "connections", str(connection))
+        provider = json.loads(row["config"]).get("provider") if row else None
+        return "max_completion_tokens" if provider == "openai" else "max_tokens"
+
     def _post(
         self,
         key: str | None,
@@ -87,10 +99,11 @@ class OpenAIClient:
         messages: list[dict[str, object]],
         tools: list[dict[str, object]] | None,
     ) -> dict[str, object]:
+        field = self._cap_field(request.model.get("connection"))
         body: dict[str, object] = {
             "model": str(request.model["model"]),
             "messages": messages,
-            "max_tokens": _max_tokens(request.model),
+            field: _max_tokens(request.model),
         }
         if tools:
             body["tools"] = tools

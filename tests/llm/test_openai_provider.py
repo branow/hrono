@@ -135,7 +135,28 @@ def test_a_completion_goes_over_the_wire_and_counts_its_tokens(
         {"role": "system", "content": "be terse"},
         {"role": "user", "content": "the question"},
     ]
-    assert body["max_tokens"] == 64  # the model's params, not a default
+    # the model's params, not a default; under the name openai itself takes
+    assert body["max_completion_tokens"] == 64 and "max_tokens" not in body
+
+
+def test_a_compatible_server_gets_the_cap_under_the_old_name(
+    server: str, db: tuple[Database, Cipher]
+) -> None:
+    database, cipher = db
+    _connection(db, "local", "openai-compatible", server)
+    _Handler.responses = {
+        "/v1/chat/completions": (
+            200,
+            {"choices": [{"message": {"content": "none"}}]},
+        )
+    }
+
+    OpenAIClient(database, cipher).complete(
+        CompletionRequest(_model("text", "local"), "", "judge")
+    )
+
+    body = _Handler.requests[0][2]
+    assert body["max_tokens"] == 64 and "max_completion_tokens" not in body
 
 
 def test_embeddings_come_back_in_the_inputs_order(
