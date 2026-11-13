@@ -447,6 +447,21 @@ def test_the_upgrade_records_files_for_a_brief_that_still_matches(
         ("", "\n", "", True),  # an empty module (__init__.py) is still a tree
         ("", "# header\n", "", True),
         ("", "x = 1\n", "", False),
+        # a bare declaration in a class body is a field (dataclass, model,
+        # NamedTuple): adding or removing one is not a typing change
+        (
+            "class C:\n    a: int\n",
+            "class C:\n    a: int\n    b: str\n",
+            "",
+            False,
+        ),
+        (
+            "class C:\n    a: int\n    b: str\n",
+            "class C:\n    a: int\n",
+            "",
+            False,
+        ),
+        ("class C:\n    a: int\n", "class C:\n    a: 'int'\n", "", True),
     ],
 )
 def test_python_gate(before: str, after: str, brief: str, expect: bool) -> None:

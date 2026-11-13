@@ -133,6 +133,17 @@ class _Plain(ast.NodeTransformer):
     visit_FunctionDef = _function
     visit_AsyncFunctionDef = _function
 
+    def visit_ClassDef(self, node: ast.ClassDef) -> ast.AST:
+        # a bare ``name: type`` in a class body declares a field (dataclass,
+        # model, NamedTuple, TypedDict): its name stays, its type goes
+        node.body = [
+            ast.Expr(value=stmt.target)
+            if isinstance(stmt, ast.AnnAssign) and stmt.value is None
+            else stmt
+            for stmt in node.body
+        ]
+        return self.generic_visit(node)
+
     def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.AST | None:
         if node.value is None:
             return None
