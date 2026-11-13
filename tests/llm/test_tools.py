@@ -138,11 +138,12 @@ def test_claude_code_offers_the_toolbox_as_its_only_tools(
     assert options.tools == []  # none of the CLI's own
     assert options.max_turns > box.most
     assert options.thinking["type"] == "enabled"  # deciding what to look up
+    assert options.effort is None
     plain = sdk_options(
         CompletionRequest({"name": "s", "model": "m"}, "", "x"), tmp_path, print
     )
     assert not plain.mcp_servers and not plain.allowed_tools
-    assert plain.thinking == {"type": "disabled"}
+    assert plain.thinking == {"type": "disabled"} and plain.effort == "low"
 
 
 def test_a_spent_budget_is_said_not_raised() -> None:

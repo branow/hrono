@@ -26,9 +26,11 @@ defined, and the same kind of trivial call measured 455 to 1367 input tokens,
 no cache write and $0.0005 to $0.0015. For bulk work — a first build over a
 large corpus — the ``anthropic`` provider is still faster; this one is for
 convenience, not throughput, and the ``connections`` collection says so where a
-user picks between them. Thinking is off for every call: measured, 1k-7k
-thinking tokens per condensation dominated both the cost and the latency of a
-task that has nothing to reason about.
+user picks between them. Thinking is off for every call without lookups:
+measured, 1k-7k thinking tokens per condensation dominated both the cost and
+the latency of a task that has nothing to reason about. ``thinking`` disabled
+is not enough on its own (the CLI still thinks); ``effort="low"`` cuts it
+(six judge verdicts: 1009 output tokens before, 443 after) but does not end it.
 
 **This CLI is somebody's configured agent, and a summarizer is not.** Left to
 its defaults it arrives carrying the operator's CLAUDE.md files, their skills,
@@ -212,6 +214,11 @@ def _options(request: CompletionRequest, workdir: Path, stderr: _Stderr) -> Any:
             if request.tools is not None
             else {"type": "disabled"}
         ),
+        # ``thinking`` disabled alone does not stop it: on CLI 2.1.323 + haiku
+        # a one-word verdict still came back with 237 thinking tokens of 283.
+        # ``--effort low`` cuts it (see the module docstring); a lookup call
+        # thinks on purpose and keeps the default effort
+        effort="low" if request.tools is None else None,
         cwd=str(workdir),
         cli_path=shutil.which("claude"),
         stderr=stderr,

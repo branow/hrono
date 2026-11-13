@@ -393,9 +393,9 @@ def _capped(model: dict[str, object]) -> dict[str, object]:
 
     claude-code does not take it, on purpose: the CLI's only cap
     (``CLAUDE_CODE_MAX_OUTPUT_TOKENS``) turns a reply that outgrows it into an
-    error with no text, and counts output the reply never shows. Measured on
-    2.1.323 with haiku: 16 real verdicts of 783-4736 output tokens each, all
-    16 failed at a cap of 128.
+    error with no text. The tokens that outgrew it were thinking, which the
+    claude-code client now switches off (``effort="low"``), so a verdict is a
+    few tokens there without a cap.
     """
     params = model.get("params")
     base = dict(params) if isinstance(params, dict) else {}

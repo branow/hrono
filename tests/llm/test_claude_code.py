@@ -148,6 +148,9 @@ def test_the_options_ask_for_a_one_shot_text_completion(
     assert options.extra_args == {"safe-mode": None}
     # measured: 1k-7k thinking tokens per condensation dominated its cost
     assert options.thinking == {"type": "disabled"}
+    # and `thinking` disabled alone still thinks on CLI 2.1.323 (237 of 283
+    # output tokens for a one-word verdict); effort low is what stops it
+    assert options.effort == "low"
     assert options.system_prompt == "be terse"
     assert options.output_format is None
 
@@ -391,6 +394,7 @@ def test_the_real_sdk_drives_the_cli_with_every_isolation_flag(
     assert argv[argv.index("--tools") + 1] == ""
     assert argv[argv.index("--max-turns") + 1] == str(MAX_TURNS)
     assert argv[argv.index("--thinking") + 1] == "disabled"
+    assert argv[argv.index("--effort") + 1] == "low"
     assert argv[argv.index("--system-prompt") + 1] == SYSTEM
     assert {"--safe-mode", "--setting-sources="} <= set(argv)
 
