@@ -234,14 +234,11 @@ def test_the_announcement_reads_in_ukrainian(tree: Tree) -> None:
     assert "Друге оновлення без змін нічого не коштує." in home
 
 
-def test_sections_moving_to_their_condensations_are_announced(
+def _moving_and_over_the_cap(
     tree: Tree, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # briefs are current; what is left is placement: every member has a
-    # condensation the tree never embedded, and each topic is over the cap,
-    # so the sync splits each one in two and briefs both halves
-    _, template = resolve_prompt(tree.conn, "brief")  # type: ignore[arg-type]
-    tree.write_briefs(template_hash(template))
+    """Every member has a condensation the tree never embedded, and each topic
+    is over the cap, so the sync splits each one in two."""
     monkeypatch.setattr(upgrade, "MAX_CAP", 0)
     with tree.conn:  # type: ignore[attr-defined]
         for name, kind, role in (
@@ -274,7 +271,31 @@ def test_sections_moving_to_their_condensations_are_announced(
                 (row["content_hash"], f"condensed {row['content_hash']}"),
             )
 
+
+def test_sections_moving_to_their_condensations_are_announced(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # briefs are current; what is left is placement: the sync splits each
+    # topic in two and briefs both halves
+    _, template = resolve_prompt(tree.conn, "brief")  # type: ignore[arg-type]
+    tree.write_briefs(template_hash(template))
+    _moving_and_over_the_cap(tree, monkeypatch)
+
     home = tree.home()
 
     assert "3 sections will be placed by their condensations" in home
+    assert "about 6 model calls" in home
+
+
+def test_an_older_brief_over_a_topic_that_splits_is_not_paid_for_itself(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the sync splits before it writes a brief: each older topic is briefed
+    # as its two halves, never once more as itself (6 calls, not 9)
+    tree.write_briefs("an-older-prompt")
+    _moving_and_over_the_cap(tree, monkeypatch)
+
+    home = tree.home()
+
+    assert "3 briefs were written by an older prompt" in home
     assert "about 6 model calls" in home
