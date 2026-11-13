@@ -91,6 +91,10 @@ COUNTED: dict[str, tuple[str, str]] = {
         "reply that was not a summary, not kept",
         "replies that were not summaries, not kept",
     ),
+    "left": (
+        "section left for the next run, its call did not finish",
+        "sections left for the next run, their calls did not finish",
+    ),
     "adopted": (
         "new topic hung back under the tree",
         "new topics hung back under the tree",

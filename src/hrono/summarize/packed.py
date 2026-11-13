@@ -20,7 +20,9 @@ a time: a pack is more likely than any one of its sections to run the model out
 of room, and one bad pack must not stop a build (one stopped an 8505-section
 build 1484 sections in). A section the model cannot finish even alone is
 recorded as refused (``unfinished``), because that is a property of its content
-and a re-run would pay to fail on it again; any other failure of a single call
+and a re-run would pay to fail on it again. A call that was cut off (timed out,
+or the server stopped) is no property of the content: its section is ``left``,
+with no record, and the next run asks again. Any other failure of a single call
 still stops the op.
 """
 
@@ -34,6 +36,7 @@ from hrono.llm.client import (
     Completion,
     CompletionRequest,
     CompletionResult,
+    Interrupted,
     LLMError,
     Unfinished,
     Usage,
@@ -43,6 +46,9 @@ from hrono.summarize.shape import answer
 PACK_ITEMS = 8
 PACK_BYTES = 32_000
 UNFINISHED = "unfinished"
+# not a refusal: the call was cut off (timed out, or the server stopped), the
+# section keeps no record and is simply asked again by the next run
+LEFT = "left"
 
 Item = tuple[str, bytes]  # (content hash, section body)
 Made = tuple[CompletionResult, str]  # (reply, refusal reason or "")
@@ -71,11 +77,16 @@ def condense_pack(
     render: Callable[[Item], str],
     pack: Sequence[Item],
     gate: Callable[[str], str],
+    proceed: Callable[[], bool] = lambda: True,
 ) -> list[Made]:
-    """One reply per item of ``pack``, in order."""
+    """One reply per item of ``pack``, in order.
+
+    ``proceed`` says whether the job is still running: once it is not, the
+    sections not yet answered are left, not asked alone.
+    """
     alone = [render(item) for item in pack]
     if len(pack) == 1:
-        return [_single(completion, model, alone[0], gate)]
+        return [_single(completion, model, alone[0], gate, proceed)]
     nonce = secrets.token_hex(4)
     try:
         reply = completion.complete(
@@ -84,7 +95,9 @@ def condense_pack(
             )
         )
     except LLMError:
-        return [_single(completion, model, text, gate) for text in alone]
+        return [
+            _single(completion, model, text, gate, proceed) for text in alone
+        ]
     found = _results(reply.text, nonce)
     shares = _apportion(reply.usage, alone, found, len(pack))
     made: list[Made] = []
@@ -93,7 +106,7 @@ def condense_pack(
         if not gate(text):
             made.append((CompletionResult(text, shares[index]), ""))
         else:
-            made.append(_single(completion, model, rendered, gate))
+            made.append(_single(completion, model, rendered, gate, proceed))
     return made
 
 
@@ -102,10 +115,15 @@ def _single(
     model: dict[str, object],
     rendered: str,
     gate: Callable[[str], str],
+    proceed: Callable[[], bool],
 ) -> Made:
+    if not proceed():
+        return CompletionResult("", Usage(0, 0)), LEFT
     request = CompletionRequest(model=model, system="", content=rendered)
     try:
         return answer(completion, request, gate)
+    except Interrupted:
+        return CompletionResult("", Usage(0, 0)), LEFT
     except Unfinished:
         return CompletionResult("", Usage(0, 0)), UNFINISHED
 

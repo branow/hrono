@@ -77,12 +77,18 @@ def condense(
             _CONTENT_PLACEHOLDER, f"File: {path}\n\n{body}" if path else body
         )
 
+    proceed = pool.running(context.database, job.id)
+
     def call(pack: tuple[Section, ...]) -> list[Made]:
-        return packed.condense_pack(completion, model, render, pack, talks_back)
+        return packed.condense_pack(
+            completion, model, render, pack, talks_back, proceed
+        )
 
     def keep(pack: tuple[Section, ...], made: list[Made]) -> None:
         for section, (result, refused) in zip(pack, made, strict=True):
             with context.database.write() as conn:
+                if refused == packed.LEFT:  # asked again by the next run
+                    continue
                 if refused:  # never cached, never re-paid
                     store.refuse(
                         conn,
@@ -109,7 +115,7 @@ def condense(
             call,
             keep,
             workers=pool.width(),
-            proceed=pool.running(context.database, job.id),
+            proceed=proceed,
             named=lambda pack: _named(context, pack),
         )
         for made in results
@@ -117,10 +123,13 @@ def condense(
     # an op that calls a model says what it spent: condense is the most
     # expensive stage of a first build, and must not be the one nobody can
     # account for.
-    refused = sum(1 for _, flag in condensed if flag)
-    outcome: dict[str, object] = {"condensed": len(condensed) - refused}
+    left = sum(1 for _, flag in condensed if flag == packed.LEFT)
+    refused = sum(1 for _, flag in condensed if flag) - left
+    outcome: dict[str, object] = {"condensed": len(condensed) - refused - left}
     if refused:
         outcome["refused"] = refused
+    if left:
+        outcome["left"] = left
     tokens = spend.counts(
         [(r.usage.input_tokens, r.usage.output_tokens) for r, _ in condensed]
     )

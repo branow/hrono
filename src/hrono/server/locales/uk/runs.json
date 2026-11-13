@@ -471,5 +471,12 @@
   "{value}s": "{value} с",
   "{verdict} is the judge's majority answer to how much the change altered what a reader must know — {none}, {minor} or {major}.": "{verdict} — це відповідь більшості суддів на питання, наскільки зміна вплинула на те, що має знати читач: {none}, {minor} чи {major}.",
   "… cut": "… обрізано",
-  "review the topics that were due": "переглянути теми, що були в черзі"
+  "review the topics that were due": "переглянути теми, що були в черзі",
+  "A call to the language model was cut off, by a timeout or by the server stopping.": "Виклик мовної моделі було перервано: сплив час очікування або сервер зупинено.",
+  "Run it again: the call is asked once more, and work already done is kept.": "Запустіть знову: виклик буде повторено, а виконану роботу збережено.",
+  "{n} section left for the next run, its call did not finish|{n} sections left for the next run, their calls did not finish": [
+    "{n} фрагмент залишено до наступного запуску, його виклик не завершився",
+    "{n} фрагменти залишено до наступного запуску, їхні виклики не завершилися",
+    "{n} фрагментів залишено до наступного запуску, їхні виклики не завершилися"
+  ]
 }

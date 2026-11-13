@@ -14,6 +14,7 @@ from hrono.llm.claude_code import ClaudeCodeClient
 from hrono.llm.client import (
     CompletionRequest,
     CompletionResult,
+    Interrupted,
     LLMError,
     Unfinished,
     Usage,
@@ -23,6 +24,8 @@ from hrono.summarize.condense import condense
 from hrono.summarize.shape import talks_back
 from tests.summarize.test_condense import MODEL, add_section, job
 from tests.summarize.test_condense import db as condense_db  # noqa: F401
+
+MODEL_CONFIG: dict[str, object] = {"name": MODEL, "model": "m"}
 
 CHATTER = "I don't see any content here. Could you paste the file for me?"
 _TASK = re.compile(r'<task-(\w+) id="(\d+)">\n(.*?)\n</task-\1>', re.DOTALL)
@@ -219,6 +222,41 @@ def test_a_section_unfinished_even_alone_is_refused_and_the_run_goes_on(
     again = Packing()
     condense(job(), JobContext(db), client=again)
     assert again.calls == 0  # never paid for again
+
+
+def test_a_call_that_timed_out_leaves_its_section_for_the_next_run(
+    db: Database,
+) -> None:
+    client = Failing({"def d()": Interrupted("claude-code call timed out")})
+
+    outcome = condense(job(), JobContext(db), client=client)
+
+    # the job finished the rest and says one section was left, not refused
+    assert outcome["condensed"] == 7 and outcome["left"] == 1
+    assert "refused" not in outcome
+    with db.connect() as conn:
+        assert not conn.execute("SELECT 1 FROM condense_refusals").fetchall()
+    assert b"def d(): return 1\n" not in _stored(db)
+    again = Packing()
+    outcome = condense(job(), JobContext(db), client=again)
+    assert outcome["condensed"] == 1 and "left" not in outcome  # asked again
+
+
+def test_a_job_that_is_no_longer_running_asks_for_no_more_calls() -> None:
+    pack = [("a" * 8, b"one"), ("b" * 8, b"two")]
+    client = Failing({})
+
+    made = packed.condense_pack(
+        client,
+        MODEL_CONFIG,
+        lambda item: item[1].decode(),
+        pack,
+        talks_back,
+        lambda: False,
+    )
+
+    assert client.calls == 1  # the pack that failed; none alone after it
+    assert [flag for _, flag in made] == [packed.LEFT, packed.LEFT]
 
 
 def test_any_other_failure_of_a_single_call_still_stops_the_run(

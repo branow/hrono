@@ -28,6 +28,12 @@ SAID: dict[str, tuple[str, str]] = {
         "model. Narrow the source's filter or choose a model with a larger "
         "output limit, then retry: work already done is kept.",
     ),
+    "llm-interrupted": (
+        "A call to the language model was cut off, by a timeout or by the "
+        "server stopping.",
+        "Run it again: the call is asked once more, and work already done "
+        "is kept.",
+    ),
     "embed-error": (
         "The embedding model could not turn text into vectors.",
         "Check the embedding model in Settings. A model that runs on this "
