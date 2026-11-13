@@ -650,20 +650,29 @@ def _repository_paths(text: str) -> str:
     return _SOURCE_PATH.sub(lambda m: m.group(1), text)
 
 
+def hashes(conn: sqlite3.Connection, file: str) -> tuple[str, ...]:
+    """The content hashes of a file's sections, in the file's order."""
+    source, _, path = file.partition("/")
+    return tuple(
+        str(row["content_hash"])
+        for row in conn.execute(
+            "SELECT content_hash FROM sections WHERE source = ? AND path = ? "
+            "ORDER BY id",
+            (source, path),
+        )
+    )
+
+
 def signature(conn: sqlite3.Connection, file: str) -> str:
     """What a used file is now: its sections' content hashes, signed.
 
     A file that is gone signs as the empty set, so its loss reads as change.
     """
-    source, _, path = file.partition("/")
-    hashes = sorted(
-        str(row["content_hash"])
-        for row in conn.execute(
-            "SELECT content_hash FROM sections WHERE source = ? AND path = ?",
-            (source, path),
-        )
-    )
-    return hashlib.sha256(",".join(hashes).encode("utf-8")).hexdigest()
+    return _sign(hashes(conn, file))
+
+
+def _sign(held: Iterable[str]) -> str:
+    return hashlib.sha256(",".join(sorted(held)).encode("utf-8")).hexdigest()
 
 
 def store_uses(
@@ -672,20 +681,34 @@ def store_uses(
     """Replace a brief's relations with the ones it was just written with."""
     conn.execute("DELETE FROM brief_uses WHERE node_id = ?", (node_id,))
     conn.executemany(
-        "INSERT INTO brief_uses(node_id, file, signature, statement) "
-        "VALUES (?, ?, ?, ?)",
-        [(node_id, u.file, signature(conn, u.file), u.statement) for u in uses],
+        "INSERT INTO brief_uses(node_id, file, signature, statement, hashes) "
+        "VALUES (?, ?, ?, ?, ?)",
+        [
+            (
+                node_id,
+                u.file,
+                signature(conn, u.file),
+                u.statement,
+                ",".join(hashes(conn, u.file)),
+            )
+            for u in uses
+        ],
     )
 
 
 def changed_uses(
     conn: sqlite3.Connection, node_id: int
-) -> tuple[tuple[str, str], ...]:
-    """Each used file of a brief whose content moved, with its statement."""
+) -> tuple[tuple[str, str, tuple[str, ...]], ...]:
+    """Each used file of a brief whose content moved, with its statement and
+    the content hashes it held when the brief read it (none if unknown)."""
     return tuple(
-        (str(row["file"]), str(row["statement"]))
+        (
+            str(row["file"]),
+            str(row["statement"]),
+            tuple(filter(None, str(row["hashes"]).split(","))),
+        )
         for row in conn.execute(
-            "SELECT file, signature, statement FROM brief_uses "
+            "SELECT file, signature, statement, hashes FROM brief_uses "
             "WHERE node_id = ? ORDER BY file",
             (node_id,),
         )
@@ -699,7 +722,12 @@ def settle_uses(conn: sqlite3.Connection, node_id: int) -> None:
         "SELECT file FROM brief_uses WHERE node_id = ?", (node_id,)
     ).fetchall():
         conn.execute(
-            "UPDATE brief_uses SET signature = ? "
+            "UPDATE brief_uses SET signature = ?, hashes = ? "
             "WHERE node_id = ? AND file = ?",
-            (signature(conn, str(row["file"])), node_id, row["file"]),
+            (
+                signature(conn, str(row["file"])),
+                ",".join(hashes(conn, str(row["file"]))),
+                node_id,
+                row["file"],
+            ),
         )

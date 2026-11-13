@@ -303,16 +303,23 @@ Output only the description in markdown, nothing else.
 
 _JUDGE = """\
 Below is the current summary of an area of a codebase, followed by a change \
-that occurred somewhere within it: the content added or changed, and the \
-content removed (each shown condensed, under its file). Judge whether this \
-change affects the summary:
-- "none": everything the summary says remains accurate and complete
-- "minor": a small detail of the summary should change (a value, a name, one \
-local fact)
-- "major": statements in the summary become wrong, or important new facts now \
+that occurred somewhere within it. Judge whether the change breaks the \
+summary. The change is either content added, changed or removed under its \
+file, or a file the summary looked up and took a statement from, shown as \
+that statement, the file's text before and after, and their diff.
+- "none": every statement of the summary is still true and nothing it should \
+say is missing. This is the usual answer: an edit to a line the summary \
+does not use, a comment, formatting or a rename it never mentions changes \
+nothing.
+- "minor": one local detail of the summary is now wrong (a value, a name, one \
+fact)
+- "major": statements of the summary are now wrong, or important new facts \
 belong in it
 Judge only against what the summary says or clearly should say at its level \
-of detail. Reply with exactly one word: none, minor or major.
+of detail. Reply with one word on the first line: none, minor or major. For \
+minor or major add a second line that quotes the exact line of the summary \
+(or of the statement) the change breaks; if you cannot quote one, the \
+answer is none.
 
 CURRENT SUMMARY:
 {summary}
@@ -467,6 +474,7 @@ PROMPTS = Descriptor(
             "9d65061325e0358da6ae79562e45736472ce6b23556f28113b77e5daac26c187",
         ),
         "judge": (
+            "e2a9b7509f194480e371a016a8724b79c6295f2a323bc6946164da7f9079eea5",
             "9b92ec608e56117f18f295607cc8c7aa5afecece09fc2400df6aad66418bdfb1",
             "b43674559020cb633470fa667b46aa558a001e8cb4904c6bd51b234b068f1ddb",
             "73122fa1c0149841068cc458aa9e4e0078b12f692d2cca63b78621e872a608b6",

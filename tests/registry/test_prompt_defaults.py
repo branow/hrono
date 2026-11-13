@@ -290,3 +290,45 @@ def test_upgrade_leaves_an_edited_default_prompt_as_written(
     row = store.get(conn, "prompts", role)
     assert json.loads(row["config"])["template"] == edited
     conn.close()
+
+
+# the judge default shipped until E069, which any stored tree still holds
+PRE_E069_JUDGE = (Path(__file__).parent / "pre_e069_judge.txt").read_text()
+
+
+def test_a_tree_holding_the_old_judge_default_gets_the_new_one(
+    tmp_path: Path,
+) -> None:
+    conn = open_database(tmp_path / "hrono.db")
+    reconcile(conn, KEY)
+    seed_defaults(conn, _cipher(), (PROMPTS,))
+    payload = json.dumps(
+        {"name": "judge", "role": "judge", "template": PRE_E069_JUDGE}
+    )
+    store.replace(
+        conn, "prompts", "judge", payload, None, "t", content_hash(payload)
+    )
+    seed_defaults(conn, _cipher(), (PROMPTS,))
+    row = store.get(conn, "prompts", "judge")
+    shipped = next(d for d in PROMPTS.defaults if d["name"] == "judge")
+    assert json.loads(row["config"])["template"] == shipped["template"]
+    assert (
+        "none" in shipped["template"] and shipped["template"] != PRE_E069_JUDGE
+    )
+    conn.close()
+
+
+def test_an_edited_judge_prompt_is_kept(tmp_path: Path) -> None:
+    conn = open_database(tmp_path / "hrono.db")
+    reconcile(conn, KEY)
+    seed_defaults(conn, _cipher(), (PROMPTS,))
+    payload = json.dumps(
+        {"name": "judge", "role": "judge", "template": PRE_E069_JUDGE + "!"}
+    )
+    store.replace(
+        conn, "prompts", "judge", payload, None, "t", content_hash(payload)
+    )
+    seed_defaults(conn, _cipher(), (PROMPTS,))
+    row = store.get(conn, "prompts", "judge")
+    assert json.loads(row["config"])["template"] == PRE_E069_JUDGE + "!"
+    conn.close()

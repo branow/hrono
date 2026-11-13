@@ -5,8 +5,9 @@ chunks and dirties LEAF briefs, the upper levels are stale-blind: an upper
 node's signature is its child NODE IDS, and a sticky-placed leaf keeps its id,
 so a parent whose child's BRIEF changed looks fresh. ``propagate`` closes that —
 for each leaf whose membership changed it judges the new content against the
-stored brief (best-of-3, judge role, OUTSIDE the database lock), and on a
-material verdict marks ancestor briefs stale up the path (bounded by D_MAX),
+stored brief (best-of-3, judge role, OUTSIDE the database lock, on the brief
+stage's pool), and on a material verdict marks ancestor briefs stale: a minor
+one the parent only, a major one the path (bounded by D_MAX),
 bumping a per-tree drift counter that feeds the settle trigger.
 
 IDEMPOTENT PER MEMBER SET: a judged leaf records the signature it was
@@ -24,6 +25,7 @@ freshness). Every judged topic and every propagate/skip decision is written to
 
 from __future__ import annotations
 
+import difflib
 import json
 import sqlite3
 import string
@@ -36,7 +38,7 @@ from hrono.jobs.ops import OPS, JobContext
 from hrono.llm.client import Completion, CompletionRequest
 from hrono.llm.providers import client_for
 from hrono.registry.collections.trees import DEFAULT_TREE
-from hrono.summarize import briefs, lookup, spend
+from hrono.summarize import briefs, lookup, pool, spend
 from hrono.summarize.resolve import (
     producer_model_name,
     resolve_prompt,
@@ -48,8 +50,10 @@ D_MAX = 5  # cap the climb at five levels above the changed leaf
 BEST_OF = 3  # judge panel size; majority verdict
 _RANK = {"none": 0, "minor": 1, "major": 2}
 _DRIFT = {"minor": 1, "major": 2}
+_REACH = {"minor": 1, "major": D_MAX}  # a minor change stops at the parent
 _VERDICTS = frozenset(_RANK)
 _RETRIES = 1  # one re-ask per panel member before it abstains
+_SPAN = 6000  # characters of one side of a looked-up file's change
 _JUDGE_MAX_TOKENS = 16  # a verdict is one word; prose replies stay cheap
 
 
@@ -85,14 +89,27 @@ def propagate(
 
     completion = client_for(context, model, "judge", client=client)
     spent: list[tuple[int, int]] = []
-    verdicts = [
-        (topic, _judge(completion, model, template, topic, spent))
-        for topic in topics
-    ]
+    verdicts: list[tuple[_Topic, str | None]] = []
 
-    with context.database.write() as conn:
-        for topic, verdict in verdicts:
+    def judge(topic: _Topic) -> tuple[str | None, list[tuple[int, int]]]:
+        cost: list[tuple[int, int]] = []
+        return _judge(completion, model, template, topic, cost), cost
+
+    def keep(topic: _Topic, judged: tuple[str | None, list]) -> None:
+        verdict, cost = judged
+        spent.extend(cost)
+        verdicts.append((topic, verdict))
+        with context.database.write() as conn:
             _record(conn, tree, topic, verdict)
+
+    pool.mapped(
+        topics,
+        judge,
+        keep,
+        workers=pool.width(),
+        proceed=pool.running(context.database, job.id),
+        named=lambda topic: f"topic {topic.node_id}",
+    )
     return _outcome(tuple(verdict for _topic, verdict in verdicts), spent)
 
 
@@ -164,20 +181,10 @@ def _changed_uses(
         brief = briefs.get(conn, node_id)
         if node_id in judged or not moved or brief is None:
             continue
-        parts = []
-        for file, statement in moved:
-            source, _, path = file.partition("/")
-            now = conn.execute(
-                "SELECT d.text AS text FROM sections s JOIN condensations d "
-                "ON d.content_hash = s.content_hash AND d.model_name = ? "
-                "WHERE s.source = ? AND s.path = ? ORDER BY s.id",
-                (model_name, source, path),
-            ).fetchall()
-            body = "\n\n".join(r["text"] for r in now) or "(the file is gone)"
-            parts.append(
-                f"--- {file} (the summary took from it: {statement}) ---\n"
-                + body
-            )
+        parts = [
+            _used_change(conn, file, statement, before)
+            for file, statement, before in moved
+        ]
         topics.append(
             _Topic(
                 node_id,
@@ -188,6 +195,73 @@ def _changed_uses(
             )
         )
     return tuple(topics)
+
+
+def _used_change(
+    conn: sqlite3.Connection,
+    file: str,
+    statement: str,
+    before: tuple[str, ...],
+) -> str:
+    """A looked-up file's change: what it said, what it says, and the diff.
+
+    The brief took ``statement`` from the file, so the judge has to see which
+    lines moved, not the file's whole new condensation (it called 51 of 51
+    changes material). Only the sections that differ are shown; the earlier
+    text is still held under its content hash.
+    """
+    now = lookup.hashes(conn, file)
+    kept = list(now)
+    gone = []
+    for digest in before:
+        if digest in kept:
+            kept.remove(digest)
+        else:
+            gone.append(digest)
+    added = _bodies(conn, kept)  # what is left of the current ones is new
+    removed = _bodies(conn, gone)
+    head = f"--- {file} (the summary took from it: {statement}) ---\n"
+    if not before:
+        return (
+            head
+            + "BEFORE: (the earlier text was not kept)\nAFTER:\n"
+            + (_clip("\n".join(_bodies(conn, now)), _SPAN))
+        )
+    diff = "\n".join(
+        difflib.unified_diff(
+            "\n".join(removed).splitlines(),
+            "\n".join(added).splitlines(),
+            "before",
+            "after",
+            lineterm="",
+            n=3,
+        )
+    )
+    return (
+        head
+        + "BEFORE:\n"
+        + _clip("\n".join(removed) or "(nothing)", _SPAN)
+        + "\nAFTER:\n"
+        + _clip("\n".join(added) or "(the file is gone)", _SPAN)
+        + "\nDIFF:\n"
+        + _clip(diff, _SPAN)
+    )
+
+
+def _bodies(conn: sqlite3.Connection, hashes: Sequence[str]) -> list[str]:
+    """The stored text of each content hash, in order; a lost one is skipped."""
+    out = []
+    for digest in hashes:
+        row = conn.execute(
+            "SELECT body FROM contents WHERE content_hash = ?", (digest,)
+        ).fetchone()
+        if row is not None:
+            out.append(bytes(row["body"]).decode("utf-8", errors="replace"))
+    return out
+
+
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit] + "\n[...cut]"
 
 
 def _change(
@@ -265,11 +339,13 @@ def _judge(
     request = CompletionRequest(
         model=_capped(model), system="", content=content
     )
-    votes = tuple(
-        vote
-        for vote in (_vote(completion, request, spent) for _ in range(BEST_OF))
-        if vote is not None
-    )
+    votes: list[str] = []
+    for _ in range(BEST_OF):
+        vote = _vote(completion, request, spent)
+        if vote is not None:
+            votes.append(vote)
+        if any(votes.count(v) > BEST_OF // 2 for v in votes):
+            break  # two alike are the median whatever the third says
     return _majority(votes) if votes else None
 
 
@@ -341,16 +417,16 @@ def _record(
     if verdict == "none":
         record(conn, tree, topic.node_id, verdict, "skipped")
         return
-    climbed_to = _climb(conn, topic.node_id)
+    climbed_to = _climb(conn, topic.node_id, _REACH[verdict])
     _bump_drift(conn, tree, _DRIFT[verdict])
     record(conn, tree, topic.node_id, verdict, "propagated", climbed_to)
 
 
-def _climb(conn: sqlite3.Connection, node_id: int) -> int | None:
-    """Mark ancestor briefs stale up to D_MAX levels; return the top level."""
+def _climb(conn: sqlite3.Connection, node_id: int, reach: int) -> int | None:
+    """Mark ancestor briefs stale up to ``reach`` levels; return the top."""
     current = node_id
     climbed_to: int | None = None
-    for _ in range(D_MAX):
+    for _ in range(reach):
         parent = _parent_of(conn, current)
         if parent is None:
             break

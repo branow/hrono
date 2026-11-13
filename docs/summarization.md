@@ -88,7 +88,8 @@ out as files: `source/<source>/<path>` (the text) and
 runs the same tool loop (`llm/tools.py`). The writer lists each connection
 its topic shows, finds the other side, and ends with `## Used`: the files a
 statement came from. Those, less the topic's own members and at most 12, are
-stored in `brief_uses` with each file's content signature; the `Used` and
+stored in `brief_uses` with each file's content signature and the content
+hashes it held (the earlier text stays in `contents`); the `Used` and
 `Lookups` sections are cut from the stored text, and any `source/` or
 `condensed/` path that slipped into the text is rewritten to the repository
 path an agent can open. These calls run with thinking on (budget 4,000):
@@ -97,7 +98,9 @@ comes back with no lookup at all is asked once more to look first (half the
 leaf briefs of round 10 skipped them). A `Used` line may name a file by its
 repository path or by the tools' path. They are the brief's
 dependencies across branches: `propagate` judges a leaf whose used file
-changed against that change, and a minor or major verdict marks the leaf and
+changed against that change (the statement it took, the sections of the file
+that differ before and after, and their diff; a row from before the hashes
+were kept says its earlier text is lost), and a minor or major verdict marks the leaf and
 its ancestors stale; a `none` verdict records the file's new signature, so it
 is not judged again. Measured on the bcreg slice (2026-10-defines-uses, round
 9): the writer's declarations held - no statement about another part came
@@ -281,13 +284,17 @@ rounds). Generated text is only ever compared against deterministic inputs.
 For each leaf whose member set changed, the judge gets the leaf's current
 condensations and its **stored** brief and answers `none`, `minor` or
 `major`: does anything the brief states become wrong, incomplete or worth
-updating? Three votes, median verdict; a reply whose first word is not a
-verdict is re-asked once, then abstains (a guessed `none` would silently
-suppress a real climb).
+updating? Up to three votes, median verdict: two alike settle a topic, so the
+third is asked only when the first two differ. A reply whose first word is not
+a verdict is re-asked once, then abstains (a guessed `none` would silently
+suppress a real climb). The prompt makes `none` the usual answer and asks a
+`minor` or `major` for a quoted line of the summary the change breaks. The
+topics are judged in the brief stage's pool (`HRONO_LLM_CONCURRENCY`).
 
 - `none`: nothing is marked; the leaf is recorded as judged at that member set.
-- `minor` / `major`: every ancestor up to `D_MAX` (5) levels is marked stale,
-  and the tree's drift grows by 1 / 2. Drift feeds the settle trigger
+- `minor`: the parent is marked stale and no higher; the drift grows by 1.
+- `major`: every ancestor up to `D_MAX` (5) levels is marked stale, and the
+  drift grows by 2. Drift feeds the settle trigger
   ([clustering.md](clustering.md#settle)).
 
 Propagate must run before the leaf is re-briefed: re-briefing first rewrites

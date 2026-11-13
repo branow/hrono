@@ -8,6 +8,7 @@ import numpy
 import pytest
 
 from hrono.cluster import store as cluster_store
+from hrono.db import backfill
 from hrono.db.database import Database
 from hrono.ingest import store as istore
 from hrono.ingest.identity import Address, content_hash
@@ -27,7 +28,7 @@ from tests.summarize.test_brief import (
     register_brief_prompt,
     register_text_model,
 )
-from tests.summarize.test_propagate import FakeJudge
+from tests.summarize.test_propagate import AGREE, FakeJudge
 from tests.summarize.test_propagate import _job as propagate_job
 
 
@@ -334,14 +335,14 @@ def test_turning_lookups_on_rewrites_the_briefs(db: Database) -> None:
     assert TEMPLATE  # the stored prompt itself is unchanged
 
 
-def _change_used_file(db: Database) -> None:
+def _change_used_file(db: Database, where: str = "1 = 1") -> None:
     with db.connect() as conn, conn:
         body = b"subscribe(FILER_SUBJECT)\nskip COMPLETED\n"
         digest = content_hash(body)
         istore.upsert_content(conn, digest, body)
         conn.execute(
             "UPDATE sections SET content_hash = ? "
-            "WHERE path = 'filer/worker.py'",
+            f"WHERE path = 'filer/worker.py' AND {where}",
             (digest,),
         )
         condensations.upsert(
@@ -368,11 +369,14 @@ def test_a_changed_used_file_is_judged_and_a_material_change_rewrites(
 
     # the file is also the filer topic's own member: that leaf is judged for
     # its own change, and the pay leaf for the file it looked up
-    assert judge.calls == 6
+    assert judge.calls == 2 * AGREE
     asked = next(r.content for r in judge.requests if "LOOKED-UP" in r.content)
     assert "LOOKED-UP FILES THAT CHANGED" in asked
-    assert "Skips COMPLETED filings." in asked
     assert "the consumer subscribes" in asked
+    # the judge reads the file's lines before and after, not its condensation
+    assert " subscribe(FILER_SUBJECT)\n+skip COMPLETED" in asked
+    assert "+skip COMPLETED" in asked
+    assert "Skips COMPLETED filings." not in asked
     with db.connect() as conn:
         assert briefs.get(conn, node)["stale"] == 1
         assert not lookup.changed_uses(conn, node)  # judged at this version
@@ -532,3 +536,61 @@ def test_a_grep_also_shows_the_files_close_in_meaning() -> None:
     hits, _, close = said.partition("Close in meaning, in other words:\n")
     assert hits.startswith("source/lear/filer/worker.py")
     assert close == "source/pay/api/events.py - Publishes payment events."
+
+
+def test_the_judge_sees_only_the_sections_of_a_used_file_that_moved(
+    db: Database, tmp_path: Path
+) -> None:
+    with db.connect() as conn, conn:
+        _section(conn, "filer/worker.py", b"UNTOUCHED tail of the file\n", 2)
+    _with_relation(db)
+    _change_used_file(db, "ordinal = 1")
+    judge = FakeJudge("none")
+    propagate.propagate(
+        propagate_job(), job_context(db, tmp_path), client=judge
+    )
+    asked = next(r.content for r in judge.requests if "LOOKED-UP" in r.content)
+    assert "skip COMPLETED" in asked
+    assert "UNTOUCHED" not in asked
+
+
+def test_a_used_file_with_no_stored_earlier_text_says_so(
+    db: Database, tmp_path: Path
+) -> None:
+    # a row from before the hashes were kept (or one that moved before the
+    # upgrade) has nothing to diff; the judge is told rather than shown a
+    # made-up "before"
+    node = _with_relation(db)
+    with db.connect() as conn, conn:
+        conn.execute(
+            "UPDATE brief_uses SET hashes = '' WHERE node_id = ?", (node,)
+        )
+    _change_used_file(db)
+    judge = FakeJudge("none")
+    propagate.propagate(
+        propagate_job(), job_context(db, tmp_path), client=judge
+    )
+    asked = next(r.content for r in judge.requests if "LOOKED-UP" in r.content)
+    assert "BEFORE: (the earlier text was not kept)" in asked
+    assert "skip COMPLETED" in asked
+
+
+def test_the_upgrade_records_the_hashes_of_a_file_that_has_not_moved(
+    db: Database,
+) -> None:
+    node = _with_relation(db)
+    with db.connect() as conn, conn:
+        conn.execute("UPDATE brief_uses SET hashes = ''")
+        conn.execute(
+            "INSERT INTO brief_uses(node_id, file, signature, statement) "
+            "VALUES (?, 'repo/pay/worker.py', 'moved-before-upgrade', 's')",
+            (node,),
+        )
+        backfill.brief_uses_hashes(conn)
+        rows = dict(
+            conn.execute("SELECT file, hashes FROM brief_uses").fetchall()
+        )
+    assert rows["repo/filer/worker.py"] == content_hash(
+        b"subscribe(FILER_SUBJECT)\n"
+    )
+    assert rows["repo/pay/worker.py"] == ""  # it had moved: nothing to claim

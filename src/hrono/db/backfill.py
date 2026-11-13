@@ -82,6 +82,30 @@ def upper_signature_over_files(conn: sqlite3.Connection) -> None:
             )
 
 
+def brief_uses_hashes(conn: sqlite3.Connection) -> None:
+    """Record the content hashes a stored used file held when it was read.
+
+    Only a row whose file still matches its signature knows them: the file is
+    as the brief read it. One that already moved reads as "earlier text not
+    kept", which the judge is told.
+    """
+    from hrono.summarize import lookup
+
+    for row in conn.execute(
+        "SELECT node_id, file, signature FROM brief_uses"
+    ).fetchall():
+        if lookup.signature(conn, row["file"]) == row["signature"]:
+            conn.execute(
+                "UPDATE brief_uses SET hashes = ? "
+                "WHERE node_id = ? AND file = ?",
+                (
+                    ",".join(lookup.hashes(conn, row["file"])),
+                    row["node_id"],
+                    row["file"],
+                ),
+            )
+
+
 def _upper_signature_before(conn: sqlite3.Connection, node_id: int) -> str:
     """An upper node's signature as 0053 and earlier computed it."""
     from hrono.summarize import briefs
@@ -139,4 +163,5 @@ Step = Callable[[sqlite3.Connection], None]
 STEPS: dict[int, Step] = {
     24: brief_members,
     54: upper_signature_over_files,
+    55: brief_uses_hashes,
 }

@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from tests.context import job_context
 from tests.repo_template import memoized
 
 TREE = "default"
+AGREE = BEST_OF // 2 + 1  # votes that settle a panel of BEST_OF
 
 
 class FakeJudge:
@@ -218,7 +220,7 @@ def test_material_verdict_climbs_ancestors_bounded_by_d_max(
     judge = FakeJudge("major")
     _run(db, judge, tmp_path)
 
-    assert judge.calls == 3  # best-of-3 over the one changed leaf
+    assert judge.calls == AGREE  # two alike decide the panel of three
     # D_MAX is 5: the nearest five ancestors are marked, the sixth is not
     assert [_stale(db, n) for n in ancestors] == [1, 1, 1, 1, 1, 0]
     with db.connect() as conn:
@@ -453,7 +455,9 @@ def test_a_panel_member_is_re_asked_once_then_abstains(
     judge = FakeJudge("waffle", "major", "major", "major")
     _run(db, judge, tmp_path)
 
-    assert judge.calls == BEST_OF + 1  # exactly one retry, not a retry storm
+    # member 1 asked twice, member 2 once: two alike, no third member, and
+    # exactly one retry, not a retry storm
+    assert judge.calls == AGREE + 1
     assert _stale(db, parent) == 1
     with db.connect() as conn:
         row = conn.execute("SELECT verdict, action FROM update_log").fetchone()
@@ -510,7 +514,7 @@ def test_the_judge_call_is_capped_to_a_verdict(
     judge = FakeJudge("none")
     _run(db, judge, tmp_path)
 
-    assert judge.calls == BEST_OF  # BEST_OF calls per topic and no more
+    assert judge.calls == AGREE  # a pair per topic and no more
     params = [r.model["params"] for r in judge.requests]
     assert all(p["max_tokens"] == _JUDGE_MAX_TOKENS for p in params)
     with db.connect() as conn:
@@ -551,8 +555,8 @@ def test_a_reclaimed_re_run_judges_nothing_twice(
 
     _run(db, judge, tmp_path)  # the reclaimed re-run
 
-    assert first == (BEST_OF, [("major", "propagated")], 2, 1)
-    assert judge.calls == BEST_OF  # no second panel: real money, not re-spent
+    assert first == (AGREE, [("major", "propagated")], 2, 1)
+    assert judge.calls == AGREE  # no second panel: real money, not re-spent
     assert _log_rows(db) == [
         ("major", "propagated")
     ]  # audit not double-counted
@@ -569,7 +573,7 @@ def test_a_membership_change_after_a_run_is_judged_again(
 
     judge = FakeJudge("major")
     _run(db, judge, tmp_path)
-    assert judge.calls == BEST_OF
+    assert judge.calls == AGREE
 
     with db.connect() as conn, conn:  # a new member arrives: real change
         body = b"a section that joined after the judgement\n"
@@ -592,7 +596,7 @@ def test_a_membership_change_after_a_run_is_judged_again(
 
     _run(db, judge, tmp_path)
 
-    assert judge.calls == BEST_OF * 2  # judged again, because it really changed
+    assert judge.calls == AGREE * 2  # judged again, because it really changed
     assert len(_log_rows(db)) == 2
 
 
@@ -674,8 +678,8 @@ def test_a_clean_run_reports_what_it_judged(
         "skipped": 0,
         "abstained": 0,
         "incomplete": False,
-        # what the panel cost: three votes, each one a completion
-        "tokens": {"input": 3, "output": 3},
+        # what the panel cost: two agreeing votes, each one a completion
+        "tokens": {"input": AGREE, "output": AGREE},
     }
 
 
@@ -750,7 +754,7 @@ def test_the_judge_reads_what_the_condense_model_wrote(
     judge = FakeJudge("major")
     _run(db, judge, tmp_path)
 
-    assert judge.calls == BEST_OF  # the leaf WAS judged ...
+    assert judge.calls == AGREE  # the leaf WAS judged ...
     # ... and judged against REAL content. Under the judge's own model name the
     # lookup finds nothing, the source is empty, and the panel votes on a blank
     # page while every call count still looks correct.
@@ -796,3 +800,73 @@ def test_brief_inputs_are_grouped_under_their_labels() -> None:
         briefs.labeled([("a.py", "one"), ("a.py", "two"), ("b.py", "three")])
         == "=== a.py ===\n\none\n\ntwo\n\n=== b.py ===\n\nthree"
     )
+
+
+def test_a_minor_verdict_marks_the_parent_and_no_higher(
+    db: Database, tmp_path: Path
+) -> None:
+    with db.connect() as conn, conn:
+        child = _leaf(conn)
+        chain = []
+        for level in range(1, 4):
+            child = _upper(conn, level, child)
+            chain.append(child)
+
+    _run(db, FakeJudge("minor"), tmp_path)
+
+    assert [_stale(db, n) for n in chain] == [1, 0, 0]
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT verdict, action, climbed_to FROM update_log"
+        ).fetchone()
+    assert (row["verdict"], row["action"], row["climbed_to"]) == (
+        "minor",
+        "propagated",
+        1,
+    )
+    assert _drift(db) == 1
+
+
+@pytest.mark.parametrize(
+    ("replies", "verdict", "calls"),
+    [
+        (("none", "major", "major"), "major", 3),
+        (("minor", "minor", "major"), "minor", 2),
+        (("none", "minor", "major"), "minor", 3),
+    ],
+)
+def test_the_votes_of_one_topic_combine_as_the_median(
+    db: Database,
+    tmp_path: Path,
+    replies: tuple[str, ...],
+    verdict: str,
+    calls: int,
+) -> None:
+    with db.connect() as conn, conn:
+        _leaf(conn)
+    judge = FakeJudge(*replies)
+    _run(db, judge, tmp_path)
+    assert judge.calls == calls  # a third vote only when the first two differ
+    assert _log_rows(db)[0][0] == verdict
+
+
+class Overlap:
+    """A judge that answers only once several calls are in flight at once."""
+
+    def __init__(self, width: int) -> None:
+        self.barrier = threading.Barrier(width, timeout=5)
+
+    def complete(self, request: CompletionRequest) -> CompletionResult:
+        self.barrier.wait()  # a serial judge never gets past the first call
+        return CompletionResult("none", Usage(1, 1))
+
+
+def test_judge_calls_of_different_topics_run_together(
+    db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HRONO_LLM_CONCURRENCY", "3")
+    with db.connect() as conn, conn:
+        for _ in range(3):
+            _leaf(conn)
+    _run(db, Overlap(3), tmp_path)
+    assert [v for v, _ in _log_rows(db)] == ["none"] * 3
