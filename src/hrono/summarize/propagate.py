@@ -29,6 +29,7 @@ import difflib
 import json
 import sqlite3
 import string
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -37,8 +38,9 @@ from hrono.jobs.model import Job
 from hrono.jobs.ops import OPS, JobContext
 from hrono.llm.client import Completion, CompletionRequest
 from hrono.llm.providers import client_for
+from hrono.recall.brief_passages import store_brief
 from hrono.registry.collections.trees import DEFAULT_TREE
-from hrono.summarize import briefs, lookup, pool, spend
+from hrono.summarize import briefs, lookup, mechanical, pool, spend
 from hrono.summarize.resolve import (
     producer_model_name,
     resolve_prompt,
@@ -48,10 +50,13 @@ from hrono.summarize.resolve import (
 _LEAF_LEVEL = 0
 D_MAX = 5  # cap the climb at five levels above the changed leaf
 BEST_OF = 3  # judge panel size; majority verdict
-_RANK = {"none": 0, "minor": 1, "major": 2}
+_RANK = {"none": 0, "mechanical": 1, "minor": 2, "major": 3}
 _DRIFT = {"minor": 1, "major": 2}
 _REACH = {"minor": 1, "major": D_MAX}  # a minor change stops at the parent
 _VERDICTS = frozenset(_RANK)
+_NOTHING = frozenset({"none", "mechanical"})  # verdicts that mark nothing
+AST_EQUAL = "ast-equal"  # the gate that decided without a model
+JUDGE = "judge"
 _RETRIES = 1  # one re-ask per panel member before it abstains
 _SPAN = 6000  # characters of one side of a looked-up file's change
 _JUDGE_MAX_TOKENS = 16  # a verdict is one word; prose replies stay cheap
@@ -64,6 +69,7 @@ class _Topic:
     summary: str  # its stored brief text
     signature: str  # the member set being judged (the re-run marker)
     used: bool = False  # judged for a looked-up file, not its own members
+    mechanical: bool = False  # every change in it passed the gate: no call
 
 
 def propagate(
@@ -87,9 +93,19 @@ def propagate(
     if not topics:
         return _outcome(())
 
-    completion = client_for(context, model, "judge", client=client)
     spent: list[tuple[int, int]] = []
     verdicts: list[tuple[_Topic, str | None]] = []
+    gated = [topic for topic in topics if topic.mechanical]
+    for topic in gated:
+        verdicts.append((topic, "mechanical"))
+    if gated:
+        with context.database.write() as conn:
+            for topic in gated:
+                _record(conn, tree, topic, "mechanical", AST_EQUAL)
+    asked = [topic for topic in topics if not topic.mechanical]
+    if not asked:
+        return _outcome(tuple(verdict for _topic, verdict in verdicts))
+    completion = client_for(context, model, "judge", client=client)
 
     def judge(topic: _Topic) -> tuple[str | None, list[tuple[int, int]]]:
         cost: list[tuple[int, int]] = []
@@ -100,10 +116,10 @@ def propagate(
         spent.extend(cost)
         verdicts.append((topic, verdict))
         with context.database.write() as conn:
-            _record(conn, tree, topic, verdict)
+            _record(conn, tree, topic, verdict, JUDGE)
 
     pool.mapped(
-        topics,
+        asked,
         judge,
         keep,
         workers=pool.width(),
@@ -127,8 +143,9 @@ def _outcome(
     abstained = sum(1 for verdict in verdicts if verdict is None)
     return {
         "judged": len(verdicts) - abstained,
-        "propagated": sum(1 for v in verdicts if v is not None and v != "none"),
+        "propagated": sum(1 for v in verdicts if v not in _NOTHING | {None}),
         "skipped": sum(1 for v in verdicts if v == "none"),
+        "mechanical": sum(1 for v in verdicts if v == "mechanical"),
         "abstained": abstained,
         "incomplete": abstained > 0,
         **({"tokens": tokens} if (tokens := spend.counts(spent)) else {}),
@@ -153,8 +170,16 @@ def _changed_leaves(
             continue
         if signature == brief["judged_signature"]:
             continue  # already judged at this exact member set
-        source = _change(conn, node_id, model_name, brief["members"])
-        topics.append(_Topic(node_id, source, brief["text"], signature))
+        source, only_mechanical = _change(conn, node_id, model_name, brief)
+        topics.append(
+            _Topic(
+                node_id,
+                source,
+                brief["text"],
+                signature,
+                mechanical=only_mechanical,
+            )
+        )
     return tuple(topics)
 
 
@@ -182,9 +207,10 @@ def _changed_uses(
         if node_id in judged or not moved or brief is None:
             continue
         parts = [
-            _used_change(conn, file, statement, before)
+            _used_change(conn, file, statement, before, brief["text"])
             for file, statement, before in moved
         ]
+        parts = [part for part in parts if part is not None]
         topics.append(
             _Topic(
                 node_id,
@@ -192,6 +218,7 @@ def _changed_uses(
                 brief["text"],
                 brief["member_signature"],
                 used=True,
+                mechanical=not parts,
             )
         )
     return tuple(topics)
@@ -202,8 +229,12 @@ def _used_change(
     file: str,
     statement: str,
     before: tuple[str, ...],
-) -> str:
+    brief: str,
+) -> str | None:
     """A looked-up file's change: what it said, what it says, and the diff.
+
+    ``None`` when the change is only mechanical (``mechanical.same``): there
+    is nothing for the judge to read.
 
     The brief took ``statement`` from the file, so the judge has to see which
     lines moved, not the file's whole new condensation (it called 51 of 51
@@ -211,6 +242,10 @@ def _used_change(
     text is still held under its content hash.
     """
     now = lookup.hashes(conn, file)
+    if before and _mechanical_text(
+        conn, file.partition("/")[2], before, now, brief
+    ):
+        return None
     kept = list(now)
     gone = []
     for digest in before:
@@ -248,6 +283,37 @@ def _used_change(
     )
 
 
+def _file_text(conn: sqlite3.Connection, hashes: Sequence[str]) -> str | None:
+    """A file as its sections held it; ``None`` if one is lost or not text."""
+    pieces = []
+    for digest in hashes:
+        row = conn.execute(
+            "SELECT body FROM contents WHERE content_hash = ?", (digest,)
+        ).fetchone()
+        if row is None:
+            return None
+        pieces.append(bytes(row["body"]))
+    try:
+        return b"".join(pieces).decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def _mechanical_text(
+    conn: sqlite3.Connection,
+    path: str,
+    before: Sequence[str],
+    now: Sequence[str],
+    brief: str,
+) -> bool:
+    old, new = _file_text(conn, before), _file_text(conn, now)
+    return (
+        old is not None
+        and new is not None
+        and mechanical.same(path, old, new, brief)
+    )
+
+
 def _bodies(conn: sqlite3.Connection, hashes: Sequence[str]) -> list[str]:
     """The stored text of each content hash, in order; a lost one is skipped."""
     out = []
@@ -265,8 +331,11 @@ def _clip(text: str, limit: int) -> str:
 
 
 def _change(
-    conn: sqlite3.Connection, node_id: int, model_name: str, stored: object
-) -> str:
+    conn: sqlite3.Connection,
+    node_id: int,
+    model_name: str,
+    brief: sqlite3.Row,
+) -> tuple[str, bool]:
     """What changed in a leaf since its brief, as the judge reads it.
 
     The research judge was shown the summary and the CHANGE, not the whole
@@ -274,12 +343,17 @@ def _change(
     the edit. A member is a file version (its URI), so a changed file reads
     as its new version added and its old one removed. A brief that recorded
     no members falls back to the whole current content.
+
+    A file whose change is only mechanical (``_mechanical_files``) is left
+    out; the flag says nothing else is left, so no judge is needed.
     """
+    stored = brief["members"]
     now = briefs.reduce_input(conn, node_id, model_name)
     before = set(json.loads(stored)) if isinstance(stored, str) else set()
     if not before:
-        return now.rendered
+        return now.rendered, False
     current = set(now.uris)
+    done = _mechanical_files(conn, node_id, brief, before, current)
     added = [
         (label, text)
         for label, text, uri in zip(
@@ -288,9 +362,9 @@ def _change(
             _row_uris(conn, node_id, model_name),
             strict=True,
         )
-        if uri not in before
+        if uri not in before and uri not in done
     ]
-    gone = sorted(before - current)
+    gone = sorted(before - current - done)
     removed = conn.execute(
         "SELECT s.path AS path, d.text AS text FROM sections s "
         "JOIN condensations d ON d.content_hash = s.content_hash "
@@ -306,7 +380,74 @@ def _change(
             "REMOVED:\n\n"
             + briefs.labeled((row["path"], row["text"]) for row in removed)
         )
-    return "\n\n".join(parts) or now.rendered
+    if not parts and done:
+        return "", True
+    return "\n\n".join(parts) or now.rendered, False
+
+
+def _mechanical_files(
+    conn: sqlite3.Connection,
+    node_id: int,
+    brief: sqlite3.Row,
+    before: set[str],
+    current: set[str],
+) -> set[str]:
+    """The file versions, old and new, of changes that are only mechanical.
+
+    A changed file is paired with the version the brief was written from (same
+    source and path) and both are read back whole from their section hashes.
+    Nothing is decided unless the leaf's membership otherwise stands: a file
+    version it still holds must hold the same sections, or a section moved
+    here and the judge has to read the whole leaf.
+    """
+    try:
+        files = json.loads(brief["files"])
+    except (TypeError, ValueError):
+        return set()
+    if not files or any(uri not in files for uri in before):
+        return set()
+    held = Counter(
+        (row["uri"], row["content_hash"])
+        for row in conn.execute(
+            "SELECT s.uri AS uri, s.content_hash AS content_hash "
+            "FROM node_members m JOIN sections s ON s.id = m.section_id "
+            "WHERE m.node_id = ?",
+            (node_id,),
+        )
+        if row["uri"] in before
+    )
+    if held != Counter(
+        (uri, digest)
+        for uri in before & current
+        for digest in files[uri]["held"]
+    ):
+        return set()
+    old_by_key = {
+        (files[uri]["source"], files[uri]["path"]): uri
+        for uri in before - current
+    }
+    done: set[str] = set()
+    for row in conn.execute(
+        "SELECT DISTINCT uri, source, path FROM sections WHERE uri IN "
+        "(SELECT value FROM json_each(?))",
+        (json.dumps(sorted(current - before)),),
+    ).fetchall():
+        old = old_by_key.get((row["source"], row["path"]))
+        if old is None:
+            continue
+        new_hashes = [
+            r["content_hash"]
+            for r in conn.execute(
+                "SELECT content_hash FROM sections WHERE uri = ? "
+                "ORDER BY ordinal, id",
+                (row["uri"],),
+            )
+        ]
+        if _mechanical_text(
+            conn, row["path"], files[old]["file"], new_hashes, brief["text"]
+        ):
+            done |= {old, row["uri"]}
+    return done
 
 
 def _row_uris(
@@ -408,7 +549,11 @@ def _majority(verdicts: Sequence[str]) -> str:
 
 
 def _record(
-    conn: sqlite3.Connection, tree: str, topic: _Topic, verdict: str | None
+    conn: sqlite3.Connection,
+    tree: str,
+    topic: _Topic,
+    verdict: str | None,
+    gate: str,
 ) -> None:
     if verdict is None:  # the whole panel abstained: loud, not silent
         record(conn, tree, topic.node_id, "unparseable", "abstained")
@@ -417,16 +562,23 @@ def _record(
         # judged against these versions of its looked-up files; a material
         # change also rewrites the leaf itself, its members being unchanged
         lookup.settle_uses(conn, topic.node_id)
-        if verdict != "none":
+        if verdict not in _NOTHING:
             briefs.mark_stale(conn, topic.node_id)
+    elif verdict == "mechanical":
+        # the members changed and the brief still says it: keep the text and
+        # move it to the new members, so nothing is owed a rewrite
+        briefs.adopt(conn, topic.node_id, topic.signature)
+        stored = briefs.get(conn, topic.node_id)
+        if stored is not None:
+            store_brief(conn, topic.node_id, stored["text"], topic.signature)
     else:
         briefs.mark_judged(conn, topic.node_id, topic.signature)
-    if verdict == "none":
-        record(conn, tree, topic.node_id, verdict, "skipped")
+    if verdict in _NOTHING:
+        record(conn, tree, topic.node_id, verdict, "skipped", gate=gate)
         return
     climbed_to = _climb(conn, topic.node_id, _REACH[verdict])
     _bump_drift(conn, tree, _DRIFT[verdict])
-    record(conn, tree, topic.node_id, verdict, "propagated", climbed_to)
+    record(conn, tree, topic.node_id, verdict, "propagated", climbed_to, gate)
 
 
 def _climb(conn: sqlite3.Connection, node_id: int, reach: int) -> int | None:

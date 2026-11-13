@@ -340,6 +340,7 @@ def _outcome(
         "judged": judged.get("judged", 0),
         "propagated": judged.get("propagated", 0),
         "skipped": judged.get("skipped", 0),
+        "mechanical": judged.get("mechanical", 0),
         "abstained": judged.get("abstained", 0),
         "misfit_rate": measured.get("rate"),
         "above_baseline": measured.get("above_baseline", False),

@@ -173,6 +173,8 @@ def test_references_are_recorded_mechanically_beside_the_text(
         assert uris
         assert inputs.dropped == 0  # every member reduced AND is cited
         assert json.loads(first["members"]) == list(uris)
+        # and the files it was read from, so a sync can tell a change in form
+        assert set(json.loads(first["files"])) == set(uris)
         for uri in uris:
             assert uri not in first["text"]
 

@@ -20,17 +20,24 @@ def record(
     verdict: str,
     action: str,
     climbed_to: int | None = None,
+    gate: str = "",
 ) -> None:
-    """Append one audit row for a node-level update decision."""
+    """Append one audit row for a node-level update decision.
+
+    ``gate`` says what decided a verdict: ``ast-equal`` (the non-model check
+    of ``summarize/mechanical.py``) or ``judge``; empty for rows that no
+    verdict gate wrote.
+    """
     conn.execute(
         "INSERT INTO update_log(tree, node_id, verdict, action, climbed_to, "
-        "created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        "gate, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (
             tree,
             node_id,
             verdict,
             action,
             climbed_to,
+            gate,
             datetime.now(UTC).isoformat(),
         ),
     )
@@ -110,7 +117,7 @@ def recent(
     where, args = _match(tree, verdict, action, node_id)
     return tuple(
         conn.execute(
-            "SELECT id, node_id, verdict, action, climbed_to, created_at "
+            "SELECT id, node_id, verdict, action, climbed_to, gate, created_at "
             f"FROM update_log WHERE {where} ORDER BY id DESC "
             "LIMIT ? OFFSET ?",
             (*args, limit, offset),

@@ -676,6 +676,7 @@ def test_a_clean_run_reports_what_it_judged(
         "judged": 1,
         "propagated": 1,
         "skipped": 0,
+        "mechanical": 0,
         "abstained": 0,
         "incomplete": False,
         # what the panel cost: two agreeing votes, each one a completion
@@ -700,6 +701,7 @@ def test_a_run_that_declined_its_work_says_so(
         "judged": 0,
         "propagated": 0,
         "skipped": 0,
+        "mechanical": 0,
         "abstained": 1,
         "incomplete": True,
         # an abstention is not free: three votes, each RE-ASKED once, and the

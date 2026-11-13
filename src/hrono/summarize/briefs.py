@@ -13,6 +13,7 @@ to the section URIs (the mechanical references).
 from __future__ import annotations
 
 import hashlib
+import json
 import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -677,6 +678,7 @@ def upsert(
     source_model: str = "",
     reason: str = "regen",
     pass_id: int | None = None,
+    files: str | None = None,
 ) -> None:
     """Store one node's brief with its provenance and member signature.
 
@@ -695,14 +697,22 @@ def upsert(
     carry prose only, and re-attached by the export renderer.
     ``source_model`` is the condense model whose condensations it was written
     from, so the echo gate reads the same material later.
+    ``files`` is what ``member_files`` made, so a later sync can compare a
+    changed file with the one the brief was written from; ``None`` keeps what
+    the row holds (a hand edit or an insights pass leaves the members alone).
     """
     _keep_replaced(conn, node_id, text, reason, pass_id)
+    if files is None:
+        held = conn.execute(
+            "SELECT files FROM briefs WHERE node_id = ?", (node_id,)
+        ).fetchone()
+        files = "{}" if held is None else str(held["files"])
     conn.execute(
         "INSERT OR REPLACE INTO briefs(node_id, text, model_name, prompt_name, "
         "prompt_hash, member_signature, input_tokens, output_tokens, "
         "model_fingerprint, unfaithful, flagged, members, source_model, "
-        "created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "files, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             node_id,
             text,
@@ -717,7 +727,73 @@ def upsert(
             flagged,
             members,
             source_model,
+            files,
             _now(),
+        ),
+    )
+
+
+def member_files(conn: sqlite3.Connection, node_id: int) -> str:
+    """The files a leaf's sections come from, as the content hashes they have.
+
+    JSON, one entry per file version (its URI): the source and path, every
+    section hash of the file in order, and the ones this leaf holds. The
+    file's earlier text stays under those hashes in ``contents`` after a sync
+    cuts it again, so ``propagate`` can compare it with the new one.
+    """
+    found: dict[str, dict[str, object]] = {}
+    for row in conn.execute(
+        "SELECT s.uri AS uri, s.source AS source, s.path AS path, "
+        "s.content_hash AS hash FROM node_members m "
+        "JOIN sections s ON s.id = m.section_id WHERE m.node_id = ? "
+        "ORDER BY s.uri, s.id",
+        (node_id,),
+    ):
+        entry = found.setdefault(
+            row["uri"],
+            {"source": row["source"], "path": row["path"], "held": []},
+        )
+        entry["held"].append(row["hash"])  # type: ignore[attr-defined]
+    for uri, entry in found.items():
+        entry["file"] = [
+            row["content_hash"]
+            for row in conn.execute(
+                "SELECT content_hash FROM sections WHERE uri = ? "
+                "ORDER BY ordinal, id",
+                (uri,),
+            )
+        ]
+    return json.dumps(found)
+
+
+def adopt(conn: sqlite3.Connection, node_id: int, signature: str) -> None:
+    """Move a leaf's brief to its present members without rewriting it.
+
+    For a change that left what the brief says as it was (``mechanical``): the
+    text stays, and the member signature, the member list and the files it
+    was written from become the present ones, so the next sync compares with
+    this version and the brief stage finds nothing owed.
+    """
+    conn.execute(
+        "UPDATE briefs SET member_signature = ?, members = ?, files = ? "
+        "WHERE node_id = ?",
+        (
+            signature,
+            json.dumps(
+                list(
+                    dict.fromkeys(
+                        row["uri"]
+                        for row in conn.execute(
+                            "SELECT s.uri AS uri FROM node_members m "
+                            "JOIN sections s ON s.id = m.section_id "
+                            "WHERE m.node_id = ? ORDER BY s.uri, s.id",
+                            (node_id,),
+                        )
+                    )
+                )
+            ),
+            member_files(conn, node_id),
+            node_id,
         ),
     )
 
@@ -810,7 +886,7 @@ def get(conn: sqlite3.Connection, node_id: int) -> sqlite3.Row | None:
     return conn.execute(
         "SELECT node_id, text, model_name, prompt_name, prompt_hash, "
         "member_signature, input_tokens, output_tokens, model_fingerprint, "
-        "unfaithful, flagged, members, stale, judged_signature, "
+        "unfaithful, flagged, members, files, stale, judged_signature, "
         f"{TEMPLATE} AS template FROM briefs b WHERE node_id = ?",
         (node_id,),
     ).fetchone()

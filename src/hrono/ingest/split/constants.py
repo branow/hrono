@@ -136,3 +136,8 @@ def section_budget(path: Path) -> int:
     """Return the section byte budget for a file, by its extension category."""
     category = _CATEGORY_BY_EXT.get(path.suffix.lower(), _DEFAULT_CATEGORY)
     return _SECTION_BYTES[category]
+
+
+def code_file(path: Path) -> bool:
+    """Whether ``path``'s extension is source code (not prose or data)."""
+    return _CATEGORY_BY_EXT.get(path.suffix.lower()) == "code"

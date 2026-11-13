@@ -106,6 +106,28 @@ def brief_uses_hashes(conn: sqlite3.Connection) -> None:
             )
 
 
+def brief_files(conn: sqlite3.Connection) -> None:
+    """Record the files of each leaf brief that still matches its members.
+
+    A brief whose member signature equals the present one was written from
+    exactly these sections; one that already moved has no known earlier
+    files, and the judge reads its changes as before.
+    """
+    from hrono.summarize import briefs
+
+    for row in conn.execute(
+        "SELECT b.node_id AS node_id, b.member_signature AS signed "
+        "FROM briefs b WHERE EXISTS ("
+        "  SELECT 1 FROM node_members m WHERE m.node_id = b.node_id)"
+    ).fetchall():
+        node = int(row["node_id"])
+        if row["signed"] == briefs.member_signature(conn, node):
+            conn.execute(
+                "UPDATE briefs SET files = ? WHERE node_id = ?",
+                (briefs.member_files(conn, node), node),
+            )
+
+
 def _upper_signature_before(conn: sqlite3.Connection, node_id: int) -> str:
     """An upper node's signature as 0053 and earlier computed it.
 
@@ -274,4 +296,5 @@ STEPS: dict[int, Step] = {
     24: brief_members,
     54: upper_signature_over_files,
     55: brief_uses_hashes,
+    57: brief_files,
 }

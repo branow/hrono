@@ -266,6 +266,7 @@ def test_the_result_says_what_the_run_did(
         "judged",
         "propagated",
         "skipped",
+        "mechanical",
         "abstained",
         "misfit_rate",
         "above_baseline",
