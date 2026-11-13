@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 import sqlite3
 import string
 from collections import Counter
@@ -59,6 +60,7 @@ AST_EQUAL = "ast-equal"  # the gate that decided without a model
 JUDGE = "judge"
 _RETRIES = 1  # one re-ask per panel member before it abstains
 _SPAN = 6000  # characters of one side of a looked-up file's change
+_AROUND = 10  # lines of the file shown on each side of a changed place
 _JUDGE_MAX_TOKENS = 16  # a verdict is one word; prose replies stay cheap
 
 
@@ -262,25 +264,49 @@ def _used_change(
             + "BEFORE: (the earlier text was not kept)\nAFTER:\n"
             + (_clip("\n".join(_bodies(conn, now)), _SPAN))
         )
+    old, new = "\n".join(removed).splitlines(), "\n".join(added).splitlines()
+    places = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    groups = list(places.get_grouped_opcodes(_AROUND))
     diff = "\n".join(
-        difflib.unified_diff(
-            "\n".join(removed).splitlines(),
-            "\n".join(added).splitlines(),
-            "before",
-            "after",
-            lineterm="",
-            n=3,
-        )
+        difflib.unified_diff(old, new, "before", "after", lineterm="", n=3)
     )
     return (
         head
         + "BEFORE:\n"
-        + _clip("\n".join(removed) or "(nothing)", _SPAN)
+        + _fit([_lines(old, g[0][1], g[-1][2]) for g in groups], "(nothing)")
         + "\nAFTER:\n"
-        + _clip("\n".join(added) or "(the file is gone)", _SPAN)
+        + _fit(
+            [_lines(new, g[0][3], g[-1][4]) for g in groups],
+            "(the file is gone)",
+        )
         + "\nDIFF:\n"
-        + _clip(diff, _SPAN)
+        + _fit(re.split(r"\n(?=@@ )", diff), "(nothing)")
     )
+
+
+def _lines(lines: Sequence[str], start: int, stop: int) -> str:
+    return "\n".join(lines[start:stop])
+
+
+def _fit(places: Sequence[str], empty: str) -> str:
+    """The changed places of a section that fit ``_SPAN``, whole ones only.
+
+    A section can be far longer than the limit with one line changed, so the
+    judge gets the lines around each change, never the head of the section.
+    The first place is always shown (cut if it alone is too long); the rest
+    are counted when they do not fit.
+    """
+    shown, size = [], 0
+    for place in places:
+        if shown and size + len(place) > _SPAN:
+            break
+        shown.append(_clip(place, _SPAN))
+        size += len(place)
+    if not shown:
+        return empty
+    left = len(places) - len(shown)
+    more = f"\n[...{left} more changed places not shown]" if left else ""
+    return "\n[...]\n".join(shown) + more
 
 
 def _file_text(conn: sqlite3.Connection, hashes: Sequence[str]) -> str | None:

@@ -325,6 +325,12 @@ brief read it by. Each row of the log says which gate decided: `ast-equal`
 or `judge`. Not covered: a rename or an argument reorder (they change the
 tree and go to the judge), and Confluence or Notion text.
 
+For a looked-up file the judge is shown the sections that differ as the
+statement it took, then ten lines around each changed place (before and
+after) and the diff, whole places only, up to 6000 characters a side. A
+change far into a long section is therefore in the prompt; when a file has
+more changed places than fit, the part says how many were left out.
+
 Propagate must run before the leaf is re-briefed: re-briefing first rewrites
 the stored brief with the new member signature, so nothing is judged and no
 ancestor is ever marked. Every verdict is a row in `update_log`.

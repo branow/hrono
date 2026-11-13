@@ -335,9 +335,12 @@ def test_turning_lookups_on_rewrites_the_briefs(db: Database) -> None:
     assert TEMPLATE  # the stored prompt itself is unchanged
 
 
-def _change_used_file(db: Database, where: str = "1 = 1") -> None:
+def _change_used_file(
+    db: Database,
+    where: str = "1 = 1",
+    body: bytes = b"subscribe(FILER_SUBJECT)\nskip COMPLETED\n",
+) -> None:
     with db.connect() as conn, conn:
-        body = b"subscribe(FILER_SUBJECT)\nskip COMPLETED\n"
         digest = content_hash(body)
         istore.upsert_content(conn, digest, body)
         conn.execute(
@@ -552,6 +555,27 @@ def test_the_judge_sees_only_the_sections_of_a_used_file_that_moved(
     asked = next(r.content for r in judge.requests if "LOOKED-UP" in r.content)
     assert "skip COMPLETED" in asked
     assert "UNTOUCHED" not in asked
+
+
+def test_the_judge_sees_a_change_far_into_a_long_section(
+    db: Database, tmp_path: Path
+) -> None:
+    # one section of 800 lines (over 30k chars) with line 700 changed: the
+    # head of the section is not the change, the lines around it are
+    lines = [f"filler line {i:04d} of the worker" for i in range(800)]
+    _change_used_file(db, body="\n".join(lines).encode())
+    _with_relation(db)
+    lines[700] = "skip COMPLETED"
+    _change_used_file(db, body="\n".join(lines).encode())
+    judge = FakeJudge("none")
+    propagate.propagate(
+        propagate_job(), job_context(db, tmp_path), client=judge
+    )
+    asked = next(r.content for r in judge.requests if "LOOKED-UP" in r.content)
+    assert asked.count("skip COMPLETED") == 2  # in AFTER and in DIFF
+    assert "filler line 0699" in asked
+    assert "filler line 0001" not in asked
+    assert len(asked) < 6000
 
 
 def test_a_used_file_with_no_stored_earlier_text_says_so(

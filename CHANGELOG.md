@@ -36,6 +36,8 @@ and the project adheres to
   `none`. A `minor` verdict marks only the parent stale; `major` still climbs.
   Topics are judged on the brief stage's pool, and a third vote is asked
   only when the first two differ.
+- The judge of a looked-up file sees the lines around each changed place, not
+  the head of the changed section, so a change past 6000 characters is read.
 - The judge's 16-token cap reaches `openai` (`max_completion_tokens`) and
   `openai-compatible` (`max_tokens`). `claude-code` calls without lookups
   ask for low effort, which cuts the thinking that disabled thinking left.
