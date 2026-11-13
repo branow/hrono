@@ -308,7 +308,8 @@ topics are judged in the brief stage's pool (`HRONO_LLM_CONCURRENCY`).
 brief: a changed file is paired with the version the brief was written from
 (the brief keeps each file's section hashes, `briefs.files`, and the old text
 stays in `contents`), both are parsed and the normalised trees compared.
-Python is compared with `ast`; the normaliser drops annotations,
+Python is compared with `ast`; the normaliser drops annotations (a bare
+`name: type` in a class body keeps its name: it is a field),
 `TYPE_CHECKING` blocks, imports of `typing` and `from __future__ import
 annotations`, compares each run of imports as a sorted set and collapses
 docstring whitespace. Other source code uses tree-sitter node types and leaf
