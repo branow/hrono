@@ -21,14 +21,16 @@ import sqlite3
 
 from pydantic import BaseModel, Field, field_validator
 
-from hrono.errors import DomainError
+from hrono.errors import Conflict, DomainError, NotFound
 from hrono.registry import store
 from hrono.registry.descriptor import (
     Descriptor,
     RegistryName,
+    Removal,
     ValidationContext,
     ValidationFailed,
 )
+from hrono.registry.write import content_hash
 
 DEFAULT_TREE = "default"
 INSIGHTS_THRESHOLD = 500_000
@@ -129,30 +131,129 @@ def _validate(config: dict[str, object], context: ValidationContext) -> None:
         )
 
 
-def _before_delete(name: str, context: ValidationContext) -> str | None:
-    """Say what deleting a tree's config arms, at the moment it is done.
+def _before_delete(name: str, context: ValidationContext) -> Removal | None:
+    """Count what removing a tree takes with it, or refuse while it works.
 
-    An absent row means UNSCOPED, which is the right meaning and the whole
-    reason this collection is additive over every database built before it
-    — so the next `maintain` on a tree whose config is gone clusters
-    EVERY source in the corpus into it. One small row, a very large operation,
-    and nothing would say so until it happened.
-
-    Not a refusal: wanting a tree unscoped again is legitimate, and the config
-    is one PUT away from coming back. What was missing is that the operator
-    hears it.
+    The tree's topics, briefs and history go with its config (`_on_delete`),
+    so there is nothing left for an unscoped next build to be warned about.
     """
     with context.database.connect() as conn:
-        row = conn.execute(
-            "SELECT COUNT(*) AS n FROM nodes WHERE tree = ?", (name,)
-        ).fetchone()
-    built = int(row["n"]) if row is not None else 0
-    if built == 0:
-        return None
-    return (
-        f"tree {name} now maps EVERY source: the next maintain will group "
-        f"the whole corpus into it, over the {built} topic(s) it holds today"
+        refuse_while_working(conn, name, "remove")
+        return Removal(
+            kind="tree",
+            name=name,
+            topics=_scalar(
+                conn, "SELECT COUNT(*) FROM nodes WHERE tree = ?", name
+            ),
+            briefs=_scalar(
+                conn,
+                "SELECT COUNT(*) FROM briefs b "
+                "JOIN nodes n ON n.id = b.node_id WHERE n.tree = ?",
+                name,
+            ),
+            runs=_scalar(
+                conn,
+                "SELECT COUNT(*) FROM jobs "
+                "WHERE tree = ? AND parent_id IS NULL",
+                name,
+            ),
+        )
+
+
+def _on_delete(conn: sqlite3.Connection, name: str) -> None:
+    """Delete every row the tree owns, in the transaction that drops its config.
+
+    The tables are found from the schema (every one with a `tree` column), so a
+    table added later is covered without anyone remembering this list. Topics
+    take their briefs, members, pins, notes and reviews with them by cascade.
+    """
+    conn.execute(
+        "DELETE FROM changes WHERE run IN "
+        "(SELECT id FROM jobs WHERE tree = ? AND parent_id IS NULL)",
+        (name,),
     )
+    conn.execute(
+        "DELETE FROM reverts WHERE run IN "
+        "(SELECT id FROM jobs WHERE tree = ? AND parent_id IS NULL)",
+        (name,),
+    )
+    for table in tree_tables(conn):
+        conn.execute(f"DELETE FROM {table} WHERE tree = ?", (name,))  # noqa: S608
+
+
+def _scalar(conn: sqlite3.Connection, sql: str, *args: object) -> int:
+    return int(conn.execute(sql, args).fetchone()[0])
+
+
+def tree_tables(conn: sqlite3.Connection) -> list[str]:
+    """Every table with a `tree` column: where a tree's name is stored."""
+    return [
+        str(row["name"])
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name NOT LIKE 'sqlite_%'"
+        ).fetchall()
+        if any(
+            col["name"] == "tree"
+            for col in conn.execute(f"PRAGMA table_info({row['name']})")  # noqa: S608
+        )
+    ]
+
+
+def refuse_while_working(
+    conn: sqlite3.Connection, tree: str, verb: str
+) -> None:
+    """A tree with a job waiting or running is not changed under it."""
+    busy = _scalar(
+        conn,
+        "SELECT COUNT(*) FROM jobs WHERE tree = ? "
+        "AND status IN ('pending', 'running')",
+        tree,
+    )
+    if busy:
+        raise Conflict(
+            f"a job is running on tree {tree}; wait for it or cancel it "
+            f"before you {verb} the tree"
+        )
+
+
+# What a rename leaves alone: files of the user, outside the server (D26).
+OUTSIDE = (
+    "project entries in ~/.hrono/agent.json",
+    "export folders made under the old name",
+)
+
+
+def rename(conn: sqlite3.Connection, old: str, new: str) -> None:
+    """Rename a tree in one transaction: its row, its config and its data.
+
+    No model call: freshness keys on content and prompts, never on the tree's
+    name, so nothing goes stale. Refused when `new` is taken (a registered
+    tree, or one that already holds data) or a job is working on `old`.
+    """
+    row = store.get(conn, "trees", old)
+    if row is None:
+        raise NotFound(f"no trees named {old}")
+    if new == old:
+        raise Conflict(f"tree {old} already has that name")
+    if store.get(conn, "trees", new) is not None or any(
+        conn.execute(
+            f"SELECT 1 FROM {table} WHERE tree = ? LIMIT 1", (new,)
+        ).fetchone()  # noqa: S608
+        for table in tree_tables(conn)
+    ):
+        raise Conflict(f"name taken: a tree called {new} already exists")
+    refuse_while_working(conn, old, "rename")
+    config = json.loads(row["config"])
+    config["name"] = new
+    body = json.dumps(config)
+    conn.execute(
+        "UPDATE registry SET name = ?, config = ?, content_hash = ? "
+        "WHERE collection = 'trees' AND name = ?",
+        (new, body, content_hash(body), old),
+    )
+    for table in tree_tables(conn):
+        conn.execute(f"UPDATE {table} SET tree = ? WHERE tree = ?", (new, old))  # noqa: S608
 
 
 TREES = Descriptor(
@@ -162,6 +263,7 @@ TREES = Descriptor(
     write_role="writer",
     validate=_validate,
     before_delete=_before_delete,
+    on_delete=_on_delete,
 )
 
 

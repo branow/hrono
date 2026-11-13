@@ -523,7 +523,55 @@ def test_registry_rm_without_force_asks_first(
 
     assert refused.exit_code == 1
     assert agreed.exit_code == 0
-    assert client.calls == [("DELETE", "/connections/prod", None)]
+    assert client.calls == [  # each asks the server what it would do first
+        ("DELETE", "/connections/prod?dry_run=true", None),
+        ("DELETE", "/connections/prod?dry_run=true", None),
+        ("DELETE", "/connections/prod", None),
+    ]
+
+
+def test_rm_says_what_it_will_delete_before_the_yes_and_what_went_after(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    note = "tree smoke: 3 topics, 3 briefs, 4 runs of history"
+    client = _patch(
+        monkeypatch,
+        "hrono.registry.commands",
+        FakeClient({"deleted": "smoke", "note": note}),
+    )
+
+    result = runner.invoke(app, ["tree", "config", "rm", "smoke"], input="y\n")
+
+    before_yes = result.stdout.split("Delete trees/smoke?")[0]
+    assert f"Deletes {note}." in before_yes
+    assert f"Removed {note}." in result.stdout.split("Deleted")[-1]
+    assert "EVERY" not in result.stdout
+    assert client.calls[0] == ("DELETE", "/trees/smoke?dry_run=true", None)
+
+
+def test_tree_config_rename_posts_and_names_what_it_leaves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _patch(
+        monkeypatch,
+        "hrono.tree.commands",
+        FakeClient(
+            {
+                "renamed": "smoke",
+                "to": "trial",
+                "outside": ["agent.json", "exports"],
+            }
+        ),
+    )
+
+    result = runner.invoke(app, ["tree", "config", "rename", "smoke", "trial"])
+
+    assert result.exit_code == 0
+    assert client.calls == [("POST", "/trees/smoke/rename", {"name": "trial"})]
+    assert "Renamed smoke to trial." in result.stdout
+    assert "Still named smoke outside the server: agent.json; exports." in (
+        result.stdout
+    )
 
 
 def test_a_dry_run_set_writes_nothing_and_says_the_insights_passes(

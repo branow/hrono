@@ -51,8 +51,10 @@ def build_router(descriptor: Descriptor) -> APIRouter:
     ) -> dict[str, object]:
         return replace_item(descriptor, name, body, request, dry_run=dry_run)
 
-    def delete_route(name: str, request: Request) -> dict[str, str]:
-        return delete_item(descriptor, name, request)
+    def delete_route(
+        name: str, request: Request, dry_run: bool = False
+    ) -> dict[str, str]:
+        return delete_item(descriptor, name, request, dry_run=dry_run)
 
     base = f"/{collection}"
     named = f"/{collection}/{{name}}"
@@ -225,8 +227,16 @@ def sync_items(
 
 
 def delete_item(
-    descriptor: Descriptor, name: str, request: Request
+    descriptor: Descriptor,
+    name: str,
+    request: Request,
+    dry_run: bool = False,
 ) -> dict[str, str]:
+    """Delete ``name`` with the data it owns, or say what that would do.
+
+    ``dry_run`` runs the same refusals and counts and writes nothing, so the
+    CLI and the dashboard show what the yes will delete before it is given.
+    """
     collection = descriptor.collection
     with request.app.state.db.connect() as conn:
         row = store.get(conn, collection, name)
@@ -234,6 +244,8 @@ def delete_item(
         raise _not_found(collection, name)
     default = _default_config(descriptor, name)
     if row["is_default"] and default is not None:
+        if dry_run:
+            return {"would_reset": name}
         with request.app.state.db.write() as conn:
             stored, key_id = encrypt(default, descriptor, _cipher(request))
             payload = json.dumps(stored)
@@ -247,15 +259,19 @@ def delete_item(
                 content_hash(payload),
             )
         return {"reset": name}
-    note = None
+    removal = None
     if descriptor.before_delete is not None:
-        note = descriptor.before_delete(name, context(request))
+        removal = descriptor.before_delete(name, context(request))
+    said: dict[str, str] = {"would_delete" if dry_run else "deleted": name}
+    if removal is not None:
+        said["note"] = removal.text()
+    if dry_run:
+        return said
     with request.app.state.db.write() as conn:
+        if descriptor.on_delete is not None:
+            descriptor.on_delete(conn, name)
         store.delete(conn, collection, name)
-    deleted: dict[str, str] = {"deleted": name}
-    if note is not None:
-        deleted["note"] = note
-    return deleted
+    return said
 
 
 def _normal(

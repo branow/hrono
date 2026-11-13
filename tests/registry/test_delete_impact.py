@@ -140,7 +140,7 @@ def test_deleting_a_brief_prompt_counts_what_its_template_wrote(
     assert found["alpha"].stale.nodes == 2  # type: ignore[attr-defined]
 
 
-def test_deleting_a_source_strands_its_sections_and_says_so(
+def test_deleting_a_source_says_its_topics_are_repaired_by_the_next_sync(
     built: sqlite3.Connection,
 ) -> None:
     found = _by_tree(impact.of_delete(built, "sources", "a"))
@@ -148,22 +148,22 @@ def test_deleting_a_source_strands_its_sections_and_says_so(
     assert set(found) == {"alpha"}
     alpha = found["alpha"]
     assert alpha.stale.sections == 2 and alpha.stale.nodes == 2  # type: ignore[attr-defined]
-    assert "stay in the tree" in alpha.reason  # type: ignore[attr-defined]
-    assert "still names it" in alpha.reason  # type: ignore[attr-defined]
+    assert "sections are deleted" in alpha.reason  # type: ignore[attr-defined]
+    assert alpha.ops == ("sync",)  # type: ignore[attr-defined]
 
 
-def test_an_unscoped_tree_holding_the_source_is_not_told_it_names_it(
+def test_an_unscoped_tree_holding_the_source_is_listed_too(
     built: sqlite3.Connection,
 ) -> None:
-    """A tree with no config maps every source, so nothing names this one and
-    no later save of that tree is refused over it."""
+    """A tree with no config maps every source, so it holds the sections
+    without naming the source, and repairs its topics on its next sync."""
     with built:
         _topic(built, "gamma", "a", "four.md")
 
     found = _by_tree(impact.of_delete(built, "sources", "a"))
 
     assert set(found) == {"alpha", "gamma"}
-    assert "still names it" not in found["gamma"].reason  # type: ignore[attr-defined]
+    assert found["gamma"].stale.sections == 1  # type: ignore[attr-defined]
 
 
 def test_deleting_a_connection_names_the_models_that_stop_working(
@@ -184,7 +184,7 @@ def test_deleting_something_nothing_uses_strands_nothing(
     _register(built, "connections", name="spare", provider="claude-code")
 
     assert impact.of_delete(built, "connections", "spare") == ()
-    assert impact.of_delete(built, "trees", "alpha") == ()
+    assert impact.of_delete(built, "trees", "alpha") == ()  # counted elsewhere
 
 
 def test_deleting_the_only_model_of_a_role_says_the_build_is_refused(

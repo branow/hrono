@@ -131,10 +131,10 @@ def of_delete(
 
     The same rule as `preview`: what the system would actually do. Freshness
     keys on the model NAME and the prompt HASH, so removing a model or a
-    prompt strands exactly what it wrote; removing a source strands nothing
-    and stops its sections following the repository; removing a connection
+    prompt strands exactly what it wrote; removing a source deletes its
+    sections, so the topics that held them need a sync; removing a connection
     rewrites nothing and breaks the models that call through it. A tree's
-    own delete is `trees._before_delete`'s note, not a count.
+    own delete is `trees._before_delete`'s count, not a stale list.
     """
     return _removal(conn, collection, name) + _unserved(conn, collection, name)
 
@@ -156,31 +156,23 @@ def _removal(
 def _source_removal(
     conn: sqlite3.Connection, name: str
 ) -> tuple[TreeImpact, ...]:
-    """Nothing is pulled out: `scoped_sources` skips an unregistered source,
-    and the cluster scope is the tree's own list, so its sections stay."""
+    """The topics that hold this source's sections are repaired by the tree's
+    next sync: the sections are deleted with the source, not left behind."""
     impacts = []
     for tree in _trees(conn):
         held = _sections_from(conn, tree, name)
         if not held:
             continue
-        named = name in (sources_of(conn, tree) or ())
         impacts.append(
             TreeImpact(
                 tree=tree,
                 stale=Stale(
                     sections=held, nodes=_holders(conn, tree, name), levels=()
                 ),
-                ops=(),
+                ops=("sync",),
                 reason=(
-                    "hrono stops syncing this source: its sections stay in "
-                    "the tree as they are and no longer follow the "
-                    "repository"
-                    + (
-                        ". The tree's config still names it, so saving that "
-                        "tree again is refused until the name is removed"
-                        if named
-                        else ""
-                    )
+                    "the source's sections are deleted with it; the next "
+                    "sync of this tree repairs the topics that held them"
                 ),
             )
         )

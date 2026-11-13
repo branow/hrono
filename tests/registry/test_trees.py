@@ -215,14 +215,11 @@ def test_scoped_sources_drops_a_source_that_was_deleted(
     assert scoped_sources(conn, "alpha") == ("alpha-src",)  # type: ignore[arg-type]
 
 
-def test_deleting_a_built_tree_s_config_says_what_it_arms(
+def test_deleting_a_built_tree_deletes_its_topics_and_warns_of_nothing(
     client: tuple[TestClient, dict, object],
 ) -> None:
-    """One small row, a corpus-wide recluster, and nothing said so.
-
-    An absent row means UNSCOPED, which is the right meaning — so the next
-    `maintain` on a tree whose config is gone clusters EVERY source into it.
-    """
+    """An absent row means UNSCOPED, so what the tree built goes with its
+    config: nothing is left for a later build to be warned about."""
     http, headers, conn = client
     http.put(
         "/trees/alpha",
@@ -238,17 +235,19 @@ def test_deleting_a_built_tree_s_config_says_what_it_arms(
     response = http.delete("/trees/alpha", headers=headers)
 
     assert response.status_code == 200
-    note = response.json()["note"]
-    assert "EVERY source" in note
-    assert "1 topic(s)" in note
+    assert response.json()["note"] == (
+        "tree alpha: 1 topic, 0 briefs, 0 runs of history"
+    )
+    assert "EVERY" not in response.text
     assert sources_of(conn, "alpha") is None  # type: ignore[arg-type]
+    assert not conn.execute(  # type: ignore[attr-defined]
+        "SELECT 1 FROM nodes WHERE tree = 'alpha'"
+    ).fetchone()
 
 
-def test_deleting_an_unbuilt_tree_s_config_is_quiet(
+def test_deleting_an_unbuilt_tree_counts_nothing(
     client: tuple[TestClient, dict, object],
 ) -> None:
-    # nothing has been built into it, so there is no consequence to warn about
-    # and a note every time would be noise that teaches people to skip notes.
     http, headers, _conn = client
     http.put(
         "/trees/alpha",
@@ -259,17 +258,20 @@ def test_deleting_an_unbuilt_tree_s_config_is_quiet(
     response = http.delete("/trees/alpha", headers=headers)
 
     assert response.status_code == 200
-    assert "note" not in response.json()
+    assert response.json()["note"] == (
+        "tree alpha: 0 topics, 0 briefs, 0 runs of history"
+    )
 
 
-def test_a_collection_with_no_hook_deletes_exactly_as_before(
+def test_deleting_a_source_no_tree_reads_says_what_went(
     client: tuple[TestClient, dict, object],
 ) -> None:
-    # the hook is data on the descriptor; a collection that declares none must
-    # behave byte-for-byte as it did.
     http, headers, _conn = client
 
     response = http.delete("/sources/beta-src", headers=headers)
 
     assert response.status_code == 200
-    assert response.json() == {"deleted": "beta-src"}
+    assert response.json() == {
+        "deleted": "beta-src",
+        "note": "source beta-src: 0 sections",
+    }

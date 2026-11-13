@@ -184,17 +184,22 @@ def build_app(collection: str) -> typer.Typer:
         secret, or a source with everything ingested from it downstream.
         """
 
-        if not force and not typer.confirm(f"Delete {collection}/{name}?"):
-            typer.echo("Aborted; nothing was changed.", err=True)
-            raise typer.Exit(1)
-        result = from_profile().delete(f"/{collection}/{name}")
+        client = from_profile()
+        if not force:
+            # the same refusals and counts as the delete, nothing written
+            said = client.delete(f"/{collection}/{name}?dry_run=true")
+            note = said.get("note") if isinstance(said, dict) else None
+            if note:
+                typer.echo(f"Deletes {note}.")
+            if not typer.confirm(f"Delete {collection}/{name}?"):
+                typer.echo("Aborted; nothing was changed.", err=True)
+                raise typer.Exit(1)
+        result = client.delete(f"/{collection}/{name}")
         reset = isinstance(result, dict) and "reset" in result
         verb = "Reset" if reset else "Deleted"
         typer.echo(f"{verb} {collection}/{name}.")
         note = result.get("note") if isinstance(result, dict) else None
         if note:
-            # a collection may have a consequence worth hearing at the moment
-            # of the delete rather than at the moment it takes effect
-            typer.echo(str(note))
+            typer.echo(f"Removed {note}.")
 
     return group
