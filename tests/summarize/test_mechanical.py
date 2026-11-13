@@ -461,7 +461,69 @@ def test_the_upgrade_records_files_for_a_brief_that_still_matches(
             "",
             False,
         ),
-        ("class C:\n    a: int\n", "class C:\n    a: 'int'\n", "", True),
+        # what a class accepts is its field types: a changed or added
+        # annotation in a class body is judged, never mechanical
+        (
+            "class C(BaseModel):\n    a: int = 0\n",
+            "class C(BaseModel):\n    a: str = 0\n",
+            "",
+            False,
+        ),
+        (
+            "class C:\n    a: int\n",
+            "class C:\n    a: str\n",
+            "",
+            False,
+        ),
+        (
+            "@dataclass\nclass C:\n    a = 0\n",
+            "@dataclass\nclass C:\n    a: int = 0\n",
+            "",
+            False,
+        ),
+        # a typing import goes only when nothing still names it
+        (
+            "from typing import cast\n\nx = cast(int, y)\n",
+            "x = cast(int, y)\n",
+            "",
+            False,
+        ),
+        (
+            "import typing\n\nx = typing.cast(int, y)\n",
+            "x = typing.cast(int, y)\n",
+            "",
+            False,
+        ),
+        (
+            "from typing import Optional\n\ndef f(a: Optional[int]): pass\n",
+            "def f(a): pass\n",
+            "",
+            True,
+        ),
+        (
+            "def f(a):\n    return a\n",
+            "def f(a: int, b: str = 'x') -> int:\n    return a\n",
+            "",
+            False,  # b is a new argument
+        ),
+        (
+            "def f(a):\n    return a\n",
+            "def f(a: int) -> int:\n    return a\n",
+            "",
+            True,
+        ),
+        (
+            "x = f()  # noqa: F403\n",
+            "x = f()  # ruff: ignore[undefined-local-with-import-star]\n",
+            "",
+            True,
+        ),
+        (
+            "from typing import cast\nimport b\nimport a\n",
+            "import a\nimport b\nfrom typing import cast\n",
+            "",
+            True,
+        ),
     ],
 )
 def test_python_gate(before: str, after: str, brief: str, expect: bool) -> None:

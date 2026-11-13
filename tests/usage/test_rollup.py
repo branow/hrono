@@ -249,6 +249,12 @@ def test_a_runs_totals_include_its_descendants(db: Database) -> None:
 def test_the_longest_family_name_prices_a_dated_model() -> None:
     assert price_for("claude-opus-5-5-20260901") == PRICES["claude-opus-5-5"]
     assert price_for("claude-opus-5-20260101") == PRICES["claude-opus-5"]
+    # what `haiku` resolves to on claude-code (E070: it read $0 before)
+    haiku = price_for("claude-haiku-5-5-20260601")
+    assert haiku == PRICES["claude-haiku-5-5"]
+    assert haiku.cost(192, 74828, 817062, 626102) == pytest.approx(
+        0.1239, abs=1e-4
+    )
     assert price_for("gpt-unknown") is None
 
 

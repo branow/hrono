@@ -20,6 +20,7 @@ leaf text, comment nodes skipped.
 from __future__ import annotations
 
 import ast
+import copy
 import inspect
 import io
 import tokenize
@@ -91,9 +92,24 @@ def _same_python(before: str, after: str, brief: tuple[str, ...]) -> bool:
         _docstrings(old) + _comments(before),
         _docstrings(new) + _comments(after),
     )
-    if ast.dump(_Plain().visit(old)) != ast.dump(_Plain().visit(new)):
+    if _plain(old) != _plain(new):
         return False
     return _unquoted(brief, *texts)
+
+
+def _plain(tree: ast.Module) -> str:
+    """The dump of the tree a formatter, import sorter or annotator leaves.
+
+    A typing import goes only when nothing in the plain tree still names it:
+    dropping ``from typing import cast`` while ``cast(...)`` is called is a
+    NameError, not a typing change. The first pass finds the names in use.
+    """
+    used = {
+        node.id
+        for node in ast.walk(_Plain(None).visit(copy.deepcopy(tree)))
+        if isinstance(node, ast.Name)
+    }
+    return ast.dump(_Plain(used).visit(tree))
 
 
 def _flat(text: str) -> str:
@@ -118,7 +134,15 @@ def _comments(source: str) -> list[str]:
 
 
 class _Plain(ast.NodeTransformer):
-    """The tree a formatter, import sorter or type annotator leaves alone."""
+    """The tree a formatter, import sorter or type annotator leaves alone.
+
+    ``used`` is the set of names the plain tree still reads (``None``: keep
+    every typing import).
+    """
+
+    def __init__(self, used: set[str] | None) -> None:
+        self._used = used
+        self._scopes: list[bool] = []  # True: a class body, False: a function
 
     def visit_arg(self, node: ast.arg) -> ast.arg:
         node.annotation = None
@@ -128,23 +152,27 @@ class _Plain(ast.NodeTransformer):
         self, node: ast.FunctionDef | ast.AsyncFunctionDef
     ) -> ast.AST:
         node.returns = None
-        return self.generic_visit(node)
+        self._scopes.append(False)
+        try:
+            return self.generic_visit(node)
+        finally:
+            self._scopes.pop()
 
     visit_FunctionDef = _function
     visit_AsyncFunctionDef = _function
 
     def visit_ClassDef(self, node: ast.ClassDef) -> ast.AST:
-        # a bare ``name: type`` in a class body declares a field (dataclass,
-        # model, NamedTuple, TypedDict): its name stays, its type goes
-        node.body = [
-            ast.Expr(value=stmt.target)
-            if isinstance(stmt, ast.AnnAssign) and stmt.value is None
-            else stmt
-            for stmt in node.body
-        ]
-        return self.generic_visit(node)
+        self._scopes.append(True)
+        try:
+            return self.generic_visit(node)
+        finally:
+            self._scopes.pop()
 
     def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.AST | None:
+        if self._scopes and self._scopes[-1]:
+            # a class-body annotation is a field (dataclass, model,
+            # NamedTuple, TypedDict): its type decides what the class accepts
+            return self.generic_visit(node)
         if node.value is None:
             return None
         self.generic_visit(node)
@@ -164,14 +192,23 @@ class _Plain(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Import(self, node: ast.Import) -> ast.AST | None:
-        node.names = [
-            alias for alias in node.names if alias.name not in _TYPING
-        ]
+        if self._used is not None:
+            node.names = [
+                alias
+                for alias in node.names
+                if alias.name not in _TYPING
+                or (alias.asname or alias.name) in self._used
+            ]
         return node if node.names else None
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> ast.AST | None:
-        if node.module in _TYPING:
-            return None
+        if node.module in _TYPING and self._used is not None:
+            node.names = [
+                alias
+                for alias in node.names
+                if alias.name == "*"
+                or (alias.asname or alias.name) in self._used
+            ]
         if node.module == "__future__":
             node.names = [a for a in node.names if a.name != "annotations"]
         return node if node.names else None

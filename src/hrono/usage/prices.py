@@ -57,6 +57,7 @@ PRICES: dict[str, Price] = {
     "claude-sonnet-5": Price(2.0, 10.0, 0.2, 2.5),
     "claude-sonnet-4-6": Price(3.0, 15.0, 0.3, 3.75),
     "claude-sonnet-4-5": Price(3.0, 15.0, 0.3, 3.75),
+    "claude-haiku-5-5": Price(0.1, 0.5, 0.01, 0.125),
     "claude-haiku-4-5": Price(1.0, 5.0, 0.1, 1.25),
 }
 
