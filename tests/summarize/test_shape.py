@@ -470,6 +470,29 @@ def test_a_brief_covering_every_child_in_its_own_words_does_not_copy() -> None:
     assert copies(reply, [CHILD, OTHER]) == ""
 
 
+JAPANESE = (
+    "署名モジュールはペイロードを直列化し回転する鍵で署名したうえで"
+    "結果をキューに渡し失敗したジョブは指数関数的な待機で再試行される"
+)
+JAPANESE_OTHER = (
+    "認証モジュールはセッションを検証しトークンの有効期限を管理する"
+)
+
+
+def test_a_japanese_brief_that_copies_its_child_is_caught() -> None:
+    # no spaces, so the text has no 6-word runs to share: characters instead
+    reply = f"# 領域\n\n{JAPANESE}"
+    assert copies(reply, [JAPANESE, JAPANESE_OTHER]) == "copies-a-child"
+
+
+def test_a_japanese_brief_in_its_own_words_does_not_copy() -> None:
+    reply = (
+        "# 領域\n\nこの領域は認証と署名の二つを扱い、それぞれの結果を"
+        "共有せずに次の段階へ引き渡す。"
+    )
+    assert copies(reply, [JAPANESE, JAPANESE_OTHER]) == ""
+
+
 def test_one_child_is_not_a_copy() -> None:
     assert copies(CHILD, [CHILD]) == ""
 

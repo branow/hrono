@@ -500,6 +500,47 @@ LONG_A = (
 )
 
 
+def test_a_copy_stored_before_the_rule_is_listed_and_rewritten_once(
+    db: tuple[Database, list[int]],
+) -> None:
+    # what an older gate wrote: the first child's brief as the area brief,
+    # with no flag beside it
+    database, (a, *_) = db
+    with database.connect() as conn:
+        first = int(
+            conn.execute(
+                "SELECT parent_id FROM node_children WHERE child_id = ?", (a,)
+            ).fetchone()[0]
+        )
+    brief_upper(job(), JobContext(database), client=FakeCompletion())
+    with database.connect() as conn, conn:
+        conn.execute(
+            "UPDATE briefs SET text = ? WHERE text LIKE 'child brief A%'",
+            (LONG_A,),
+        )
+        conn.execute(
+            "UPDATE briefs SET text = ?, flagged = '' WHERE node_id = ?",
+            (f"# Widgets\n\n{LONG_A} It also does a little more.", first),
+        )
+    with database.connect() as conn:
+        listed = [i for i in briefs.unusable_in(conn, TREE) if i[0] == first]
+    assert [why for *_, why, _ in listed] == ["copies-a-child"]
+
+    class Own(FakeCompletion):
+        def complete(self, request: CompletionRequest) -> CompletionResult:
+            self.calls += 1
+            return CompletionResult(
+                "Widgets reserve stock and gadgets ship the orders.",
+                Usage(5, 5),
+            )
+
+    client = Own()
+    brief_upper(job(), JobContext(database), client=client)
+    assert client.calls == 1  # only the copy
+    with database.connect() as conn:
+        assert [i for i in briefs.unusable_in(conn, TREE) if i[1] == 1] == []
+
+
 def test_an_area_brief_that_copies_one_child_is_asked_again_then_flagged(
     db: tuple[Database, list[int]],
 ) -> None:

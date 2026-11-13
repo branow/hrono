@@ -154,6 +154,10 @@ ECHOES = "echoes-the-prompt"
 COPIES = "copies-a-child"
 COPY_SHARE = 0.3
 COPY_RUN = 6
+# A text with fewer word runs than this (Japanese and Chinese have no spaces,
+# so a whole clause is one "word") is compared by runs of characters instead.
+FEW_RUNS = 6
+COPY_CHARS = 12
 
 
 def brief_gate(
@@ -185,17 +189,25 @@ def copies(text: str, children: Sequence[str]) -> str:
     """
     if len(children) < 2:
         return ""
-    runs = _runs(text)
+    chars = len(_runs(text)) < FEW_RUNS
+    runs = _runs(text, chars)
     if not runs:
         return ""
     for child in children:
-        if len(runs & _runs(child)) > COPY_SHARE * len(runs):
+        if len(runs & _runs(child, chars)) > COPY_SHARE * len(runs):
             return COPIES
     return ""
 
 
-def _runs(text: str) -> set[str]:
+def _runs(text: str, chars: bool = False) -> set[str]:
+    """Runs of ``COPY_RUN`` words, or of ``COPY_CHARS`` characters (spaces
+    and punctuation dropped) for a text written without word breaks."""
     words = re.findall(r"\w+", text.lower())
+    if chars:
+        flat = "".join(words)
+        return {
+            flat[i : i + COPY_CHARS] for i in range(len(flat) - COPY_CHARS + 1)
+        }
     return {
         " ".join(words[i : i + COPY_RUN])
         for i in range(len(words) - COPY_RUN + 1)

@@ -209,6 +209,44 @@ def test_a_leaf_whose_sections_changed_is_judged_and_re_briefed(
     assert row["text"] != text
 
 
+class TalkingBack(Judge):
+    """Answers every brief with the model talking to the caller."""
+
+    def complete(self, request: CompletionRequest) -> CompletionResult:
+        reply = super().complete(request)
+        if reply.text.startswith("This topic"):
+            return CompletionResult(
+                "There's no task here: paste the file and I'll summarise it.",
+                Usage(5, 5),
+            )
+        return reply
+
+
+def test_a_talk_back_brief_is_retried_once_then_left_over_no_change_syncs(
+    built: tuple[Database, Path], tmp_path: Path
+) -> None:
+    db, _origin = built
+    with db.connect() as conn:
+        leaf = int(
+            conn.execute("SELECT MIN(node_id) FROM briefs").fetchone()[0]
+        )
+    with db.write() as conn:  # its members moved since it was written
+        conn.execute(
+            "UPDATE briefs SET member_signature = 'moved' WHERE node_id = ?",
+            (leaf,),
+        )
+    talking = TalkingBack("none")  # the judge marks no upper stale
+
+    for _ in range(3):
+        _run(db, tmp_path, talking)
+
+    assert talking.briefs == 2  # the one retry inside the call, then none
+    with db.connect() as conn:
+        row = briefs.get(conn, leaf)
+        assert row["flagged"] == "talks-to-the-caller"
+        assert leaf in {i[0] for i in briefs.unusable_in(conn, TREE)}
+
+
 def test_the_result_says_what_the_run_did(
     built: tuple[Database, Path], tmp_path: Path
 ) -> None:

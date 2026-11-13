@@ -115,20 +115,23 @@ def _is_fresh(
 def _rewritable(conn: sqlite3.Connection, row: sqlite3.Row) -> bool:
     """Whether a stored brief is worth another call for what it says.
 
-    A stored ``echoes-the-prompt`` flag the gate STILL raises is settled: the
-    model was asked twice and echoed twice, and the same members, prompt and
-    model will echo again. A talk-back is retried, and so is a
-    flag the gate would no longer raise.
+    A stored flag the gate STILL raises is settled, whichever it is
+    (``echoes-the-prompt``, ``copies-a-child``, a talk-back): the model was
+    asked twice and answered badly twice, and the same members, prompt and
+    model will answer the same. A member, prompt or model change retries it
+    (`_is_fresh`), and so does a flag the gate would no longer raise. A brief
+    stored clean that a rule written since catches is rewritten once.
     """
     if not unusable(conn, row):
         return False
-    if row["flagged"] == shape.COPIES:
-        return False  # asked twice, copied twice: same children, same copy
-    return not (
-        row["flagged"] == shape.ECHOES
-        and refusal(conn, row["node_id"], "", row["text"], row["template"])
-        == shape.ECHOES
-    )
+    if row["flagged"]:
+        # asked twice (the retry is inside the call), flagged twice: the same
+        # members, prompt and model answer the same. Settled while the gate
+        # still raises; a flag it would no longer raise is retried.
+        return not refusal(
+            conn, row["node_id"], "", row["text"], row["template"]
+        )
+    return True  # stored clean, caught by a rule written since: rewrite once
 
 
 # How many replaced briefs a topic keeps; the oldest beyond this are dropped.
@@ -174,7 +177,27 @@ def refusal(
         str(flagged or "")
         or shape.unusable(words)
         or _echo(conn, node_id, words, template)
+        or _copy(conn, node_id, words)
     )
+
+
+def _copy(conn: sqlite3.Connection, node_id: int, text: str) -> str:
+    """``copies-a-child`` for an upper brief stored before that rule existed.
+
+    A brief written since carries the flag, so this only finds the old ones.
+    A leaf has no children and reads nothing.
+    """
+    if not text:
+        return ""
+    kids = [
+        str(row["text"])
+        for row in conn.execute(
+            "SELECT b.text AS text FROM node_children c "
+            "JOIN briefs b ON b.node_id = c.child_id WHERE c.parent_id = ?",
+            (node_id,),
+        )
+    ]
+    return shape.copies(text, kids)
 
 
 def _echo(

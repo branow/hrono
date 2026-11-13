@@ -121,14 +121,19 @@ rewritten.
   is not an identifier.
 - *Shape* (`summarize/shape.py`): rejects a reply that is empty, that asks or
   addresses the caller, or that talks about the conversation instead of the
-  material.
+  material. A reply that fails it is asked for again once; if it fails
+  again it is stored flagged (`talks-to-the-caller`, `empty`, ...), listed
+  on Health and in `unusable-briefs`, and a sync leaves it until the
+  topic's members, prompt or model change, then asks twice once more. A
+  brief stored clean that a rule written since catches is rewritten once.
 - *Copy* (`shape.copies`, upper briefs with two or more children): when more
   than **30%** of the brief's 6-word runs occur in one child's brief, the
   call is repeated once; if it still copies, the brief is stored flagged
-  `copies-a-child`. It shows on Health and in `unusable-briefs` like the
-  other flags, and a sync leaves it until the topic's members, prompt or
-  model change. Level-1 briefs share under 10% with any one
-  child.
+  `copies-a-child`, and treated like the shape flags above. A text with
+  fewer than 6 such runs (Japanese and Chinese have no word breaks) is
+  compared by runs of 12 characters instead. A copy stored before the rule
+  existed is listed too: the check reads the stored child briefs. Level-1
+  briefs share under 10% with any one child.
 
 ## Why this shape
 

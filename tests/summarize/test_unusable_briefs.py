@@ -86,19 +86,31 @@ def test_a_reply_that_talks_back_is_stored_flagged_and_counted(
     assert _briefless(written) == 1
 
 
-def test_the_next_run_rewrites_only_the_reply_that_was_not_a_brief(
+def test_a_talk_back_is_not_re_paid_until_something_it_rests_on_moves(
     written: Database,
 ) -> None:
+    # asked twice inside the call and flagged: the same members, prompt and
+    # model talk back again, so a later run leaves it listed and unpaid
     before = _rows(written)
     behaving = Answering(None)
 
     outcome = brief(job(), JobContext(written), client=behaving)
 
+    assert behaving.calls == 0
+    assert outcome["briefed"] == 0
+    assert _rows(written) == before
+    assert _briefless(written) == 1  # still listed
+    flagged = next(n for n, (_, flag, _) in before.items() if flag)
+    with written.write() as conn:  # its members changed: the one more try
+        conn.execute(
+            "UPDATE briefs SET member_signature = 'moved' WHERE node_id = ?",
+            (flagged,),
+        )
+    outcome = brief(job(), JobContext(written), client=behaving)
     after = _rows(written)
-    rewritten = [n for n in after if after[n] != before[n]]
     assert behaving.calls == 1
     assert outcome["briefed"] == 1
-    assert len(rewritten) == 1 and after[rewritten[0]][:2] == (GOOD, "")
+    assert after[flagged][:2] == (GOOD, "")
     assert _briefless(written) == 0
 
 
@@ -316,8 +328,8 @@ def test_a_settled_echo_is_settled_and_a_scoped_rewrite_leaves_it(
                 "WHERE node_id = ?",
                 ("Could you tell me more?", node),
             )
-        # a talk-back is retried by the next pass, so it is not settled
-        assert not briefs.settled(conn, node)
+        # a talk-back is asked twice like an echo, so it settles too
+        assert briefs.settled(conn, node)
         with conn:
             conn.execute(
                 "UPDATE briefs SET flagged = 'echoes-the-prompt', text = ? "
