@@ -1,7 +1,7 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-14, E074 merged, E070 accepted): 3 epics to merge, about 4.5 h and 855k (acceptance included)
+Left (2026-11-14, E070 merged): 2 epics, about 4.45 h and 855k (acceptance included)
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -11,7 +11,7 @@ the sync rules nobody has changed before add a rework round where marked.
 |---|------|--------------------|---------|---------|------|--------|
 | 1 | E068 | a sync rewrites every changed topic's brief and no other; no-change syncs cost nothing | O1, O7 asked | 4 | merged 3fa5d96 | 303k spent |
 | 2 | E069 | the judge sees the change and can say none; minor stops at the parent; judge in parallel, capped | O2 asked | 6 | merged 9d94da5 | spent |
-| 3 | E070 | a format, lint or typing commit rewrites nothing; steps 6 and 16 measured; the gate never clears a class field change; the judge sees the hunk of a long section | O2 asked | 6 | accepted 702de1a, merge 0.05 | spent |
+| 3 | E070 | a format, lint or typing commit rewrites nothing; steps 6 and 16 measured; the gate never clears a class field change; the judge sees the hunk of a long section | O2 asked | 6 | merged 98fe278 | spent |
 | 4 | E071 | a sync briefs each topic once and moves no topic on a re-brief alone | O3 asked | 5 | merged 15f8676 | spent |
 | 5 | E072 | fewer second asks; estimates contain the real cost; condense at low effort checked; a quiet webERP sync calls nothing; a `none` verdict keeps the brief; adopt leaves a left topic | O4, O2, O5 asked | 6 | 1.05 + 0.6 + 0.05 + 0.35 = 2.05 | 345k |
 | 6 | E073 | Runs counts the whole reclaimed job and a sync's left topics; Home loads fast; E064/E066/E067 copy fixed | O4, O5, O6, O7 asked | 5 | 0.85 + 0.5 + 0.05 = 1.4 | 260k |
