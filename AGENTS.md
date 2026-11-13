@@ -37,8 +37,8 @@ so is the web dashboard at `/ui`.
   agent's context), what a task and its BRD must look like, and how much of
   the map an agent should read.
 - `dev/`: the development process, as the epic board. Status is the folder a
-  ticket file sits in: `backlog/` -> `todo/` -> `in-progress/` ->
-  `verifying/` -> `po-review/` -> `done/`. Also here: `archive/` and
+  ticket file sits in: `backlog/` -> `todo/` -> `in-dev/` -> `in-qa/` ->
+  `in-po/` -> `done/`. Also here: `archive/` and
   `board.md`, the board's index. `dev/evidence/` holds per-epic evidence and
   is local-only (git-ignored).
 - `.claude/autodev/` holds the PO, dev and qa role instructions.

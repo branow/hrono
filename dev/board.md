@@ -5,7 +5,20 @@ one-ticket history: `done/` (001-221) and `archive/board-pre-epics-2026-10-03.md
 
 | id   | title                                                   | status    | priority | depends_on |
 |------|---------------------------------------------------------|-----------|----------|------------|
-| E054 | the tree explains the architecture (merged E050–E053) | backlog | high | - |
+| E067 | the sources page says which tree reads each source | backlog | medium | - |
+| E066 | the insights pages read as finished, and the upgrade notice prices the sync right | done (9be9f77) | medium | E065 |
+| E065 | a review that fails from Review now shows on its topic, in either language | done (2d6f018) | medium | E063 |
+| E064 | an upgrade says what its first sync will rewrite, and an unchanged source then costs nothing | done (eb82757) | high | E062 |
+| E063 | a reviewed topic and the tree form hold on a phone and on bad input | done (e62dcea) | medium | E062 |
+| E062 | an admin who turns insights on runs the reviews the estimate names, root included | done (ff8d488) | high | E061 |
+| E061 | a sync of any tree places by condensations, and a failed pass names its topic | done (b7b15dc) | medium | E060 |
+| E060 | a curator sees in the dashboard what insights will cost, what it changed in a topic, and what it found | done (70c050a) | medium | E059 |
+| E059 | a sync keeps the insights: a rewritten reviewed brief gets a new pass before its parent | done (366a7bb) | medium | E058 |
+| E058 | a pass reviews a large subtree with the lookups and extends its brief in place | done (0270792) | high | E057 |
+| E057 | an admin turns insights on for a tree and sees which topics it will review and what that costs | done (99f1a60) | high | - |
+| E056 | a sync places new sections by their condensation, as a build does | done (22f56cc) | medium | - |
+| E055 | upper briefs describe every child and state shared conventions, and a brief that copies one child is caught | done (8cc9573) | medium | - |
+| E054 | the tree explains the architecture (merged E050–E053) | archived: split into E055–E060 | high | - |
 | E049 | polish — the Usage README line says what is windowed; one json import | done (580ed26) | low | E047 |
 | E044 | the map and the main actions work from the keyboard | done (4fb4cfd) | low | - |
 | E047 | polish — the agent-questions card says "last 30 days" and sits in the page | done (ad37949) | medium | E042 |
@@ -56,7 +69,9 @@ one-ticket history: `done/` (001-221) and `archive/board-pre-epics-2026-10-03.md
 | E003 | a real build does not fail at random; slow write says so| done      | high     | -          |
 | E001 | the condensation gate holds on a corpus of any size     | done      | high     | -          |
 
-Backlog and todo empty. E049 merged; every REQUIREMENTS line is [have] or [skip]. Board satisfied.
+The insights run (E055-E066) is merged; its acceptance 3 never ran. The
+backlog holds the sync-cost and stability bugs found in the evaluations
+(2026-11-13), E067, and the followups; todo is empty.
 
 ## Rejected (deferred — each has a pull-in trigger in archive/)
 - E043-followups: Co-Authored-By trailer on 45da64f — commit hygiene for the merge step, not product work.
