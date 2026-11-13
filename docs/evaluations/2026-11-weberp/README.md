@@ -868,3 +868,23 @@ better on data integrity (foreign keys, customer-code change, GL balance
 check before commit, charges on the account screen, accurate watch history)
 but its portal display is unreachable and it adds parallel settings and
 pages. Effectively a tie.
+
+## 2026-11-13: sync replay, main vs E071 (webERP t2's sync)
+
+A copy of `snap-842d073` synced to `2d8fa77` in process, real embedder,
+fake text models (`harness/sync_replay.py`; main run through `PYTHONPATH`
+to a main checkout). Same copy, same models, one sync each.
+
+| | main (e488e35) | E071 (bcc4be2) |
+|---|---|---|
+| topics that changed parent | 78 | 31 |
+| sections migrated | 10 | 10 |
+| brief calls (leaf + upper) | 152 + 15 = 167 | 145 + 14 = 159 |
+| judge calls | 153 | 177 |
+
+E071 changes 47 fewer parents. Briefs fall by 8: a topic that splits is
+briefed once. Judge calls rise by 24; the cause was not investigated. The 31 that still move
+are topics whose brief the sync rewrote, or that are attached by
+proximity. A stored tree synced at its own commit is not quiet on either
+branch (3 files re-diff every sync; backlog
+`sync-never-quiet-on-weberp-copy`).
