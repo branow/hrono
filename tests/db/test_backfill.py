@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from hrono.db.backfill import brief_members
+from hrono.db.backfill import brief_members, upper_signature_over_files
 from hrono.db.connection import connect
 from hrono.db.database import Database
 
@@ -121,10 +121,9 @@ def test_migrate_runs_the_step_for_its_version(tmp_path: Path) -> None:
     # left the whole suite green. Driven through the real runner, from a
     # database at the version before 0024.
     from hrono.db import migrations
-    from hrono.db.backfill import STEPS
 
     packaged = migrations.packaged()
-    version = max(STEPS)  # the migration this step belongs to, not the latest
+    version = 24  # the migration this step belongs to, not the latest
     earlier = tuple(m for m in packaged if m.version < version)
     conn = connect(tmp_path / "hrono.db")
     migrations.Migrator(earlier).apply(conn)
@@ -151,4 +150,5 @@ def test_the_step_is_registered_for_the_migration_that_needs_it() -> None:
 
     versions = {m.version for m in packaged()}
     assert set(STEPS) <= versions  # no step for a migration that does not exist
-    assert STEPS  # ... and the footer step is still wired
+    assert STEPS[24] is brief_members  # ... and the footer step is wired
+    assert STEPS[54] is upper_signature_over_files  # and the re-signing

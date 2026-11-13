@@ -64,8 +64,13 @@ Two layers, gotcha-aware, content-addressed.
    message that the future-effective job, in another area, sends again.
    Its outside topics come with their hazards too: shown business-pay's
    opening line alone, the payments area wrote it had no duplicate guard.
-   The section is part of the upper's member signature, so a changed
-   relation or outside brief makes the area brief stale.
+   The upper's member signature covers the relations' files and each
+   file's content hash, never the model's statement of a relation or an
+   outside brief's words: a leaf re-briefed over the same files, whatever
+   the new wording, makes no area brief stale, and a changed relation file
+   does (webERP t2 rewrote 65 briefs when the signature hashed that text).
+   Migration 54 re-signs stored uppers the old formula still called fresh,
+   so an upgrade rewrites nothing.
 
 Why no word targets (docs/evaluations/2026-10-defines-uses/, round 8): with
 the 60-120 word condensation and the 250-500 word brief, the leaf briefs

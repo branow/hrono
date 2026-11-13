@@ -15,6 +15,7 @@ that guards the SQL.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from collections.abc import Callable
@@ -55,6 +56,49 @@ def brief_members(conn: sqlite3.Connection) -> None:
         store_brief(conn, int(row["node_id"]), prose, row["member_signature"])
 
 
+def upper_signature_over_files(conn: sqlite3.Connection) -> None:
+    """Re-sign each upper brief the old formula still called fresh.
+
+    Until this version an upper brief signed the model text of its relations
+    (``briefs.outside``); it now signs their files and content hashes. A brief
+    whose stored signature equals the OLD value for its node is fresh and gets
+    the NEW value, so the upgrade alone rewrites nothing. One that the old
+    formula already called stale is left: its members really did change.
+    """
+    from hrono.summarize import briefs
+
+    for row in conn.execute(
+        "SELECT b.node_id AS node_id, b.member_signature AS signed "
+        "FROM briefs b WHERE NOT EXISTS ("
+        "  SELECT 1 FROM node_members m WHERE m.node_id = b.node_id) "
+        "AND EXISTS (SELECT 1 FROM node_children c "
+        "            WHERE c.parent_id = b.node_id)"
+    ).fetchall():
+        node = int(row["node_id"])
+        if row["signed"] == _upper_signature_before(conn, node):
+            conn.execute(
+                "UPDATE briefs SET member_signature = ? WHERE node_id = ?",
+                (briefs.member_signature(conn, node), node),
+            )
+
+
+def _upper_signature_before(conn: sqlite3.Connection, node_id: int) -> str:
+    """An upper node's signature as 0053 and earlier computed it."""
+    from hrono.summarize import briefs
+
+    tokens = [
+        f"n{row['child_id']}"
+        for row in conn.execute(
+            "SELECT child_id FROM node_children WHERE parent_id = ? "
+            "ORDER BY child_id",
+            (node_id,),
+        )
+    ]
+    if beyond := briefs.outside(conn, node_id):
+        tokens.append("o" + hashlib.sha256(beyond.encode()).hexdigest())
+    return hashlib.sha256(",".join(tokens).encode("utf-8")).hexdigest()
+
+
 def _orphaned_sources(conn: sqlite3.Connection) -> tuple[str, ...]:
     """node:// sources whose node no longer exists.
 
@@ -92,4 +136,7 @@ def _partition(text: str) -> tuple[str, list[str]] | None:
 
 Step = Callable[[sqlite3.Connection], None]
 
-STEPS: dict[int, Step] = {24: brief_members}
+STEPS: dict[int, Step] = {
+    24: brief_members,
+    54: upper_signature_over_files,
+}

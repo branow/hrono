@@ -1,9 +1,11 @@
+import hashlib
 import json
 from collections.abc import Iterator
 
 import pytest
 
 from hrono.cluster import store as cluster_store
+from hrono.db.backfill import upper_signature_over_files
 from hrono.db.database import Database
 from hrono.jobs.model import Job
 from hrono.jobs.ops import JobContext
@@ -392,6 +394,104 @@ def test_a_new_relation_makes_the_area_brief_stale(
     again = FakeCompletion()
     brief_upper(job(), JobContext(database), client=again)
     assert again.calls == 2
+
+
+def _related(database: Database, a: int, c: int) -> None:
+    """Leaf ``a`` took a statement from ``c``'s file ``repo/c.py``."""
+    with database.connect() as conn, conn:
+        for node, path in ((a, "a.py"), (c, "c.py")):
+            conn.execute(
+                "INSERT INTO node_members(node_id, section_id, attached, "
+                "created_at) VALUES (?, ?, 0, 't')",
+                (node, add_section(conn, path, f"code of {path}".encode())),
+            )
+        conn.execute(
+            "INSERT INTO brief_uses(node_id, file, signature, statement) "
+            "VALUES (?, 'repo/c.py', 's', 'c sends it again')",
+            (a,),
+        )
+
+
+def test_new_wording_of_a_relation_makes_no_area_brief_stale(
+    db: tuple[Database, list[int]],
+) -> None:
+    # a leaf re-briefed over the same files, a verdict of none on the file it
+    # took from: the statement and the outside brief's words are model text,
+    # and rewriting two area briefs for them is what cost a build its money
+    database, (a, _, c, _) = db
+    _related(database, a, c)
+    brief_upper(job(), JobContext(database), client=FakeCompletion())
+    with database.connect() as conn, conn:
+        conn.execute(
+            "UPDATE brief_uses SET statement = 'c resends, worded afresh'"
+        )
+        conn.execute(
+            "UPDATE briefs SET text = 'child brief C, rewritten' "
+            "WHERE node_id = ?",
+            (c,),
+        )
+    again = FakeCompletion()
+    brief_upper(job(), JobContext(database), client=again)
+    assert again.calls == 0
+
+
+def test_a_changed_relation_file_makes_the_areas_that_read_it_stale(
+    db: tuple[Database, list[int]],
+) -> None:
+    database, (a, _, c, _) = db
+    _related(database, a, c)
+    brief_upper(job(), JobContext(database), client=FakeCompletion())
+    with database.connect() as conn, conn:
+        conn.execute("DELETE FROM node_members WHERE node_id = ?", (c,))
+        conn.execute(
+            "INSERT INTO node_members(node_id, section_id, attached, "
+            "created_at) VALUES (?, ?, 0, 't')",
+            (c, add_section(conn, "c.py", b"c.py now does something else")),
+        )
+    again = FakeCompletion()
+    brief_upper(job(), JobContext(database), client=again)
+    assert again.calls == 2  # the area that took from it, and its own
+
+
+def test_an_upper_signed_the_old_way_is_resigned_not_made_stale(
+    db: tuple[Database, list[int]],
+) -> None:
+    database, (a, b, c, _) = db
+    _related(database, a, c)
+    brief_upper(job(), JobContext(database), client=FakeCompletion())
+    first, second = _parents(database)
+    with database.connect() as conn, conn:
+        # the signature 0053 and earlier wrote for the first, a stale one for
+        # the second (its members moved since it was written)
+        old = hashlib.sha256(
+            ",".join(
+                [
+                    f"n{a}",
+                    f"n{b}",
+                    "o"
+                    + hashlib.sha256(
+                        briefs.outside(conn, first).encode()
+                    ).hexdigest(),
+                ]
+            ).encode()
+        ).hexdigest()
+        conn.execute(
+            "UPDATE briefs SET member_signature = ? WHERE node_id = ?",
+            (old, first),
+        )
+        conn.execute(
+            "UPDATE briefs SET member_signature = 'moved' WHERE node_id = ?",
+            (second,),
+        )
+        upper_signature_over_files(conn)
+    with database.connect() as conn:
+        assert briefs.get(conn, first)["member_signature"] == (
+            briefs.member_signature(conn, first)
+        )
+        assert briefs.get(conn, second)["member_signature"] == "moved"
+    again = FakeCompletion()
+    brief_upper(job(), JobContext(database), client=again)
+    assert again.calls == 1  # only the one that was already stale
 
 
 LONG_A = (

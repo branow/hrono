@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 
 from hrono import pins
 from hrono.llm.client import LLMError
-from hrono.summarize import shape
+from hrono.summarize import lookup, shape
 from hrono.summarize.resolve import producer_model_name
 
 
@@ -55,11 +55,27 @@ def member_signature(conn: sqlite3.Connection, node_id: int) -> str:
             ).fetchall()
         ]
         tokens = [f"n{i}" for i in children]
-        # what the parts elsewhere say is input too: a changed relation or
-        # outside brief rewrites the area that reads it
-        if beyond := outside(conn, node_id):
-            tokens.append("o" + hashlib.sha256(beyond.encode()).hexdigest())
+        if token := _relations(conn, node_id):
+            tokens.append(token)
     return hashlib.sha256(",".join(tokens).encode("utf-8")).hexdigest()
+
+
+def _relations(conn: sqlite3.Connection, node_id: int) -> str:
+    """What an upper brief signs of the parts elsewhere it reads: the files
+    its leaves exchange work with, each with that file's content hash.
+
+    Never the model-written statement of a relation or an outside brief's
+    words: a leaf re-briefed with new wording over the same files, or a
+    verdict of ``none`` on a changed shared file, rewrites nothing above it.
+    The file's content is what moves an area; the judge decides the rest.
+    """
+    files = {file for *_, file, _statement in _crossings(conn, node_id)}
+    if not files:
+        return ""
+    signed = ",".join(
+        sorted(f"{file}:{lookup.signature(conn, file)}" for file in files)
+    )
+    return "o" + hashlib.sha256(signed.encode()).hexdigest()
 
 
 def _is_fresh(
@@ -485,6 +501,41 @@ def child_inputs(
     )
 
 
+def _crossings(
+    conn: sqlite3.Connection, node_id: int
+) -> list[tuple[int, int, bool, str, str]]:
+    """The relations between an upper node's leaves and leaves elsewhere in
+    its tree: (leaf here, leaf there, whether the one here is the user, the
+    file taken, the statement). Both directions."""
+    tree = conn.execute(
+        "SELECT tree FROM nodes WHERE id = ?", (node_id,)
+    ).fetchone()
+    if tree is None:
+        return []
+    inside = set(_leaves_under(conn, node_id))
+    owner: dict[str, int] = {}
+    for row in conn.execute(
+        "SELECT m.node_id AS node, s.source AS source, s.path AS path "
+        "FROM node_members m JOIN sections s ON s.id = m.section_id "
+        "JOIN nodes n ON n.id = m.node_id WHERE n.tree = ? AND n.level = 0 "
+        "ORDER BY m.node_id",
+        (tree["tree"],),
+    ):
+        owner.setdefault(f"{row['source']}/{row['path']}", int(row["node"]))
+    found = []
+    for row in conn.execute(
+        "SELECT node_id, file, statement FROM brief_uses ORDER BY node_id, file"
+    ):
+        user, other = int(row["node_id"]), owner.get(str(row["file"]))
+        if other is None or (user in inside) == (other in inside):
+            continue
+        here, there = (user, other) if user in inside else (other, user)
+        found.append(
+            (here, there, user == here, str(row["file"]), row["statement"])
+        )
+    return found
+
+
 def outside(conn: sqlite3.Connection, node_id: int) -> str:
     """The topics outside an upper node that its leaves exchange work with.
 
@@ -497,36 +548,15 @@ def outside(conn: sqlite3.Connection, node_id: int) -> str:
     opening line, what passed between it and which part here, and its
     hazards.
     """
-    tree = conn.execute(
-        "SELECT tree FROM nodes WHERE id = ?", (node_id,)
-    ).fetchone()
-    if tree is None:
-        return ""
-    inside = set(_leaves_under(conn, node_id))
-    owner: dict[str, int] = {}
-    for row in conn.execute(
-        "SELECT m.node_id AS node, s.source AS source, s.path AS path "
-        "FROM node_members m JOIN sections s ON s.id = m.section_id "
-        "JOIN nodes n ON n.id = m.node_id WHERE n.tree = ? AND n.level = 0 "
-        "ORDER BY m.node_id",
-        (tree["tree"],),
-    ):
-        owner.setdefault(f"{row['source']}/{row['path']}", int(row["node"]))
     lines: dict[int, list[str]] = {}
-    for row in conn.execute(
-        "SELECT node_id, file, statement FROM brief_uses ORDER BY node_id, file"
-    ):
-        user, other = int(row["node_id"]), owner.get(str(row["file"]))
-        if other is None or (user in inside) == (other in inside):
-            continue
-        here, there = (user, other) if user in inside else (other, user)
+    for here, there, took_from, file, statement in _crossings(conn, node_id):
         took = (
             f"{_title(conn, here)} took from it"
-            if user == here
+            if took_from
             else f"it took from {_title(conn, here)}"
         )
         lines.setdefault(there, []).append(
-            f"  - {took} (`{row['file']}`): {row['statement']}"
+            f"  - {took} (`{file}`): {statement}"
         )
     blocks = []
     for there, taken in lines.items():
