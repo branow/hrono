@@ -141,11 +141,12 @@ def main() -> None:
     start = WORK / "db" / f"step-{args.step - 1:02d}.db"
     shutil.copyfile(start, out / "hrono.db")
     (out / "gitconfig").write_text(
-        f'[url "{pin}"]\n\tinsteadOf = {PIN}\n'
-        "[safe]\n\tdirectory = *\n"
+        f'[url "{pin}"]\n\tinsteadOf = {PIN}\n[safe]\n\tdirectory = *\n'
     )
     base = sqlite3.connect(out / "hrono.db")
-    last_call = base.execute("select coalesce(max(id), 0) from llm_calls").fetchone()[0]
+    last_call = base.execute(
+        "select coalesce(max(id), 0) from llm_calls"
+    ).fetchone()[0]
     last_verdict = base.execute(
         "select coalesce(max(id), 0) from update_log"
     ).fetchone()[0]
@@ -179,10 +180,21 @@ def main() -> None:
     )
     server = subprocess.Popen(
         [
-            "uv", "run", "-q", "--project", str(REPO), "python", "-c",
+            "uv",
+            "run",
+            "-q",
+            "--project",
+            str(REPO),
+            "python",
+            "-c",
             patch + "from hrono.cli import app; app()",
-            "serve", "--key-file", str(WORK / "hrono.key"),
-            "--db", str(out / "hrono.db"), "--port", str(port),
+            "serve",
+            "--key-file",
+            str(WORK / "hrono.key"),
+            "--db",
+            str(out / "hrono.db"),
+            "--port",
+            str(port),
         ],
         env=env,
         stdout=(out / "serve.log").open("w"),
@@ -201,9 +213,16 @@ def main() -> None:
         snap.backup(keep)
         keep.close()
         snap.close()
-        hrono(env, "profile", "add", "replay", "--server", url, "--token", token)
         hrono(
-            env, "connections", "set", "fake", "-f", "-",
+            env, "profile", "add", "replay", "--server", url, "--token", token
+        )
+        hrono(
+            env,
+            "connections",
+            "set",
+            "fake",
+            "-f",
+            "-",
             stdin=json.dumps(
                 {
                     "name": "fake",
@@ -215,12 +234,21 @@ def main() -> None:
         )
         # the upstream names stay the stored ones: a brief is stale when its
         # model's upstream name or params change, and every one would be
-        roles = {"condense": "haiku", "brief": "sonnet", "brief-upper": "sonnet"}
+        roles = {
+            "condense": "haiku",
+            "brief": "sonnet",
+            "brief-upper": "sonnet",
+        }
         if args.judge == "fake":
             roles["judge"] = "haiku-judge"
         for role, model in roles.items():
             hrono(
-                env, "models", "set", role, "-f", "-",
+                env,
+                "models",
+                "set",
+                role,
+                "-f",
+                "-",
                 stdin=json.dumps(
                     {
                         "name": role,
@@ -292,7 +320,9 @@ def summarise(
         "sample": sample,
     }
     (out / "result.json").write_text(json.dumps(result, indent=2))
-    print(json.dumps({k: v for k, v in result.items() if k != "sample"}, indent=2))
+    print(
+        json.dumps({k: v for k, v in result.items() if k != "sample"}, indent=2)
+    )
 
 
 def mechanical_sample(
