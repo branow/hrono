@@ -23,6 +23,21 @@ and the project adheres to
   location.
 - `POST /jobs` and the dashboard's run doors refuse a tree nobody registered
   (404) for every op, not only `settle`.
+- A sync's judge sees what changed in a file a brief looked up (the
+  statement, the sections before and after, and their diff) and may answer
+  `none`. A `minor` verdict marks only the parent stale; `major` still climbs.
+  Topics are judged on the brief stage's pool, and a third vote is asked
+  only when the first two differ.
+- The judge's 16-token cap reaches `openai` (`max_completion_tokens`) and
+  `openai-compatible` (`max_tokens`). `claude-code` calls without lookups
+  ask for low effort, which cuts the thinking that disabled thinking left.
+
+### Fixed
+
+- The setup page refuses a repository path that cannot be reached with
+  "cannot reach repository", even when the path spells an auth word.
+- Upgrading a database from before migration 54 keeps its uppers fresh
+  whatever the brief wording becomes.
 
 ## [0.1.0]
 
