@@ -337,8 +337,13 @@ def _read(
     if str(payload.get("api_error_status")) in BUSY:
         raise _Busy(f"claude-code refused the call: {_detail(payload)}")
     if _was_cut(payload):
+        # the stop reason, or the CLI's own words; not
+        # _detail, whose subtype ("success") would read as if nothing broke
+        stop = payload.get("stop_reason")
+        said = stop if stop in CUT_REASONS else payload.get("result")
+        said = said or "an empty reply"
         raise Unfinished(
-            f"claude-code reply was cut at the output limit: {_detail(payload)}"
+            f"claude-code reply was cut at the output limit: {str(said)[:300]}"
         )
     if payload.get("subtype") == "error_max_turns":
         raise Unfinished(f"claude-code refused the call: {_detail(payload)}")

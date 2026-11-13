@@ -338,7 +338,23 @@ def test_a_reply_cut_at_the_output_limit_is_refused(
 ) -> None:
     query = FakeQuery(_frame(**over))
 
-    with pytest.raises(Unfinished):
+    with pytest.raises(Unfinished) as caught:
+        ClaudeCodeClient(tmp_path, query=query).complete(_request())
+
+    # says what was cut and why, not the payload's subtype ("success")
+    assert "success" not in str(caught.value)
+
+
+def test_a_cut_reply_names_the_limit_the_cli_reported(tmp_path: Path) -> None:
+    query = FakeQuery(
+        _frame(
+            is_error=True,
+            result="API Error: Claude's response exceeded the 30 output "
+            "token maximum.",
+        )
+    )
+
+    with pytest.raises(Unfinished, match="exceeded the 30 output token"):
         ClaudeCodeClient(tmp_path, query=query).complete(_request())
 
 
