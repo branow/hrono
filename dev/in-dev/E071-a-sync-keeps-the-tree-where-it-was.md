@@ -48,9 +48,26 @@ Done when:
 - [ ] docs/clustering.md says the vector and its weights
 
 ### 3 a stored tree gets no move from the rule change alone
+Change (PO ruling, D31): on the sync that sets `topic_space` to 1, every
+edge stored as attached by proximity is recorded unforced in place (kept
+as an ordinary child, not reviewed), since the old rule placed it. Edges
+attached after the switch are reviewed every sync, as settled.
 Done when:
-- [ ] a copy of `snap-842d073` opened with this code and synced with no
-      source change moves no topic and makes zero calls
+- [ ] a copy of `snap-842d073` (synced once on main, the 3 re-diffing
+      files excluded; E072 t5 fixes them) synced 3 times over HTTP with
+      no source change moves no topic and makes zero calls on every sync
+- [ ] an edge attached after the switch is still reviewed and moves when
+      it misfits (test fails if attached review is dropped)
+
+### 5 round-1 followups
+Done when:
+- [ ] migration renamed `0056_topic_space.sql` after a rebase on main;
+      every database opens and tests/db/test_migrations.py passes
+- [ ] `scope.dirty` with a non-number is refused with a named error
+- [ ] docs/api.md lists `repair`'s `scope.part` and `scope.dirty`
+- [ ] health/upgrade.py counts an upper topic once (the union)
+- [ ] the webERP README says why judge calls rose 153 -> 177
+- [ ] the harness files pass ruff
 
 ### 4 webERP t2 changes fewer parents
 Done when:
@@ -63,6 +80,7 @@ Done when:
 - Re-clustering stored trees; the bcreg rebuild (Q3).
 
 ## Tried
+- round 1: in a sync only rewritten topics may change parent, attached-by-proximity edges always reviewed: on a stored webERP copy (no source change, 3 re-diffing files excluded) the first sync still moves 2 attached edges (55, 118) by the new rule alone (main's next sync leaves them) and pays 3 brief-upper + 2 insights calls; syncs 2-3 are quiet.
 
 ## Log
 - 2026-11-13 po: created from O3 and two backlog files.
@@ -73,3 +91,5 @@ Done when:
 - 2026-11-13 dev t3 FINDING: the literal Done when (snap-842d073 synced at its own commit moves no topic, zero calls) is not measurable: main itself, same copy, fake models, second sync: 3 files re-diffed every sync (changed=true), 3 sections migrate, 7-10 children change parent, 4 brief + 5 upper calls (backlog/sync-never-quiet-on-weberp-copy.md). Measured on a copy synced once on main (stored old-rule tree, 3 files excluded so update is quiet): main 10 parents changed, 3 migrated, 9 briefs; this branch 5 parents changed (all attached-by-proximity edges, by design always reviewed), 0 migrated, 3 upper briefs. Rule change alone: `repair topics` on the stored tree with the new rule alone would move 16 of 132 level-1 children; with the filter it moves 0 (test + replay).
 - 2026-11-13 dev t4 1563ea1: replay of snap-842d073 synced to 2d8fa77, real embedder, fake text models, one sync each (harness/sync_replay.py; main via PYTHONPATH to a main checkout). Main e488e35: 78 parents changed, 10 migrated, 152+15 briefs, 153 judge calls. Branch: 31 parents changed, 10 migrated, 145+14 briefs, 177 judge calls (cause not investigated). Counts in docs/evaluations/2026-11-weberp/README.md.
 - 2026-11-13 dev handoff: fast suite 2279 pass, 1 fail (tests/server/test_ui_setup.py unreachable-source test, fails on main too; backlog/ui-setup-unreachable-source-test-fails-on-main.md). Fixed a shadowed `_repair_job` helper in tests/cluster/test_levels.py (fix: commit). simplify: single inline pass, nothing to change.
+- 2026-11-13 qa round 1 FAIL head 3058a97: drove 3 syncs over HTTP (hrono serve + CLI, fake OpenAI-compatible server, harness/http_drive.sh) on a stored webERP copy with a restart: sync 1 moves 2 attached edges and makes 5 calls, then 0 and 0; flag and baseline survive the restart; unknown tree refused, double sync dedups. T4 replay reproduced (main 78 parents vs branch 31). Mutations: dirty filter in repair (bites); dirty list in sync (did not bite, fixed 2a10bd2); upgrade plan split line (did not bite, fixed 05951dc). Full suite green but for the setup test main fixed in 88afc1a. Blocking: T3 not met (PO ruling asked, ticket_defect), migration 0055 clashes with main's 0055_brief_uses_hashes.sql. Followups: dev/backlog/E071-followups.md.
+- 2026-11-13 po: ruled on qa round 1 (D31): T3 holds stored attached edges as unforced on the switch sync, not option (i) or (ii); the 3-file re-diff stays in E072 t5; T5 adds the migration rename and qa's followups.

@@ -1,7 +1,7 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-13, E067 merged, E069 accepted): 6 epics to merge, about 7.2 h and 1.32M (acceptance included)
+Left (2026-11-13, E069 merged, E071 round 2): 5 epics to merge, about 7.3 h and 1.33M (acceptance included)
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -10,9 +10,9 @@ the sync rules nobody has changed before add a rework round where marked.
 | # | Epic | What the user gets | Outcome | Tickets | Hours (build + verify + merge + rework) | Tokens |
 |---|------|--------------------|---------|---------|------|--------|
 | 1 | E068 | a sync rewrites every changed topic's brief and no other; no-change syncs cost nothing | O1, O7 asked | 4 | merged 3fa5d96 | 303k spent |
-| 2 | E069 | the judge sees the change and can say none; minor stops at the parent; judge in parallel, capped | O2 asked | 6 | accepted, merging (0.05) | spent, 10k left |
+| 2 | E069 | the judge sees the change and can say none; minor stops at the parent; judge in parallel, capped | O2 asked | 6 | merged 9d94da5 | spent |
 | 3 | E070 | a format, lint or typing commit rewrites nothing; steps 6 and 16 replayed; the judge sees the hunk of a long section | O2 asked | 5 | 0.85 + 0.5 + 0.05 + 0.4 = 1.8 | 305k |
-| 4 | E071 | a sync briefs each topic once and moves no topic on a re-brief alone | O3 asked | 4 | in qa: 0.3 + 0.05 + 0.2 = 0.55 | 100k left |
+| 4 | E071 | a sync briefs each topic once and moves no topic on a re-brief alone | O3 asked | 4 | round 2: 0.4 + 0.3 + 0.05 = 0.75 | 120k left |
 | 5 | E072 | fewer second asks; estimates contain the real cost; condense at low effort checked; a quiet webERP sync calls nothing | O4 asked | 5 | 0.7 + 0.4 + 0.05 + 0.3 = 1.45 | 250k |
 | 6 | E073 | Runs counts the whole reclaimed job; Home loads fast; E064/E066/E067 copy fixed | O4, O6, O7 asked | 5 | 0.65 + 0.45 + 0.05 = 1.15 | 220k |
 | 7 | E074 | stopping the server ends claude processes; a timeout or cut reply leaves the item; reasoning models keep their verdict | O5 asked | 3 | 0.5 + 0.3 + 0.05 + 0.3 = 1.15 | 185k |
@@ -28,6 +28,8 @@ default_tree named, leftover vectors): +0.25 h, +50k, inside the plan.
 E069's followups (D30): E070 t5 hunk window, E072 t4 condense at low
 effort and t5 quiet webERP sync, E074 t3 reasoning-model cap: +0.9 h,
 +160k, inside the plan.
+E071 qa round 1 (D31): T3 ruled, T5 adds the migration rename and qa's
+followups: +0.2 h, +20k, inside the plan.
 
 Model calls: per epic at most 10 real brief, review or upper calls and 150
 real judge calls, on copies of stored trees, never a rebuild (D22, Q4).

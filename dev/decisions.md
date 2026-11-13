@@ -184,3 +184,14 @@ What the PO decided for you, why, and how to undo it. Newest last.
   cap and `_cap_field` to E074 (t3); the quiet webERP sync (E071 dev's
   finding) to E072 (t5). Why: one more round on E069 costs a qa pass;
   E070 rewrites the same judge input next. Undo: move the tickets.
+- D31 2026-11-13 (E071 T3): on a stored tree's first sync under the
+  brief-and-folders rule (`topic_space` 0 to 1), edges stored as attached
+  by proximity are recorded unforced in place, not reviewed. Why: the old
+  rule placed them, and O3 says no topic moves from the new rule alone;
+  qa measured 2 such moves and 5 calls on webERP. Edges attached after
+  the switch keep the settled always-reviewed rule, so this is neither
+  dropping attached review (qa's option i, your design choice) nor
+  accepting one rearrangement (option ii). The 3 files that re-diff on
+  every webERP sync stay in E072 t5 (D30). Replaces: T3's literal Done
+  when, which those 3 files made unmeasurable. Undo: drop the unforce
+  step; the first sync then reviews those edges once.

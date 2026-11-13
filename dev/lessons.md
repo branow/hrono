@@ -19,3 +19,4 @@
 - dev, docs: run every command block you add or touch in a README Quickstart verbatim on a clean clone before hand-off; the Quickstart `-f -` stdin lines failed for a new user and went unseen across epics (acceptance 2 gap 1, E062 README price/endpoint).
 - dev, qa: open a stored real tree (step dbs, evaluation copies) only through a copy; E068 dev opened originals in place and left -shm/-wal files and two empty db files in ~/hrono-incremental/db (E068 followups).
 - dev, ui: a new refusal or note the dashboard shows is built from structured details as a translated line (uk locale), never the server English message or a CLI hint; qa drives the refusal once in uk (E067 followups: 2 refusals shown in English).
+- dev, qa: the stub list for a copy of a real tree is every model setting: brief, judge, condense, review, upper AND insights; E069 qa pointed all but insights and spent 10 real opus calls (E061 same cause, D2 then D22).
