@@ -38,6 +38,7 @@ from hrono.jobs.ops import JobContext
 from hrono.llm.client import (
     Completion,
     CompletionRequest,
+    Interrupted,
     LLMError,
     Unfinished,
 )
@@ -453,6 +454,10 @@ def _review(
             completion,
             CompletionRequest(model=model, system="", content=rendered),
         )
+    except Interrupted as exc:
+        # cut off (a timeout, a stopped server): no pass is stored, so the
+        # topic stays due and the next run asks again
+        return Reviewed(node, name, None, str(exc), "", "", tuple(usage))
     except Unfinished as exc:
         return Reviewed(
             node,

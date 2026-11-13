@@ -26,6 +26,7 @@ from hrono.jobs.worker import Worker, enqueue
 from hrono.llm.client import (
     CompletionRequest,
     CompletionResult,
+    Interrupted,
     LLMError,
     Unfinished,
     Usage,
@@ -881,3 +882,32 @@ def test_an_answer_with_no_findings_list_is_not_an_answer() -> None:
 def test_a_brief_that_contains_a_placeholder_is_not_filled_twice() -> None:
     out = review.fill("A {brief} B {index}", brief="{index}", index="I")
     assert out == "A {index} B I"
+
+
+class _CutExtend(Reviewer):
+    """Reviews, then is cut off (a timeout, a stopped server) on the extend."""
+
+    def complete(self, request: CompletionRequest) -> CompletionResult:
+        if request.content.startswith("EXTEND"):
+            self.extends += 1
+            raise Interrupted("claude-code call timed out after 300 s")
+        return super().complete(request)
+
+
+def test_an_extend_call_that_was_cut_off_leaves_the_topic_due(world) -> None:  # type: ignore[no-untyped-def]
+    # a timeout is no answer about the topic: a pass stored over it would
+    # keep the extension from being asked again until the brief changes
+    database, ids = world
+
+    done = _run(database, _CutExtend(), [1])
+
+    assert len(done["failed"]) == 1  # type: ignore[arg-type]
+    assert _text(database, ids["mid"]) == CHEAP
+    assert _count(database, "SELECT COUNT(*) FROM insights_passes") == 0
+    with database.connect() as conn:
+        assert [p.node for p in insights.due(conn, TREE, 1, 10, False)] == [
+            ids["mid"]
+        ]
+    again = Reviewer()
+    _run(database, again, [1])
+    assert again.extends == 1 and _text(database, ids["mid"]) == EXTENDED
