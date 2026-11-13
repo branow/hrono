@@ -204,3 +204,11 @@ What the PO decided for you, why, and how to undo it. Newest last.
   topics on the step 6 replay). Built in E072 t6. Replaces: the brief
   stage re-briefing every leaf whose member signature moved. Undo: drop
   the adopt step for `none`.
+- D33 2026-11-13 (E074 review): E074 goes back one round instead of
+  merging with a followup epic: O5 says a claude-code timeout leaves the
+  item for the next run, and brief and upper, which make most calls, still
+  fail the whole job. The round also takes qa's five small O5 followups
+  (stop path RuntimeError, stop logged as failure, cut message, CLI
+  outcome lines, openai reasoning-model probe). Replaces: accept with
+  `E074-followups.md` in the backlog. Undo: accept 18257fc and author the
+  followups as an epic.
