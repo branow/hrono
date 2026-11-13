@@ -73,6 +73,18 @@ def test_unreachable_is_rejected() -> None:
     assert "reach" in str(caught.value)
 
 
+def test_a_location_that_spells_an_auth_word_is_still_just_unreachable() -> (
+    None
+):
+    # git names the path in its complaint; "403" in a directory name once made
+    # the setup page say "authentication failed" for a path that is not there
+    place = "/tmp/pytest-403b7h/nowhere"
+    config = {**body(method="none"), "url": place}
+    complaint = f"fatal: '{place}' does not appear to be a git repository"
+    with pytest.raises(ValidationFailed, match="cannot reach repository"):
+        validate_git(config, run=lambda url, env, cfg, t: (128, complaint))
+
+
 def test_bad_auth_is_rejected() -> None:
     def run(url: str, env: dict, cfg: list, t: float) -> tuple[int, str]:
         return (

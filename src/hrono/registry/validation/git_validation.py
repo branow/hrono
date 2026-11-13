@@ -50,7 +50,10 @@ def validate_git(
 
     if code == 0:
         return
-    if any(marker in stderr.lower() for marker in _AUTH_MARKERS):
+    # git echoes the location back, and a path or host such as "repo403" is
+    # not a refusal: only what git says about it is read
+    said = stderr.replace(effective, "").replace(url, "").lower()
+    if any(marker in said for marker in _AUTH_MARKERS):
         raise ValidationFailed("authentication failed")
     raise ValidationFailed("cannot reach repository")
 
