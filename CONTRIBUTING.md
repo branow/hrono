@@ -155,6 +155,12 @@ open an issue first so the approach can be agreed before the work.
   covering a figure, a wrapping bar: a `TestClient` reads HTML and cannot see
   them. `tests/server/test_ui_browser.py` runs Playwright against the
   production app on a real port (`tests/server/live.py`).
+- **Drive a sync the way a user does.** `tests/server/test_sync_server.py`
+  builds a small tree on the production app and runs `hrono tree sync` through
+  the CLI against `tests/fake_model_server.py`, one fake openai-compatible
+  server for the embedding, condense, brief, upper and judge models that
+  counts what each was asked. A claim about what a sync costs (no change, no
+  call; a reformat, no judge) is pinned there.
 - **Collapse same-shape tests with `@pytest.mark.parametrize`**, giving each
   row a stable `id` so a failure names the case. pytest already rewrites
   `assert` and diffs both operands, so no matcher library earns its

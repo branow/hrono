@@ -49,6 +49,7 @@ _UMAP_MODULES = frozenset(
         "tests/cluster/test_op.py",
         "tests/cluster/test_warm_stability.py",
         "tests/server/test_manual_split.py",
+        "tests/server/test_sync_server.py",
         "tests/server/test_ui_surgery.py",
         "tests/tree/test_settle.py",
         "tests/tree/test_update.py",
