@@ -7,6 +7,7 @@ reported as opaque "cannot reach" / "authentication failed" reasons only.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -26,6 +27,8 @@ _AUTH_MARKERS = (
     "permission denied",
     "access denied",
 )
+
+_QUOTED = re.compile(r"'[^'\s]*'")  # how git names a location: no prose
 
 Runner = Callable[[str, dict[str, str], list[str], float], tuple[int, str]]
 
@@ -50,9 +53,11 @@ def validate_git(
 
     if code == 0:
         return
-    # git echoes the location back, and a path or host such as "repo403" is
-    # not a refusal: only what git says about it is read
-    said = stderr.replace(effective, "").replace(url, "").lower()
+    # git echoes the location back, quoted and sometimes reworded (a file://
+    # url as its bare path), and a path or host such as "repo403" is not a
+    # refusal: only what git says about it is read
+    said = _QUOTED.sub("", stderr.replace(effective, "").replace(url, ""))
+    said = said.lower()
     if any(marker in said for marker in _AUTH_MARKERS):
         raise ValidationFailed("authentication failed")
     raise ValidationFailed("cannot reach repository")

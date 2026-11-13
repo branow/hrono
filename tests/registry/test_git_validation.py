@@ -85,6 +85,40 @@ def test_a_location_that_spells_an_auth_word_is_still_just_unreachable() -> (
         validate_git(config, run=lambda url, env, cfg, t: (128, complaint))
 
 
+def test_a_file_url_that_spells_an_auth_word_is_still_just_unreachable() -> (
+    None
+):
+    # git names a file:// location by its bare path, so the url as typed is
+    # not in the complaint; what git quotes is the location, never a refusal
+    config = {**body(method="none"), "url": "file:///srv/repo-403"}
+    complaint = (
+        "fatal: '/srv/repo-403' does not appear to be a git repository\n"
+        "fatal: Could not read from remote repository."
+    )
+    with pytest.raises(ValidationFailed, match="cannot reach repository"):
+        validate_git(config, run=lambda url, env, cfg, t: (128, complaint))
+
+
+def test_a_refusal_naming_its_location_is_still_an_auth_failure() -> None:
+    complaint = (
+        "remote: Permission to acme/repo.git denied.\n"
+        "fatal: unable to access 'https://github.com/acme/repo/': "
+        "The requested URL returned error: 403"
+    )
+    with pytest.raises(ValidationFailed, match="authentication failed"):
+        validate_git(
+            body(method="none"), run=lambda url, env, cfg, t: (128, complaint)
+        )
+
+
+def test_prose_between_two_apostrophes_is_still_read() -> None:
+    complaint = "remote: you don't have rights: permission denied, isn't it"
+    with pytest.raises(ValidationFailed, match="authentication failed"):
+        validate_git(
+            body(method="none"), run=lambda url, env, cfg, t: (128, complaint)
+        )
+
+
 def test_bad_auth_is_rejected() -> None:
     def run(url: str, env: dict, cfg: list, t: float) -> tuple[int, str]:
         return (
