@@ -624,20 +624,6 @@ def _monitor_job() -> Job:
     )
 
 
-def _repair_job() -> Job:
-    return Job(
-        id="rep",
-        parent_id=None,
-        tree=TREE,
-        op="repair",
-        scope={},
-        status="running",
-        error=None,
-        created_at="t",
-        updated_at="t",
-    )
-
-
 def test_the_monitor_op_stores_the_upper_level_count(db: Database) -> None:
     # criterion 1 driven through the op, not the helper: the signal has to be
     # observable in the monitor's stored counts, which is what repair and
@@ -1041,13 +1027,13 @@ def test_a_topic_the_sync_rewrote_may_move(db: Database) -> None:
     assert _parent_of(db, stray)[0] == beta
 
 
-def _repair_job(scope: dict[str, object]) -> Job:
+def _repair_job(scope: dict[str, object] | None = None) -> Job:
     return Job(
         id="r1",
         parent_id=None,
         tree=TREE,
         op="repair",
-        scope=scope,
+        scope=scope or {},
         status="running",
         error=None,
         created_at="t",
