@@ -1,0 +1,63 @@
+{
+  "step": 16,
+  "gate": "on",
+  "judge": "fake",
+  "calls": {
+    "condense": {
+      "calls": 121,
+      "usd": 0.0
+    },
+    "embedding": {
+      "calls": 24,
+      "usd": 0.0
+    },
+    "judge": {
+      "calls": 72,
+      "usd": 0.0
+    },
+    "brief": {
+      "calls": 36,
+      "usd": 0.0
+    },
+    "brief-upper": {
+      "calls": 6,
+      "usd": 0.0
+    }
+  },
+  "verdicts": {
+    "mechanical/ast-equal": 2,
+    "none/judge": 36
+  },
+  "sample": [
+    {
+      "node": 40,
+      "gate": "ast-equal",
+      "path": "tests/test_logger.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -131,4 +131,4 @@",
+        "         assert logging.getLevelName(level) == name",
+        "-        assert logging.getLevelName(name) == level",
+        "-        assert logging.getLevelName(name.upper()) == level",
+        "+        assert logging.getLevelName(name) == level  # type: ignore[ty:deprecated]",
+        "+        assert logging.getLevelName(name.upper()) == level  # type: ignore[ty:deprecated]",
+        " "
+      ]
+    },
+    {
+      "node": 42,
+      "gate": "ast-equal",
+      "path": "src/streamlink/plugin/plugin.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -349,3 +349,3 @@",
+        "         self.matcher, self.match = self.matches.update(self.matchers, value)  # type: ignore[assignment, ty:invalid-assignment]",
+        "-        if not self.matcher or not self.match:",
+        "+        if not self.matcher or not self.match:  # type: ignore[ty:redundant-condition]",
+        "             raise PluginError(\"The input URL did not match any of this plugin's matchers\")"
+      ]
+    }
+  ]
+}

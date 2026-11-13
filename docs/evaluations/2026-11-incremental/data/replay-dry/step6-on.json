@@ -1,0 +1,165 @@
+{
+  "step": 6,
+  "gate": "on",
+  "judge": "fake",
+  "calls": {
+    "condense": {
+      "calls": 266,
+      "usd": 0.0
+    },
+    "embedding": {
+      "calls": 44,
+      "usd": 0.0
+    },
+    "judge": {
+      "calls": 84,
+      "usd": 0.0
+    },
+    "brief": {
+      "calls": 42,
+      "usd": 0.0
+    },
+    "brief-upper": {
+      "calls": 5,
+      "usd": 0.0
+    }
+  },
+  "verdicts": {
+    "mechanical/ast-equal": 6,
+    "none/judge": 42
+  },
+  "sample": [
+    {
+      "node": 1,
+      "gate": "ast-equal",
+      "path": "build_backend/__init__.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -1 +1,2 @@",
+        "+# ruff: file-ignore[non-empty-init-module]",
+        " from __future__ import annotations",
+        "@@ -11,3 +12,3 @@",
+        " # noinspection PyUnresolvedReferences",
+        "-from setuptools.build_meta import *  # noqa: F403",
+        "+from setuptools.build_meta import *  # ruff: ignore[undefined-local-with-import-star]",
+        " from setuptools.command.egg_info import egg_info as _egg_info"
+      ]
+    },
+    {
+      "node": 4,
+      "gate": "ast-equal",
+      "path": "src/streamlink/webbrowser/cdp/client.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -410,3 +410,3 @@",
+        "         proxy = CMRequestProxy(body=body, response_code=response_code, response_headers=response_headers)",
+        "-        yield proxy  # noqa: RUF075",
+        "+        yield proxy  # ruff: ignore[fallible-context-manager]",
+        "         await self.fulfill_request("
+      ]
+    },
+    {
+      "node": 16,
+      "gate": "ast-equal",
+      "path": "tests/webbrowser/cdp/test_client.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -206,3 +206,3 @@",
+        "     async def test_exception(self, cdp_client_session: CDPClientSession, websocket_connection: FakeWebsocketConnection):",
+        "-        with pytest.raises(ExceptionGroup) as excinfo:  # noqa: PT012",
+        "+        with pytest.raises(ExceptionGroup) as excinfo:  # ruff: ignore[pytest-raises-with-multiple-statements]",
+        "             async with trio.open_nursery() as nursery:",
+        "@@ -234,3 +234,3 @@",
+        "     async def test_error(self, cdp_client_session: CDPClientSession, websocket_connection: FakeWebsocketConnection):",
+        "-        with pytest.raises(ExceptionGroup) as excinfo:  # noqa: PT012",
+        "+        with pytest.raises(ExceptionGroup) as excinfo:  # ruff: ignore[pytest-raises-with-multiple-statements]",
+        "             async with trio.open_nursery() as nursery:",
+        "@@ -425,3 +425,3 @@",
+        " ",
+        "-        with pytest.raises(ExceptionGroup) as excinfo:  # noqa: PT012",
+        "+        with pytest.raises(ExceptionGroup) as excinfo:  # ruff: ignore[pytest-raises-with-multiple-statements]",
+        "             async with trio.open_nursery() as nursery:",
+        "@@ -446,3 +446,3 @@",
+        " ",
+        "-        with pytest.raises(ExceptionGroup) as excinfo:  # noqa: PT012",
+        "+        with pytest.raises(ExceptionGroup) as excinfo:  # ruff: ignore[pytest-raises-with-multiple-statements]",
+        "             async with trio.open_nursery() as nursery:"
+      ]
+    },
+    {
+      "node": 28,
+      "gate": "ast-equal",
+      "path": "tests/cli/console/test_console.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -37,3 +37,3 @@",
+        " ",
+        "-    setattr(stream, \"isatty\", lambda: isatty)  # noqa: B010",
+        "+    setattr(stream, \"isatty\", lambda: isatty)  # ruff: ignore[set-attr-with-constant]",
+        " ",
+        "@@ -221,4 +221,4 @@",
+        "         console = ConsoleOutput(console_output=console_output, json=True)",
+        "-        console.msg_json(Mock(__json__=lambda: {\"test\": \"Hello world, \u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5, \u3053\u3093\u306b\u3061\u306f\u4e16\u754c\"}))  # noqa: RUF001",
+        "-        assert getvalue(console_output) == '{\\n  \"test\": \"Hello world, \u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5, \u3053\u3093\u306b\u3061\u306f\u4e16\u754c\"\\n}\\n'  # noqa: RUF001",
+        "+        console.msg_json(Mock(__json__=lambda: {\"test\": \"Hello world, \u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5, \u3053\u3093\u306b\u3061\u306f\u4e16\u754c\"}))  # ruff: ignore[ambiguous-unicode-character-string]",
+        "+        assert getvalue(console_output) == '{\\n  \"test\": \"Hello world, \u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5, \u3053\u3093\u306b\u3061\u306f\u4e16\u754c\"\\n}\\n'  # ruff: ignore[ambiguous-unicode-character-string]",
+        " ",
+        "@@ -226,5 +226,5 @@",
+        "         console = ConsoleOutput(console_output=console_output, json=True)",
+        "-        test_list = [\"Hello world, \u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5, \u3053\u3093\u306b\u3061\u306f\u4e16\u754c\", '\"\ud83d\udc3b\"']  # noqa: RUF001",
+        "+        test_list = [\"Hello world, \u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5, \u3053\u3093\u306b\u3061\u306f\u4e16\u754c\", '\"\ud83d\udc3b\"']  # ruff: ignore[ambiguous-unicode-character-string]",
+        "         console.msg_json(test_list)",
+        "-        assert getvalue(console_output) == '[\\n  \"Hello world, \u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5, \u3053\u3093\u306b\u3061\u306f\u4e16\u754c\",\\n  \"\\\\\"\ud83d\udc3b\\\\\"\"\\n]\\n'  # noqa: RUF001",
+        "+        assert getvalue(console_output) == '[\\n  \"Hello world, \u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5, \u3053\u3093\u306b\u3061\u306f\u4e16\u754c\",\\n  \"\\\\\"\ud83d\udc3b\\\\\"\"\\n]\\n'  # ruff: ignore[ambiguous-unicode-character-string]",
+        " ",
+        "@@ -304,3 +304,3 @@",
+        "         console = ConsoleOutput(console_output=console_output)",
+        "-        with pytest.raises(BaseException) as exc_info:  # noqa: PT011",
+        "+        with pytest.raises(BaseException) as exc_info:  # ruff: ignore[pytest-raises-too-broad]",
+        "             with console._prompt():",
+        "@@ -313,3 +313,3 @@",
+        "         console = ConsoleOutput(console_output=console_output)",
+        "-        with pytest.raises(BaseException) as exc_info:  # noqa: PT011",
+        "+        with pytest.raises(BaseException) as exc_info:  # ruff: ignore[pytest-raises-too-broad]",
+        "             with console._prompt():"
+      ]
+    },
+    {
+      "node": 40,
+      "gate": "ast-equal",
+      "path": "tests/conftest.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -13,3 +13,3 @@",
+        " # noinspection PyProtectedMember",
+        "-from streamlink.utils.thread import _threadname_counters  # noqa: PLC2701",
+        "+from streamlink.utils.thread import _threadname_counters  # ruff: ignore[import-private-name]",
+        " ",
+        "@@ -137,3 +137,3 @@",
+        " def _patch_trio_run():",
+        "-    import trio  # noqa: PLC0415",
+        "+    import trio  # ruff: ignore[import-outside-top-level]",
+        " "
+      ]
+    },
+    {
+      "node": 42,
+      "gate": "ast-equal",
+      "path": "src/streamlink/__init__.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -13,3 +13,3 @@",
+        " from streamlink.api import streams",
+        "-from streamlink.exceptions import StreamlinkError, PluginError, NoStreamsError, NoPluginError, StreamError",
+        "+from streamlink.exceptions import NoPluginError, NoStreamsError, PluginError, StreamError, StreamlinkError",
+        " from streamlink.session import Streamlink"
+      ]
+    }
+  ]
+}
