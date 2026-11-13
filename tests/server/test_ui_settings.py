@@ -867,6 +867,21 @@ def test_a_taken_name_or_a_running_job_refuses_the_rename_on_the_field(
     assert browser.stored("trees", "gamma") is None
 
 
+def test_a_rename_to_a_name_no_route_could_reach_is_refused(
+    browser: Browser,
+) -> None:
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+
+    spaced = browser.item(
+        "trees", name="beta", **{"f.name": "two words", "f.sources": ["gh"]}
+    )
+
+    assert "<code>name</code>" in spaced.text
+    assert browser.stored("trees", "beta") is not None
+    assert browser.stored("trees", "two words") is None
+
+
 def _two_levels(browser: Browser, tree: str) -> None:
     """A tree with a leaf and a root above it, both briefed."""
     leaf = _a_topic_in(browser, tree)

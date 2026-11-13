@@ -19,7 +19,8 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, TypeAdapter, field_validator
+from pydantic import ValidationError as PydanticError
 
 from hrono.errors import Conflict, DomainError, NotFound
 from hrono.registry import store
@@ -234,6 +235,12 @@ def rename(conn: sqlite3.Connection, old: str, new: str) -> None:
     row = store.get(conn, "trees", old)
     if row is None:
         raise NotFound(f"no trees named {old}")
+    try:  # the dashboard's Name field reaches here unchecked
+        new = TypeAdapter(RegistryName).validate_python(new)
+    except PydanticError as exc:
+        raise ValidationFailed(
+            f"not a name: {new!r} needs 1-200 characters, no spaces or /"
+        ) from exc
     if new == old:
         raise Conflict(f"tree {old} already has that name")
     if store.get(conn, "trees", new) is not None or any(
@@ -254,6 +261,13 @@ def rename(conn: sqlite3.Connection, old: str, new: str) -> None:
     )
     for table in tree_tables(conn):
         conn.execute(f"UPDATE {table} SET tree = ? WHERE tree = ?", (new, old))  # noqa: S608
+    # a revert writes back the journaled rows whole (`db/journal.py`), so their
+    # stored name follows too, or undoing an earlier run splits the tree
+    conn.execute(
+        "UPDATE changes SET before = json_set(before, '$.tree', quote(?)) "
+        "WHERE json_extract(before, '$.tree') = quote(?)",
+        (new, old),
+    )
 
 
 TREES = Descriptor(

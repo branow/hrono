@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from hrono.auth.users import create_user
 from hrono.crypto.masterkey import reconcile
+from hrono.db import journal
 from hrono.db.database import open_database
 from hrono.embed import store as embed_store
 from hrono.ingest import store as istore
@@ -338,3 +339,28 @@ def test_a_taken_name_or_a_job_in_flight_refuses_a_rename(
     )
     assert missing.status_code == 404
     assert two_trees.count("nodes", tree="smoke") == 2  # nothing moved
+
+
+def test_a_run_from_before_a_rename_reverts_under_the_new_name(
+    two_trees: Rig,
+) -> None:
+    conn = two_trees.conn
+    with conn, journal.recording("run-smoke"):
+        conn.execute("UPDATE nodes SET title = 'moved' WHERE tree = 'smoke'")
+        conn.execute("UPDATE misfit SET misfits = 1 WHERE tree = 'smoke'")
+        conn.execute(
+            "DELETE FROM nodes WHERE id = "
+            "(SELECT MAX(id) FROM nodes WHERE tree = 'smoke')"
+        )
+    renamed = two_trees.call(
+        "POST", "/trees/smoke/rename", json={"name": "trial"}
+    )
+    assert renamed.status_code == 200
+
+    with conn:
+        journal.revert(conn, "run-smoke", "w")
+
+    # the undone rows come back under the tree's name now, not the old one
+    assert _rows(two_trees, "smoke") == dict.fromkeys(OWNED, 0)
+    assert two_trees.count("nodes", tree="trial") == 2
+    assert two_trees.count("misfit", tree="trial") == 1
