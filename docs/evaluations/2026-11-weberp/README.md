@@ -892,8 +892,12 @@ judge's cost moved with E069; same snapshot, same fakes): topics judged 51 on
 main, 59 on E071 (8 more), judge calls 102 and 118 (16 more), parents changed
 78 and 31. The extra judging is the price of briefing each topic once: the
 verdict decides whether the brief is rewritten, and it is made on the final
-member set. The 31 that still move
-are topics whose brief the sync rewrote, or that are attached by
-proximity. A stored tree synced at its own commit is not quiet on either
+member set. Rerun once more at E071's last head, after the D31 ruling
+(the sync that switches a stored tree to the topic rule records every edge
+stored as attached by proximity unforced in place; `snap-842d073` has no
+`tree_batch` row, so migration 0056 now marks such a tree stored too):
+parents changed 21 (not 31), brief calls 145 + 12, judge calls 118 over 59
+topics. The 21 that still move are topics whose brief the sync rewrote. A
+stored tree synced at its own commit is not quiet on either
 branch (3 files re-diff every sync; backlog
 `sync-never-quiet-on-weberp-copy`).
