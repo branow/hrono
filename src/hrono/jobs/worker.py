@@ -38,6 +38,7 @@ from hrono.jobs.model import (
 from hrono.jobs.ops import OPS, Handler, JobContext
 from hrono.jobs.stages import StageFailed
 from hrono.llm import inflight
+from hrono.llm.client import Interrupted
 
 HEARTBEAT_INTERVAL = 5.0
 _BEAT_GRACE = 4  # missed beats before the reclaimer counts as gone
@@ -295,16 +296,16 @@ class Worker(threading.Thread):
                     ),
                 )
         except Exception as exc:  # noqa: BLE001 - a leaf failure is recorded
-            if self._stopped.is_set():
-                # the stop cut the op short and handed its job back: that is
-                # not a failure of the job
+            # the record keeps the CODE; the driver's own wording lives here,
+            # where an operator can read it and a client cannot.
+            if self._stopped.is_set() and isinstance(exc, Interrupted):
+                # the stop cut the op short and handed its job back (the
+                # finish below writes only over ``running``): no failure
                 _logger.info(
                     "job %s (%s) stopped with the server", job.id, job.op
                 )
-                return
-            # the record keeps the CODE; the driver's own wording lives here,
-            # where an operator can read it and a client cannot.
-            _logger.exception("job %s (%s) failed", job.id, job.op)
+            else:
+                _logger.exception("job %s (%s) failed", job.id, job.op)
             # a composite op's failure carries the stages it DID finish
             self._finish(job, "failed", exc, getattr(exc, "outcome", None))
         else:
