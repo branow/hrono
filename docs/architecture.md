@@ -27,7 +27,13 @@ one server and one knowledge base. See [api.md](api.md).
 - **Jobs**: config is data you PUT; work is a job you POST. A background
   worker thread (`src/hrono/jobs/worker.py`) runs one job at a time from the
   op registry (`jobs/ops.py`). A job whose heartbeat stops is re-queued, which
-  is safe because the expensive stages are content-hash cached.
+  is safe because the expensive stages are content-hash cached. Stopping the
+  server does the same on purpose: the worker puts its running job back on the
+  queue and cancels every model call in flight (`llm/inflight.py`), which ends
+  the `claude` subprocess behind each, and shutdown waits up to 25 s for that.
+  A call that times out, or is cut off by the stop, raises `Interrupted`: its
+  item is left pending, with no refusal on record, and the run reports it as
+  `left`.
 - **Registry** (`src/hrono/registry/`): five collections, `sources`,
   `connections`, `models`, `prompts` and `trees`, on one generic CRUD engine.
   A write is validated (reachability, auth, prompt placeholders) and a dry run

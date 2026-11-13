@@ -22,6 +22,8 @@ from hrono.llm.client import (
 from hrono.summarize import packed
 from hrono.summarize.condense import condense
 from hrono.summarize.shape import talks_back
+from tests.claude_stub import pids, stub_claude
+from tests.claude_stub import result as frame
 from tests.summarize.test_condense import MODEL, add_section, job
 from tests.summarize.test_condense import db as condense_db  # noqa: F401
 
@@ -240,6 +242,36 @@ def test_a_call_that_timed_out_leaves_its_section_for_the_next_run(
     again = Packing()
     outcome = condense(job(), JobContext(db), client=again)
     assert outcome["condensed"] == 1 and "left" not in outcome  # asked again
+
+
+def test_a_real_claude_that_never_answers_leaves_every_section_pending(
+    db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the real SDK and a real subprocess (a stub `claude` that sleeps past the
+    # call's deadline), through the op: nothing stored, nothing refused, and
+    # no process left; a run with an answering `claude` then finishes them
+    monkeypatch.setattr(packed, "PACK_ITEMS", 1)
+    bin_dir = tmp_path / "bin"
+    stub_claude(bin_dir, answer=frame("x" * 80), sleep=60)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    slow = ClaudeCodeClient(tmp_path / "cli", timeout=1)
+
+    outcome = condense(job(), JobContext(db), client=slow)
+
+    assert outcome["left"] == 8 and outcome["condensed"] == 0
+    assert _stored(db) == {}
+    with db.connect() as conn:
+        assert not conn.execute("SELECT 1 FROM condense_refusals").fetchall()
+    for pid in pids(bin_dir):
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    stub_claude(bin_dir, answer=frame("x" * 80))
+    outcome = condense(
+        job(), JobContext(db), client=ClaudeCodeClient(tmp_path / "cli")
+    )
+
+    assert outcome["condensed"] == 8 and "left" not in outcome
 
 
 def test_a_job_that_is_no_longer_running_asks_for_no_more_calls() -> None:

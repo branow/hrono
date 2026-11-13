@@ -22,6 +22,7 @@ the wild and ``llm.urls.api_root`` accepts either.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 
 import httpx
@@ -43,7 +44,13 @@ from hrono.registry import store
 
 BASE = "https://api.openai.com"
 TIMEOUT = 300.0
-_DEFAULT_MAX_TOKENS = 4096
+# a brief outgrows 4096; anthropic's client default is the same 16000
+_DEFAULT_MAX_TOKENS = 16_000
+# a reasoning model spends its cap on reasoning first: below this the answer
+# can be empty. Billing is by the tokens written, so a high cap costs nothing
+# unused
+_REASONING_FLOOR = 25_000
+_REASONING = re.compile(r"(o\d|gpt-5)")
 
 
 class OpenAIClient:
@@ -65,6 +72,7 @@ class OpenAIClient:
         self._cipher = cipher
         self._send = send if send is not None else post_json
         self._timeout = timeout
+        self._providers: dict[str, str | None] = {}
 
     def complete(self, request: CompletionRequest) -> CompletionResult:
         key, base = credential(
@@ -79,17 +87,32 @@ class OpenAIClient:
         payload = self._post(key, base, request, messages, None)
         return _completion(payload)
 
-    def _cap_field(self, connection: object) -> str:
-        """The name the endpoint takes for its output cap.
+    def _provider(self, connection: object) -> str | None:
+        """The connection's provider, read once per client."""
+        name = str(connection)
+        if name not in self._providers:
+            with self._database.connect() as conn:
+                row = store.get(conn, "connections", name)
+            self._providers[name] = (
+                json.loads(row["config"]).get("provider") if row else None
+            )
+        return self._providers[name]
+
+    def _cap(self, model: dict[str, object]) -> tuple[str, int]:
+        """The name the endpoint takes for its output cap, and the cap.
 
         api.openai.com refuses ``max_tokens`` from its reasoning models and
-        takes ``max_completion_tokens``; compatible servers (ollama, vllm,
-        lm-studio) still know only the old name.
+        takes ``max_completion_tokens``, which counts their reasoning too, so
+        a small cap (the judge's verdict-sized one) would leave them no room
+        to answer: those models get at least ``_REASONING_FLOOR``. Compatible
+        servers (ollama, vllm, lm-studio) still know only ``max_tokens``.
         """
-        with self._database.connect() as conn:
-            row = store.get(conn, "connections", str(connection))
-        provider = json.loads(row["config"]).get("provider") if row else None
-        return "max_completion_tokens" if provider == "openai" else "max_tokens"
+        cap = _max_tokens(model)
+        if self._provider(model.get("connection")) != "openai":
+            return "max_tokens", cap
+        if _REASONING.match(str(model["model"])):
+            cap = max(cap, _REASONING_FLOOR)
+        return "max_completion_tokens", cap
 
     def _post(
         self,
@@ -99,20 +122,22 @@ class OpenAIClient:
         messages: list[dict[str, object]],
         tools: list[dict[str, object]] | None,
     ) -> dict[str, object]:
-        field = self._cap_field(request.model.get("connection"))
+        field, cap = self._cap(request.model)
         body: dict[str, object] = {
             "model": str(request.model["model"]),
             "messages": messages,
-            field: _max_tokens(request.model),
+            field: cap,
         }
         if tools:
             body["tools"] = tools
-        return self._send(  # type: ignore[operator,no-any-return]
+        payload: dict[str, object] = self._send(  # type: ignore[operator]
             api_root(base) + "/chat/completions",
             auth_headers(key),
             body,
             self._timeout,
         )
+        _refuse_cut(payload, cap)
+        return payload
 
     def _converse(
         self,
@@ -240,6 +265,24 @@ def post_json(
     if not isinstance(payload, dict):
         raise LLMError("the model server returned a malformed body")
     return payload
+
+
+def _refuse_cut(payload: dict[str, object], cap: int) -> None:
+    """An ``Unfinished`` for a reply that stops before the model finished.
+
+    ``length`` is the output cap; ``content_filter`` is a reply the server
+    withheld part of. Neither is a whole answer, and none may be stored as one.
+    """
+    choices = payload.get("choices")
+    first = choices[0] if isinstance(choices, list) and choices else None
+    reason = first.get("finish_reason") if isinstance(first, dict) else None
+    if reason == "length":
+        raise Unfinished(
+            f"the reply was cut off (length) at the output limit of {cap} "
+            "tokens"
+        )
+    if reason == "content_filter":
+        raise Unfinished("the reply was cut off by the server's content filter")
 
 
 def _message(payload: dict[str, object]) -> dict[str, object]:

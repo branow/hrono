@@ -23,7 +23,7 @@ from hrono.embed.encoders import encoder_for_model
 from hrono.embed.runner import EmbedError
 from hrono.jobs.ops import JobContext
 from hrono.jobs.worker import enqueue
-from hrono.llm.client import CompletionRequest, LLMError
+from hrono.llm.client import CompletionRequest, LLMError, Unfinished
 from hrono.llm.openai import OpenAIClient, embeddings
 from hrono.registry import store as registry_store
 from hrono.usage.rollup import usage
@@ -363,3 +363,106 @@ def test_a_local_embedding_batch_still_records_no_tokens(
     with database.connect() as conn:
         row = conn.execute("SELECT input_tokens FROM llm_calls").fetchone()
     assert row["input_tokens"] is None
+
+
+def _answer(finish: str | None, text: str = "half a bri") -> dict[str, object]:
+    choice: dict[str, object] = {"message": {"content": text}}
+    if finish is not None:
+        choice["finish_reason"] = finish
+    return {"/v1/chat/completions": (200, {"choices": [choice]})}
+
+
+@pytest.mark.parametrize("provider", ["openai", "openai-compatible"])
+@pytest.mark.parametrize("finish", ["length", "content_filter"])
+def test_a_reply_that_stops_early_is_refused_not_stored_as_whole(
+    server: str, db: tuple[Database, Cipher], provider: str, finish: str
+) -> None:
+    database, cipher = db
+    _connection(db, "c", provider, server)
+    _Handler.responses = _answer(finish)
+
+    with pytest.raises(
+        Unfinished, match="64 tokens" if finish == "length" else "filter"
+    ):
+        OpenAIClient(database, cipher).complete(
+            CompletionRequest(_model("text", "c"), "", "brief this")
+        )
+
+
+def test_a_reply_that_finished_is_kept(
+    server: str, db: tuple[Database, Cipher]
+) -> None:
+    database, cipher = db
+    _connection(db, "c", "openai", server)
+    _Handler.responses = _answer("stop", "a whole brief")
+
+    made = OpenAIClient(database, cipher).complete(
+        CompletionRequest(_model("text", "c"), "", "brief this")
+    )
+
+    assert made.text == "a whole brief"
+
+
+def test_a_brief_with_no_max_tokens_set_gets_room_for_one(
+    server: str, db: tuple[Database, Cipher]
+) -> None:
+    database, cipher = db
+    _connection(db, "c", "openai-compatible", server)
+    _Handler.responses = _answer("stop")
+    model = {**_model("text", "c"), "params": {}}
+
+    OpenAIClient(database, cipher).complete(CompletionRequest(model, "", "x"))
+
+    assert _Handler.requests[0][2]["max_tokens"] == 16_000
+
+
+def test_a_reasoning_model_keeps_room_to_answer_after_it_reasons(
+    server: str, db: tuple[Database, Cipher]
+) -> None:
+    # the judge asks for 16 tokens; reasoning counts against that cap, so a
+    # reasoning model given 16 reasons, runs out and answers nothing
+    database, cipher = db
+    _connection(db, "c", "openai", server)
+    _Handler.responses = _answer("stop", "none")
+    client = OpenAIClient(database, cipher)
+
+    for name in ("gpt-5", "gpt-5-mini", "o3", "o4-mini"):
+        model = {
+            **_model("text", "c"),
+            "model": name,
+            "params": {"max_tokens": 16},
+        }
+        client.complete(CompletionRequest(model, "", "judge"))
+    plain = {
+        **_model("text", "c"),
+        "model": "gpt-4.1",
+        "params": {"max_tokens": 16},
+    }
+    client.complete(CompletionRequest(plain, "", "judge"))
+
+    caps = [body["max_completion_tokens"] for _, _, body in _Handler.requests]
+    assert caps == [25_000] * 4 + [16]
+
+
+def test_the_provider_is_read_once_per_client_not_per_request(
+    server: str, db: tuple[Database, Cipher], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database, cipher = db
+    _connection(db, "c", "openai", server)
+    _Handler.responses = _answer("stop")
+    reads: list[str] = []
+    real = database.connect
+
+    def counting():  # type: ignore[no-untyped-def]
+        reads.append("connect")
+        return real()
+
+    client = OpenAIClient(database, cipher)
+    client.complete(CompletionRequest(_model("text", "c"), "", "x"))
+    monkeypatch.setattr(database, "connect", counting)
+    store_reads = len(reads)
+    client._provider("c")  # noqa: SLF001 - what the next requests ask
+    client.complete(CompletionRequest(_model("text", "c"), "", "x"))
+
+    # the second request reads the connection for its key, not for the cap
+    assert len(reads) - store_reads == 1

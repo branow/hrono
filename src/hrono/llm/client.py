@@ -151,7 +151,7 @@ class AnthropicClient:
             raise
         except Exception as exc:  # noqa: BLE001 - any SDK/transport failure
             raise LLMError("completion request failed") from exc
-        return _read(response)
+        return _read(response, _max_tokens(request.model))
 
     def _converse(
         self,
@@ -193,7 +193,7 @@ class AnthropicClient:
                 raise
             except Exception as exc:  # noqa: BLE001 - any SDK/transport failure
                 raise LLMError("completion request failed") from exc
-            spent.append(_read(response))
+            spent.append(_read(response, _max_tokens(request.model)))
             blocks = getattr(response, "content", None) or []
             asked = [b for b in blocks if getattr(b, "type", "") == "tool_use"]
             if not asked:
@@ -250,7 +250,19 @@ def _max_tokens(model: dict[str, object]) -> int:
     return _DEFAULT_MAX_TOKENS
 
 
-def _read(response: object) -> CompletionResult:
+# stop reasons that mean the reply ends where the model ran out of room
+CUT_REASONS = frozenset({"max_tokens", "model_context_window_exceeded"})
+
+
+def _read(response: object, limit: int | None = None) -> CompletionResult:
+    stopped = getattr(response, "stop_reason", None)
+    if stopped in CUT_REASONS:
+        raise Unfinished(
+            f"the reply was cut off ({stopped}) at the output limit of "
+            f"{limit} tokens"
+            if limit is not None
+            else f"the reply was cut off ({stopped}) at the output limit"
+        )
     blocks = getattr(response, "content", None) or []
     text = "".join(getattr(block, "text", "") for block in blocks)
     usage = getattr(response, "usage", None)

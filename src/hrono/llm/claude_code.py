@@ -68,6 +68,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import re
 import shutil
 import time
 from collections.abc import AsyncIterator, Callable
@@ -77,6 +78,7 @@ from typing import Any
 
 from hrono.llm import inflight
 from hrono.llm.client import (
+    CUT_REASONS,
     CompletionRequest,
     CompletionResult,
     Interrupted,
@@ -322,6 +324,7 @@ def _payload(message: Any) -> dict[str, Any]:
         "usage": message.usage,
         "modelUsage": message.model_usage,
         "structured_output": message.structured_output,
+        "stop_reason": message.stop_reason,
     }
 
 
@@ -331,6 +334,10 @@ def _read(
     """Turn one call's result payload into a result, or one ``LLMError``."""
     if str(payload.get("api_error_status")) in BUSY:
         raise _Busy(f"claude-code refused the call: {_detail(payload)}")
+    if _was_cut(payload):
+        raise Unfinished(
+            f"claude-code reply was cut at the output limit: {_detail(payload)}"
+        )
     if payload.get("subtype") == "error_max_turns":
         raise Unfinished(f"claude-code refused the call: {_detail(payload)}")
     if payload.get("is_error") or payload.get("subtype") != "success":
@@ -343,6 +350,10 @@ def _read(
     text = payload.get("result")
     if not isinstance(text, str):
         raise LLMError("claude-code returned no result text")
+    if schema is None and not text.strip():
+        # a reply that ends before it says anything: the CLI's own account of
+        # a stream that stopped early is an empty result
+        raise Unfinished("claude-code returned an empty reply")
     usage = payload.get("usage")
     counts = usage if isinstance(usage, dict) else {}
     return CompletionResult(
@@ -355,6 +366,20 @@ def _read(
             model=_upstream(payload.get("modelUsage")),
         ),
         structured if schema is not None else None,
+    )
+
+
+# Measured on CLI 2.1.x with CLAUDE_CODE_MAX_OUTPUT_TOKENS=30: the call ends
+# with is_error true, subtype "success", terminal_reason "api_error" and this
+# sentence as its result. ``stop_reason`` is also checked, for a CLI that
+# reports the cut the way the API does.
+_OUTPUT_MAXIMUM = re.compile(r"exceeded the [\d,]+ output token maximum")
+
+
+def _was_cut(payload: dict[str, Any]) -> bool:
+    text = payload.get("result")
+    return payload.get("stop_reason") in CUT_REASONS or (
+        isinstance(text, str) and _OUTPUT_MAXIMUM.search(text) is not None
     )
 
 

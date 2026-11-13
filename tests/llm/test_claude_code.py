@@ -63,6 +63,7 @@ def _message(frame: dict[str, object]) -> ResultMessage:
         usage=frame.get("usage"),  # type: ignore[arg-type]
         model_usage=frame.get("modelUsage"),  # type: ignore[arg-type]
         structured_output=frame.get("structured_output"),
+        stop_reason=frame.get("stop_reason"),  # type: ignore[arg-type]
         api_error_status=frame.get("api_error_status"),  # type: ignore[arg-type]
     )
 
@@ -314,6 +315,31 @@ def test_stopping_the_server_ends_the_claude_process_of_a_call_in_flight(
     assert not thread.is_alive()
     assert isinstance(outcome[0], Interrupted)
     assert not _alive(pid)
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        pytest.param({"stop_reason": "max_tokens"}, id="stop-reason"),
+        pytest.param(
+            {
+                "is_error": True,
+                "result": "API Error: Claude's response exceeded the 30 output "
+                "token maximum. To configure this behavior, set the "
+                "CLAUDE_CODE_MAX_OUTPUT_TOKENS environment variable.",
+            },
+            id="the-cli-s-own-error",
+        ),
+        pytest.param({"result": ""}, id="empty-reply"),
+    ],
+)
+def test_a_reply_cut_at_the_output_limit_is_refused(
+    tmp_path: Path, over: dict[str, object]
+) -> None:
+    query = FakeQuery(_frame(**over))
+
+    with pytest.raises(Unfinished):
+        ClaudeCodeClient(tmp_path, query=query).complete(_request())
 
 
 def test_the_timeout_is_generous(tmp_path: Path) -> None:

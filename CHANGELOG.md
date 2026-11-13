@@ -34,6 +34,18 @@ and the project adheres to
 
 ### Fixed
 
+- Stopping `hrono serve` ends the `claude` processes it started (it waits up
+  to 25 s for them) and puts its running job back on the queue; the next
+  start finishes it.
+- A `claude-code` call that times out (300 s) leaves its section for the
+  next run instead of failing the whole condense job; the run says how many
+  sections it left.
+- A reply cut at the output limit (`max_tokens`, `length`, a content filter,
+  or the CLI's "output token maximum") is refused as unfinished and never
+  stored as a whole answer. The `openai` and `openai-compatible` default of
+  `max_tokens` is now 16000, like `anthropic`. An `openai` reasoning model
+  (gpt-5, o-series) gets at least 25000, so the judge's 16-token cap no
+  longer eats its verdict.
 - The setup page refuses a repository path that cannot be reached with
   "cannot reach repository", even when the path spells an auth word.
 - Upgrading a database from before migration 54 keeps its uppers fresh

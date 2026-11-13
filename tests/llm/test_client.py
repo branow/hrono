@@ -12,6 +12,7 @@ from hrono.llm.client import (
     AnthropicClient,
     CompletionRequest,
     LLMError,
+    Unfinished,
     Usage,
 )
 from hrono.registry import store
@@ -174,3 +175,34 @@ def test_sdk_failure_becomes_a_clean_llmerror(
     # the domain error message is client-safe: it does not leak the raw SDK
     # text (which here even contained the key).
     assert "sk-ant-secret-value" not in str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    "stop", ["max_tokens", "model_context_window_exceeded"]
+)
+def test_a_reply_cut_at_the_limit_is_refused_not_stored_as_whole(
+    db: Database, ciph: Cipher, stop: str
+) -> None:
+    with db.connect() as conn:
+        register_connection(conn, ciph)
+    cut = fake_response("half a bri", 10, 512)
+    cut.stop_reason = stop  # type: ignore[attr-defined]
+    client = AnthropicClient(db, ciph, invoke=capturing_invoke({}, cut))
+
+    with pytest.raises(Unfinished, match=f"{stop}.*512 tokens"):
+        client.complete(CompletionRequest(text_model(512), "", "c"))
+
+
+def test_a_reply_that_ended_its_turn_is_kept(
+    db: Database, ciph: Cipher
+) -> None:
+    with db.connect() as conn:
+        register_connection(conn, ciph)
+    whole = fake_response("a brief", 10, 20)
+    whole.stop_reason = "end_turn"  # type: ignore[attr-defined]
+    client = AnthropicClient(db, ciph, invoke=capturing_invoke({}, whole))
+
+    assert (
+        client.complete(CompletionRequest(text_model(512), "", "c")).text
+        == "a brief"
+    )
