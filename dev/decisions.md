@@ -224,3 +224,12 @@ What the PO decided for you, why, and how to undo it. Newest last.
   dataclass fields, a typing import still used) and the claude-haiku-5-5
   price row. Replaces: T3's "cost a small part" and its four replays.
   Undo: raise D22's judge cap and run the remaining three replays.
+- D35 2026-11-14 (E074 review): E074 merges at 8554b4a; qa's four round-2
+  followups ride with the epics in their area instead of a third round:
+  adopt briefing again a topic the brief stage left (a second 300 s
+  timeout per sync, its `topics_left` lost) and a one-topic hang stub go to
+  E072 t6 (the adopt step); a sync's outcome summing its stages' left
+  counts and the uk `stale`/`measured` words go to E073 t1 and t4. Why:
+  O5 holds (the job ends, the item stays, the CLI and run page say so);
+  what is left costs time and wording, not a lost item. Replaces: another
+  round on E074. Undo: author the four as their own epic.

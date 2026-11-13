@@ -96,6 +96,12 @@ Done when:
 - [ ] the estimates of t2 and t3 price `none` as free
 - [ ] docs/summarization.md says `none` keeps the brief and records the
       member set
+- [ ] E074 followup: a sync whose brief stage left a timed-out topic does
+      not brief it again in adopt (`tree/sync_chain.py:211`): on the flask
+      copy with a stub claude that hangs on one topic only, the sync takes
+      one 300 s timeout, not two, briefs the other topics, and keeps that
+      run's `topics_left` (test with the one-marker stub replaces the
+      all-hang stub in `tests/summarize/test_brief_timeout.py:25`)
 
 ## Out of scope
 - Live price lookups; per-provider price tables beyond today's.
@@ -106,3 +112,4 @@ Done when:
 - 2026-11-13 po: created from O4 and two backlog files.
 - 2026-11-13 po: t4 (condense at low effort, D29) and t5 (quiet webERP sync) added from E069 followups and E071 dev's finding.
 - 2026-11-13 po: t5 gains E071's round-2 qa followups; t6 (`none` keeps the brief, D32) from E070 dev's finding.
+- 2026-11-14 po: t6 gains E074's adopt re-brief followup (D35).

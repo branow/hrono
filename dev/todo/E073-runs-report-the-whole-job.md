@@ -43,6 +43,10 @@ bcreg). And qa left small copy faults on these pages (E064, E066).
 Done when:
 - [ ] a flask-copy sync killed mid-run and reclaimed (fake models) shows
       counts on Runs and in `hrono jobs show` equal to its ledger rows
+- [ ] E074 followup: a sync's own outcome sums its stages' `left` and
+      `topics_left` (`tree/sync_chain.py:318`), so the run page summary and
+      the first CLI line of a sync whose brief stage left a topic say
+      "1 topic left for the next run" (test)
 
 ### 2 Home's rewrite plan is one query
 Done when:
@@ -63,6 +67,8 @@ Done when:
       the uk Runs page at 390)
 - [ ] a run's Spent card shows cents or "<$0.01", never "$0.0000"
 - [ ] an idle settle says it found nothing to do
+- [ ] the uk run page's health and monitor stage lines read "stale" and
+      "measured" in Ukrainian (COUNTED entries, `server/outcome.py:170`)
 
 ### 5 the E067 followups: refusals in the reader's language, rename after validation
 Change: `archive/E067-followups.md`.
@@ -89,3 +95,4 @@ src/hrono/registry/collections/sources.py:546, registry/collections/trees.py:225
 ## Log
 - 2026-11-13 po: created from O4, O7 and three backlog files.
 - 2026-11-13 po: ticket 5 added from the E067 qa followups (same dashboard settings area, after E067 merges).
+- 2026-11-14 po: t1 and t4 gain E074's sync outcome totals and uk stage words (D35).
