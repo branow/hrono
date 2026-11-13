@@ -35,6 +35,7 @@ from hrono.export.saved import ROOT_PAGE
 from hrono.jobs.worker import enqueue
 from hrono.server import prose
 from hrono.server.i18n import gettext as _
+from hrono.server.trees import require_tree
 from hrono.server.ui import Reader, Writer, _fields, _trees, router, templates
 from hrono.server.ui.jobs import clock
 
@@ -106,6 +107,7 @@ async def start_export(tree: str, request: Request, user: Writer) -> Response:
 
     Redirect-after-POST so a refresh does not start a second build.
     """
+    require_tree(request, tree)
     raw = (await _fields(request)).get("levels", "")
     levels = int(raw) if raw.isdigit() else DEFAULT_LEVELS
     enqueue(

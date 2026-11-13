@@ -344,3 +344,27 @@ def test_review_now_queues_a_settle_that_only_reviews(browser: Browser) -> None:
         "SELECT scope FROM jobs WHERE op = 'settle'"
     ).fetchone()
     assert json.loads(row["scope"])["review_only"] is True
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/ui/trees/ghost/sync",
+        "/ui/trees/ghost/export",
+        "/ui/trees/ghost/triage/recheck",
+        "/ui/jobs/run?tree=ghost",
+    ],
+)
+def test_a_page_door_refuses_an_unregistered_tree_and_queues_nothing(
+    browser: Browser, path: str
+) -> None:
+    browser.sign_in()
+
+    sent = browser.client.post(
+        path, data={"op": "brief"}, follow_redirects=False
+    )
+
+    assert sent.status_code == 404
+    assert "tree not registered: ghost" in sent.text
+    count = browser.conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]  # type: ignore[attr-defined]
+    assert count == 0

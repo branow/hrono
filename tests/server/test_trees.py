@@ -13,6 +13,7 @@ from hrono.crypto.masterkey import reconcile
 from hrono.db.database import open_database
 from hrono.ingest.identity import Address, content_hash
 from hrono.ingest.store import insert_section, upsert_content
+from hrono.jobs.ops import OPS
 from hrono.registry import store as registry_store
 from hrono.server.app import create_app
 
@@ -89,12 +90,13 @@ def test_maintain_for_an_unregistered_tree_is_refused_and_queues_nothing(
     assert harness.conn.execute("SELECT COUNT(*) FROM nodes").fetchone()[0] == 0
 
 
-def test_settle_for_an_unregistered_tree_is_refused_and_queues_nothing(
-    harness: Harness,
+@pytest.mark.parametrize("op", sorted(OPS))
+def test_every_op_on_an_unregistered_tree_is_refused_and_queues_nothing(
+    harness: Harness, op: str
 ) -> None:
     resp = harness.client.post(
         "/jobs",
-        json={"op": "settle", "tree": "nope"},
+        json={"op": op, "tree": "nope"},
         headers=harness.auth("admin"),
     )
 

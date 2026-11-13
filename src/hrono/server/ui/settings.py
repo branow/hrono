@@ -64,6 +64,7 @@ from hrono.server import preview as preview_view
 from hrono.server.auth import allows, require_role
 from hrono.server.i18n import gettext as _
 from hrono.server.i18n import ngettext as n_
+from hrono.server.trees import require_tree
 from hrono.server.ui import Reader, _trees, router, templates
 from hrono.summarize import insights, pool
 
@@ -192,6 +193,17 @@ async def preview_on_a_topic(request: Request, user: Reader) -> Response:
             tree,
             **spot,
             draft=_refused("prompts", [problem(message)]),
+        )
+    try:
+        if tree:
+            require_tree(request, tree)
+    except AppError as exc:
+        return _render(
+            request,
+            user,
+            tree,
+            **spot,
+            draft=_refused("prompts", [problem(str(exc))]),
         )
     job_id = enqueue(
         request.app.state.db,

@@ -23,6 +23,7 @@ from hrono.health import attention, report, triage, upgrade
 from hrono.jobs.worker import enqueue
 from hrono.server.i18n import gettext as _
 from hrono.server.i18n import ngettext as n_
+from hrono.server.trees import require_tree
 from hrono.server.ui import (
     Admin,
     Reader,
@@ -202,6 +203,7 @@ async def release_from_health(
 def recheck_from_health(tree: str, request: Request, user: Admin) -> Response:
     """Work the report out again in the background; the page shows it
     checking and reloads itself when the run ends."""
+    require_tree(request, tree)
     enqueue(request.app.state.db, "health", {}, tree=tree, started_by=user.name)
     return _here(tree)
 

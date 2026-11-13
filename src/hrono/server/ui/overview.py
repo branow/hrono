@@ -23,6 +23,7 @@ from hrono.jobs import store as job_store
 from hrono.jobs.worker import enqueue
 from hrono.server import freshness
 from hrono.server.i18n import gettext as _
+from hrono.server.trees import require_tree
 from hrono.server.ui import Reader, Writer, _shape, _trees, router, templates
 from hrono.server.ui.health import rewrite
 from hrono.server.ui.jobs import clock, render_job
@@ -153,6 +154,7 @@ def sync_from_the_page(tree: str, request: Request, user: Writer) -> Response:
 
     Redirect-after-POST so a refresh does not start a second run.
     """
+    require_tree(request, tree)
     started = enqueue(
         request.app.state.db, "sync-tree", {}, tree=tree, started_by=user.name
     )

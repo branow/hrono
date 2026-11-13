@@ -112,7 +112,7 @@ def run_job(body: JobRequest, request: Request, user: Admin) -> dict[str, str]:
             f"unknown op: {body.op}",
             details={"registered": sorted(OPS)},
         )
-    if body.op == "settle" and body.tree is not None:
+    if body.tree is not None:
         require_tree(request, body.tree)  # as /trees/{name}/sync does
     database = request.app.state.db
     if fans_out(body.op, body.scope):

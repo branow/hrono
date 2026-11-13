@@ -448,7 +448,7 @@ async def run_from_the_page(
     op = fields.get("op", "")
     if op not in OPS:
         raise NotFound(f"unknown op: {op}")
-    if op == "settle" and tree:
+    if tree:
         require_tree(request, tree)  # as POST /jobs does
     name = fields.get("source", "")
     scope: dict[str, object] = (
