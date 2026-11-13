@@ -1,5 +1,5 @@
 # Plan: go through the backlog and fix the app
-Approved: (not yet; /autodev:run go)
+Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.1 h and 1.92M output tokens, 1 at a time
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
