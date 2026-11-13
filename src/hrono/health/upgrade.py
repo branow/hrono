@@ -18,6 +18,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from hrono import pins
+from hrono.cluster import repair
 from hrono.cluster import store as cluster_store
 from hrono.cluster.blend import condense_model
 from hrono.cluster.repair import MAX_CAP
@@ -83,7 +84,23 @@ def plan(conn: sqlite3.Connection, tree: str) -> Plan:
         leaves += SPLIT_INTO * len(split)
         # a topic above a split that is also older is one call, not two
         upper += len(above - {one.node_id for one in older})
+    elif older:
+        # the sync keeps this baseline, so repair migrates the sections of a
+        # topic whose misfit rate or forced members say so, and the topic is
+        # briefed again (25 calls said, 28 made, on the flask bench copy)
+        leaves += _migrating(conn, tree, {one.node_id for one in older})
     return _priced(conn, tree, older, moving, leaves, upper)
+
+
+def _migrating(conn: sqlite3.Connection, tree: str, counted: set[int]) -> int:
+    """Topics not already counted that repair would shed sections from."""
+    return sum(
+        1
+        for node in repair.leaves(conn, tree)
+        if node not in counted
+        and 2 <= cluster_store.member_count(conn, node) <= MAX_CAP
+        and repair.needs_migrate(conn, tree, node)
+    )
 
 
 def _older(conn: sqlite3.Connection, tree: str) -> tuple[Older, ...]:

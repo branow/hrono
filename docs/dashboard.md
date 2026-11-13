@@ -65,7 +65,8 @@ Home answers four questions:
   the first sync rewrites briefs for a source that did not change. Until it has
   run, Home says how many briefs were written by an older prompt (or another
   model), how many sections will be placed by their condensations, and the
-  model calls that costs, with the money as billed or as a subscription
+  model calls that costs (a topic repair will shed sections from counts too,
+  once, as itself), with the money as billed or as a subscription
   estimate, never as spend. It links to Health. The line is gone once the
   briefs are current, and a second sync with nothing changed costs nothing.
 

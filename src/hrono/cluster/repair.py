@@ -137,7 +137,7 @@ def _repair_sections(
             done["split"] += len(
                 split(conn, tree, node_id, model, core_labeler=core_labeler)
             )
-        elif _needs_migrate(conn, tree, node_id):
+        elif needs_migrate(conn, tree, node_id):
             moved = migrate(conn, tree, node_id, model)
             done["migrated"] += moved
             # a forced member that MOVED is a pioneer freed: the
@@ -206,7 +206,7 @@ def _repair_upper_levels(
 
     A level runs the rule when its stored rate is over the threshold OR any of
     its parents holds a child attached by proximity — the same either/or
-    `_needs_migrate` applies at level 0, and for the same reason: one poorly
+    `needs_migrate` applies at level 0, and for the same reason: one poorly
     attached child rarely moves a parent's rate past 0.25, and attach places a
     child under the NEAREST parent, so the rate can never see it.
     """
@@ -248,7 +248,7 @@ def _upper_levels(conn: sqlite3.Connection, tree: str) -> tuple[int, ...]:
     return tuple(int(row["level"]) for row in rows)
 
 
-def _needs_migrate(conn: sqlite3.Connection, tree: str, node_id: int) -> bool:
+def needs_migrate(conn: sqlite3.Connection, tree: str, node_id: int) -> bool:
     """Over the misfit threshold, or holding a member forced past TAU."""
     if monitor.cluster_rate(conn, tree, node_id) > MISFIT_THRESHOLD:
         return True

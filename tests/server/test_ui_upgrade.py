@@ -325,3 +325,64 @@ def test_an_older_topic_above_a_split_is_paid_for_once(
     _moving_and_over_the_cap(tree, monkeypatch)
 
     assert "about 7 model calls" in tree.home()
+
+
+def _second_member(tree: Tree, node: int, path: str) -> None:
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "INSERT INTO node_members (node_id, section_id, attached, "
+            "created_at) VALUES (?, ?, 0, 't')",
+            (node, _section(tree.conn, path)),
+        )
+
+
+def _misfit(tree: Tree, node: int, misfits: int, members: int) -> None:
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "INSERT INTO misfit (tree, node_id, misfits, members, "
+            "updated_at) VALUES (?, ?, ?, ?, 't')",
+            (TREE, node, misfits, members),
+        )
+
+
+def _one_older_two_current(tree: Tree) -> None:
+    _, template = resolve_prompt(tree.conn, "brief")  # type: ignore[arg-type]
+    tree.write_briefs(template_hash(template))
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "UPDATE briefs SET prompt_hash = 'an-older-prompt' "
+            "WHERE node_id = ?",
+            (tree.nodes[0],),
+        )
+
+
+def test_a_topic_repair_will_shed_sections_from_is_briefed_again(
+    tree: Tree,
+) -> None:
+    # the sync's repair migrates the sections of a topic over the misfit
+    # threshold, and its brief is written again (25 calls said, 28 made)
+    _one_older_two_current(tree)
+    _second_member(tree, tree.nodes[1], "extra.md")
+    _misfit(tree, tree.nodes[1], 1, 2)
+
+    assert "about 2 model calls" in tree.home()
+
+
+def test_a_topic_within_the_misfit_threshold_is_not_counted(
+    tree: Tree,
+) -> None:
+    _one_older_two_current(tree)
+    _second_member(tree, tree.nodes[1], "extra.md")
+    _misfit(tree, tree.nodes[1], 0, 2)
+
+    assert "about 1 model call" in tree.home()
+
+
+def test_a_topic_already_counted_is_not_counted_for_its_migration(
+    tree: Tree,
+) -> None:
+    _one_older_two_current(tree)
+    _second_member(tree, tree.nodes[0], "extra.md")
+    _misfit(tree, tree.nodes[0], 2, 2)  # older AND shedding: one brief
+
+    assert "about 1 model call" in tree.home()
