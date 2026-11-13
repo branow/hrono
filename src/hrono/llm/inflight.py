@@ -35,5 +35,8 @@ def cancel_all() -> int:
     with _lock:
         cancels = list(_live)
     for cancel in cancels:
-        cancel()
+        # a call whose event loop has just closed has nothing left to cancel;
+        # it must not keep the others, or the server's shutdown, from going on
+        with suppress(RuntimeError):
+            cancel()
     return len(cancels)
