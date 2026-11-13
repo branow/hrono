@@ -1,0 +1,75 @@
+---
+id: E071
+title: a sync keeps the tree where it was, and briefs each topic once
+priority: high
+kinds: [backend, perf]
+depends_on: [E068]
+outcomes: [O3]
+journeys: [J4]
+waits_on: []
+---
+
+## Goal
+A curator expects a sync to leave untouched topics where they were and to
+pay for each brief once. Today repair splits and migrates sections after
+the briefs are written, so those topics are briefed twice (webERP threads:
+384 brief calls, $80.55), and a topic above the bottom level is placed by
+its brief text alone, so a re-brief moves it (webERP t2: 8 parents
+changed). Both are user rulings of 2026-11-13.
+
+## Build on
+- `src/hrono/tree/sync_chain.py:89-150`: run the section part of repair
+  (split, migrate, dissolve) right after update, before propagate; the
+  condensation embed the monitor needs moves before it; `migrate_children`
+  stays after the briefs.
+- `src/hrono/cluster/blend.py` (sections already blend `0.6 text + 0.4
+  folders`): a topic's vector is `[sqrt(0.6) brief ; sqrt(0.4) folders]`,
+  folders the renormalised mean of the `folder_vector`s of every section
+  under it (user, 2026-11-13; not their common root). Used in
+  `cluster-briefs`, `migrate_children`, `replace_children`, attach and the
+  parent centroids (`cluster/levels.py:314`, `:412`).
+- E064's baseline reset for stored trees (`health/upgrade.py`): a tree built
+  before the change gets no move from the new rule alone.
+- Backlog: `archive/repair-before-brief.md`,
+  `archive/topics-placed-by-path-too.md`.
+
+## Tickets
+
+### 1 section repair runs before the briefs
+Done when:
+- [ ] a sync whose change splits a topic writes each new topic's brief
+      once (test on the call count; fails on today's order)
+- [ ] docs/architecture.md lists the new stage order
+
+### 2 a topic is placed by its brief and its sections' folders
+Done when:
+- [ ] a re-brief with unchanged sections moves no topic (test fails
+      without the fix)
+- [ ] docs/clustering.md says the vector and its weights
+
+### 3 a stored tree gets no move from the rule change alone
+Done when:
+- [ ] a copy of `snap-842d073` opened with this code and synced with no
+      source change moves no topic and makes zero calls
+
+### 4 webERP t2 changes fewer parents
+Done when:
+- [ ] a copy of `snap-842d073` synced to `2d8fa77` with fake text models
+      changes fewer parents than today's main on the same copy with the
+      same models; both counts and brief calls in the Log and in
+      docs/evaluations/2026-11-weberp/README.md
+
+## Out of scope
+- Re-clustering stored trees; the bcreg rebuild (Q3).
+
+## Tried
+
+## Log
+- 2026-11-13 po: created from O3 and two backlog files.
+- 2026-11-13 dev: round 1 started, worktree .claude/worktrees/E071
+- 2026-11-13 dev t1 0a26cff: repair split in two (`scope.part` sections|topics); chain is update, embed, monitor, repair sections, propagate, brief, brief-upper, embed, repair topics, adopt, embed. Test `test_a_topic_a_sync_splits_is_briefed_once` (leaf brief calls == leaves standing). Mutation: sections repair moved back after the briefs -> test fails. Real app: replayed webERP syncs on copies of snap-842d073 (harness/sync_replay.py, real embedder, fake text models; `hrono serve` has no fake provider, so not driven over HTTP). Also fixed health/upgrade.py plan: a topic that splits is no longer counted as briefed itself.
+- 2026-11-13 dev t2 000a25f: topic vector `[sqrt(.6) brief ; sqrt(.4) folders]`, folders = renormalised mean of the sections' folder_vectors (one recursive query per level, sparse sums); used by cluster-briefs, attach, migrate_children, replace_children, upper_misfits and parent centroids (`levels.level_vectors`). Tests: re-brief at 50 degrees moves nothing; files moving too does move it; vector equals clustering_vector(brief, mean folders). Mutation: folders dropped -> the re-brief and vector tests fail.
+- 2026-11-13 dev t3 bcc4be2: migration 0055 `tree_batch.topic_space` (existing rows 0, new rows 1); first sync of a flagged-0 tree drops the baseline, measures afresh, sets 1. In a sync only topics whose brief the run rewrote (or attached by proximity) may change parent (`repair scope.dirty`, `changes.rewritten`). Mutations: dirty filter removed -> "untouched stays" test fails; stored flag ignored -> baseline test fails.
+- 2026-11-13 dev t3 FINDING: the literal Done when (snap-842d073 synced at its own commit moves no topic, zero calls) is not measurable: main itself, same copy, fake models, second sync: 3 files re-diffed every sync (changed=true), 3 sections migrate, 7-10 children change parent, 4 brief + 5 upper calls (backlog/sync-never-quiet-on-weberp-copy.md). Measured on a copy synced once on main (stored old-rule tree, 3 files excluded so update is quiet): main 10 parents changed, 3 migrated, 9 briefs; this branch 5 parents changed (all attached-by-proximity edges, by design always reviewed), 0 migrated, 3 upper briefs. Rule change alone: `repair topics` on the stored tree with the new rule alone would move 16 of 132 level-1 children; with the filter it moves 0 (test + replay).
+- 2026-11-13 dev t4 1563ea1: replay of snap-842d073 synced to 2d8fa77, real embedder, fake text models, one sync each (harness/sync_replay.py; main via PYTHONPATH to a main checkout). Main e488e35: 78 parents changed, 10 migrated, 152+15 briefs, 153 judge calls. Branch: 31 parents changed, 10 migrated, 145+14 briefs, 177 judge calls (cause not investigated). Counts in docs/evaluations/2026-11-weberp/README.md.
+- 2026-11-13 dev handoff: fast suite 2279 pass, 1 fail (tests/server/test_ui_setup.py unreachable-source test, fails on main too; backlog/ui-setup-unreachable-source-test-fails-on-main.md). Fixed a shadowed `_repair_job` helper in tests/cluster/test_levels.py (fix: commit). simplify: single inline pass, nothing to change.

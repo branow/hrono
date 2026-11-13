@@ -55,6 +55,10 @@ Done when:
       openai-compatible, claude-code), test each; the failure names the
       item and the limit
 - [ ] a brief on openai with no `max_tokens` set fits (default 16000)
+- [ ] on an openai reasoning model (gpt-5, o-series) the judge's cap does
+      not eat the verdict: no cap or a cap above its reasoning (test on
+      the request body); `_cap_field` (`src/hrono/llm/openai.py:82`) reads
+      the provider once per client, not a connection per request
 
 ## Out of scope
 - Streaming for caps above 21333.
@@ -63,3 +67,4 @@ Done when:
 
 ## Log
 - 2026-11-13 po: created from O5 and claude-code-stop-and-timeout.
+- 2026-11-13 po: t3 gained E069 followups (reasoning-model cap, `_cap_field` per request).

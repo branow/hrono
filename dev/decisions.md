@@ -173,3 +173,14 @@ What the PO decided for you, why, and how to undo it. Newest last.
 - D28 2026-11-13: the run Spent card at four decimals (E066 followups) is
   part of O7, in E073. The E065 ui-check overlap items are archived: they
   are fixes to autodev's ui-check, not hrono (D21). Undo: file them again.
+- D29 2026-11-13: claude-code `effort="low"` applies to every call without
+  lookups (judge and condense), as E069 shipped it. Why: the module's
+  settled rule is thinking off for condensation (1k-7k thinking tokens a
+  call measured), and `thinking` disabled alone did not stop it. E072 t4
+  compares three condensations at both efforts. Undo: pass low effort
+  only for the judge through `_capped` params.
+- D30 2026-11-13: E069's followups go to the epics in their area, not
+  back to E069: the judge's hunk window to E070 (t5), the reasoning-model
+  cap and `_cap_field` to E074 (t3); the quiet webERP sync (E071 dev's
+  finding) to E072 (t5). Why: one more round on E069 costs a qa pass;
+  E070 rewrites the same judge input next. Undo: move the tickets.

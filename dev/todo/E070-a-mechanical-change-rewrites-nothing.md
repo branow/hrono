@@ -69,6 +69,21 @@ Done when:
 - [ ] those three drives are tests through `hrono serve` and the CLI, and
       each fails when its E068 fix is reverted
 
+### 5 the judge sees the changed part of a long section
+Change: `_used_change` (`src/hrono/summarize/propagate.py`) shows a window
+around each diff hunk, not the first `_SPAN` chars of the section (E069
+qa: 146 of 162 file parts on the webERP copy were cut before the hunk;
+median judge prompt 36k chars).
+Done when:
+- [ ] on the webERP copy of t1 of E069 (snap-842d073 synced to 2d8fa77),
+      every used-file part the judge gets contains its hunk; parts cut
+      before the hunk and median prompt size, before and after, in the Log
+- [ ] a section whose only change is past 6000 chars: the real judge sees
+      that line and says minor or major when the statement quotes it
+Also: remove the -shm/-wal files beside the stored step dbs in
+`~/hrono-incremental/db` once no process holds them; open them only
+through copies.
+
 ## Out of scope
 - Rename tolerance; non-code sources (Confluence, Notion) go to the judge.
 
@@ -76,3 +91,4 @@ Done when:
 
 ## Log
 - 2026-11-13 po: created from O2 and mechanical-change-verdict.
+- 2026-11-13 po: t5 added from E069 followups (hunk window, stale -shm/-wal).

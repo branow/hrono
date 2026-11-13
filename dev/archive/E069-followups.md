@@ -1,0 +1,8 @@
+# E069 followups (qa round 1)
+- The judge's BEFORE/AFTER show the head of each changed section, not the changed part: 146 of 162 file parts on the webERP copy were cut at 6000 chars before the hunk, and the median judge prompt was 36k chars. src/hrono/summarize/propagate.py `_used_change`: show a window around each diff hunk instead of the first `_SPAN` chars.
+- On openai reasoning models (gpt-5, o-series), `max_completion_tokens` 16 counts reasoning, so a verdict comes back empty and the panel abstains. src/hrono/summarize/propagate.py `_JUDGE_MAX_TOKENS` and src/hrono/llm/openai.py `_cap_field`: send no cap, or a bigger one, to reasoning models (E074 truncation work).
+- `_cap_field` opens a database connection on every chat request just to read the provider. src/hrono/llm/openai.py:82: read it once per client, or with the connection row already loaded.
+- The stored step dbs in ~/hrono-incremental/db still have -shm/-wal files from opens in place today (step-00 16:43, step-18 16:55, steps 06/07/11-14 14:56). Remove them when no process holds them, and open stored dbs only through copies.
+# E069 followups (qa round 2)
+- claude-code `effort="low"` now applies to every call without lookups, condense included, and condense quality at low effort is unmeasured. src/hrono/llm/claude_code.py:221: compare a few condensations at default and low effort, or limit low effort to the judge through `_capped` params, if the PO wants it judge-only.
+- T4's claude-code before/after was measured on 6 verdicts, not 20 (budget): 1009 -> 443 output tokens, 4 of 6 pairs fell, one 428-token outlier carries most of the drop. A bare `none` still costs 80-90 tokens. Re-measure on 20 when a judge budget allows (dev/in-po/E069 Log).

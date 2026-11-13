@@ -57,6 +57,28 @@ Done when:
 - [ ] on the flask bench copy the upgrade notice's call count matches the
       sync that follows (28, not 25, today), within its "about"
 
+### 4 a condensation at low effort says what it said at default
+Change: E069 made every claude-code call without lookups run at
+`effort="low"` (D29), condense included. Check it costs no brief quality;
+if it does, limit low effort to the judge (`_capped` params).
+Done when:
+- [ ] three flask bench leaves condensed with real claude-code at default
+      and at low effort (6 calls, D22): output tokens and both texts in
+      `evidence/E072/`
+- [ ] human: the three pairs say the same thing
+
+### 5 a sync over an unchanged webERP copy calls nothing
+Change: backlog `archive/sync-never-quiet-on-weberp-copy.md`. `update`
+reports `sql/demo.sql`, `sql/mysql/upgrade2.9-2.9a.sql` and
+`companies/weberpdemo/reportwriter/labels.xml` changed on every sync.
+Find why `diff.diff` returns them (line endings, size, a filter) and fix
+it; skip what E071 already fixed.
+Done when:
+- [ ] a copy of `snap-842d073` synced at its own commit three times, fake
+      models: the second and third syncs report no changed file and make
+      0 model calls (Log); if attached-by-proximity reviews still move
+      children, the count and why are in the Log
+
 ## Out of scope
 - Live price lookups; per-provider price tables beyond today's.
 
@@ -64,3 +86,4 @@ Done when:
 
 ## Log
 - 2026-11-13 po: created from O4 and two backlog files.
+- 2026-11-13 po: t4 (condense at low effort, D29) and t5 (quiet webERP sync) added from E069 followups and E071 dev's finding.
