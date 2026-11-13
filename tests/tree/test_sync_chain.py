@@ -649,6 +649,45 @@ def test_a_tree_stored_before_the_topic_rule_gets_a_fresh_baseline_once(
     assert judge.calls == 0
 
 
+def _attached(db: Database, child: int) -> list[int]:
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT attached FROM node_children WHERE child_id = ?", (child,)
+        ).fetchall()
+    return [int(r["attached"]) for r in rows]
+
+
+def test_only_the_switch_to_the_topic_rule_unforces_attached_edges(
+    built: tuple[Database, Path], tmp_path: Path
+) -> None:
+    # D31: on the sync that switches a stored tree to the topic rule, an edge
+    # the old rule attached is recorded unforced in place; an edge attached
+    # once the tree is on the rule stays attached, so every sync reviews it
+    db, _origin = built
+    with db.connect() as conn, conn:
+        child = int(
+            conn.execute(
+                "SELECT c.child_id FROM node_children c "
+                "JOIN nodes n ON n.id = c.parent_id WHERE n.tree = ? "
+                "ORDER BY c.child_id LIMIT 1",
+                (TREE,),
+            ).fetchone()[0]
+        )
+        conn.execute(
+            "UPDATE node_children SET attached = 1 WHERE child_id = ?",
+            (child,),
+        )
+
+    _run(db, tmp_path, Judge())
+    on_the_rule = _attached(db, child)
+    with db.connect() as conn, conn:
+        conn.execute("UPDATE tree_batch SET topic_space = 0")
+    _run(db, tmp_path, Judge())
+
+    assert on_the_rule == [1]
+    assert _attached(db, child) == [0]
+
+
 def _all_briefs(db: Database) -> dict[int, str]:
     with db.connect() as conn:
         rows = conn.execute(
