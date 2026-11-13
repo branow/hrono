@@ -1740,7 +1740,15 @@ body:has(main.bleed) .subbar-in { max-width: none; }
 .env dt { font-size: .75rem; color: var(--ink-soft); }
 .env dd { margin: 0; overflow-wrap: anywhere; }
 .settings-table td { overflow-wrap: anywhere; }
-.settings-table td.name { white-space: nowrap; }
+.settings-table td.name { max-width: 14rem; }
+.settings-table td.name strong { overflow-wrap: anywhere; }
+.settings-table .muted { color: var(--ink-soft); }
+.settings-table td.readers { min-width: 8rem; }
+.settings-table td { min-width: 6rem; }
+.settings-table td.acts { min-width: 0; }
+.pick .confirm { overflow-wrap: anywhere; min-width: 0; white-space: normal; }
+.pick li { min-width: 0; }
+.filter-line { margin: 0; padding: var(--s3) var(--s4) 0; }
 .settings-table td.name .chip { margin-left: .35rem; }
 .settings-table td.acts { text-align: right; white-space: nowrap; }
 .settings-table .danger-link { color: var(--danger); }

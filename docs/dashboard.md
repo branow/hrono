@@ -221,6 +221,13 @@ health follow, and the page says what outside the server still uses the old
 name (`~/.hrono/agent.json`, export folders). A taken name or a running job
 shows as an error on the field.
 
+The sources table has a Trees column: each tree that lists the source, as a
+link to that tree's settings; "all trees: <name>" for an unscoped tree, which
+reads every source; "no tree reads this source" when none does. It shows the
+sources the picked tree reads, with a line to "Show all N sources"
+(`?all=1`) and back. Two sources over one repository address each carry
+"same location as <other>".
+
 A tree's form carries the insights switch and its threshold. A line beneath
 them says what turning it on would cost, from the same dry run as `PUT
 ?dry_run=true`: how many topics would be reviewed and about how much at API

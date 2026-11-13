@@ -42,6 +42,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import asdict
 from importlib.metadata import version
 from urllib.parse import parse_qs, urlencode
@@ -112,6 +113,7 @@ def config_page(
     done: str = "",
     error: str = "",
     preview: str = "",
+    all: str = "",
 ) -> Response:
     """One registry collection at a time, with secrets masked.
 
@@ -143,6 +145,7 @@ def config_page(
         done=done,
         error=error,
         preview=preview,
+        everything=bool(all),
     )
 
 
@@ -495,6 +498,7 @@ def _render(
     error: str = "",
     draft: dict[str, object] | None = None,
     preview: str = "",
+    everything: bool = False,
 ) -> Response:
     """The page, in whatever state the write that just ran left it."""
     with request.app.state.db.connect() as conn:
@@ -519,6 +523,7 @@ def _render(
         }
         gaps = completeness.gaps(conn)
         environment = _environment(conn)
+        readers = _readers(conn, tables["sources"].rows, tree)
     opened, open_name = _split(edit)
     doomed_in, doomed = _split(delete)
     return templates.TemplateResponse(
@@ -549,6 +554,9 @@ def _render(
                 typed=typed if where == showing else None,
                 draft=draft,
                 preview={"topics": topics, "panel": shown},
+                readers=readers,
+                tree=tree,
+                everything=everything,
             ),
             "can_write": user.role in {"writer", "admin"},
             "gaps": gaps,
@@ -607,6 +615,47 @@ def _ordered() -> list[Descriptor]:
     )
 
 
+def _readers(
+    conn: sqlite3.Connection, sources: Sequence[config_view.Row], tree: str
+) -> dict[str, dict[str, list[str]]]:
+    """For each source: the trees that read it, and the sources beside it.
+
+    `trees` are the scoped trees naming it, `all` the unscoped trees (they
+    read every source), `reads` everything that reads it, and `same` the
+    other sources over the same repository address.
+    """
+    scoped: dict[str, list[str]] = {}
+    unscoped: list[str] = []
+    registered = store.list_all(conn, "trees")
+    for row in registered:
+        named = json.loads(row["config"]).get("sources") or ()
+        if not named:
+            unscoped.append(str(row["name"]))
+        for source in named:
+            scoped.setdefault(str(source), []).append(str(row["name"]))
+    if not any(row["name"] == tree for row in registered):
+        unscoped.append(tree)  # the default: no row, and reads every source
+    by_place: dict[str, list[str]] = {}
+    for row in sources:
+        place = str(row.data.get("url") or "").lower().rstrip("/")
+        if place:
+            by_place.setdefault(place.removesuffix(".git"), []).append(row.name)
+    found = {}
+    for row in sources:
+        place = str(row.data.get("url") or "").lower().rstrip("/")
+        found[row.name] = {
+            "trees": scoped.get(row.name, []),
+            "all": unscoped,
+            "reads": [*scoped.get(row.name, []), *unscoped],
+            "same": [
+                other
+                for other in by_place.get(place.removesuffix(".git"), [])
+                if other != row.name
+            ],
+        }
+    return found
+
+
 def _collection(
     descriptor: Descriptor,
     table: config_view.Table,
@@ -621,6 +670,9 @@ def _collection(
     typed: dict[str, object] | None,
     draft: dict[str, object] | None,
     preview: dict[str, object],
+    readers: dict[str, dict[str, list[str]]],
+    tree: str,
+    everything: bool,
 ) -> dict[str, object]:
     """One collection, with the role its writes actually take.
 
@@ -659,6 +711,7 @@ def _collection(
             mode = "choosing"
         if editing in held and held[editing].is_default:
             mode = "frozen"
+    narrowed = descriptor.collection == "sources" and not everything
     doomed = held.get(deleting) if writable else None
     note, blocked = "", False
     if doomed is not None:
@@ -683,9 +736,13 @@ def _collection(
                 "is_default": row.is_default,
                 "config": row.config,
                 "cells": row.cells(descriptor.collection),
+                "readers": readers.get(row.name),
             }
             for row in table.rows
+            if not narrowed or tree in readers[row.name]["reads"]
         ],
+        "total": len(table.rows),
+        "narrowed": narrowed,
         "mode": mode,
         "form": form,
         "editing": editing,

@@ -1824,3 +1824,81 @@ def test_the_preview_op_is_not_a_stage_the_runs_page_offers(
 
     assert 'value="brief"' in page
     assert 'value="brief-preview"' not in page
+
+
+def _source(browser: Browser, name: str, url: str) -> None:
+    registry_store.insert(
+        browser.conn,  # type: ignore[attr-defined]
+        "sources",
+        name,
+        json.dumps({"name": name, "type": "git", "url": url}),
+        None,
+        "t",
+    )
+
+
+def _rows(page: str) -> dict[str, str]:
+    """Each source's row text by its name, tags stripped."""
+    body = page[page.index('id="sources"') :]
+    rows = re.findall(r"<tr>(.*?)</tr>", body, re.S)
+    return {
+        re.search(r"<strong>(.*?)</strong>", row).group(1): re.sub(  # type: ignore[union-attr]
+            r"\s+", " ", re.sub(r"<[^>]+>", " ", row)
+        )
+        for row in rows
+        if "<strong>" in row
+    }
+
+
+def test_the_sources_table_says_which_trees_read_each_source(
+    browser: Browser,
+) -> None:
+    _source(
+        browser, "twin", html.unescape(browser.stored("sources", "gh")["url"])
+    )  # type: ignore[index]
+    _source(browser, "lone", "https://example.test/lone.git")
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+
+    narrow = browser.config(section="sources", tree="beta")
+    wide = browser.config(section="sources", tree="beta", all="1")
+
+    assert list(_rows(narrow)) == ["gh"]
+    assert 'href="/ui/config?tree=beta&amp;section=trees">beta</a>' in narrow
+    assert "Show all 3 sources" in narrow
+    assert sorted(_rows(wide)) == ["gh", "lone", "twin"]
+    assert "no tree reads this source" in _rows(wide)["lone"]
+    assert "same location as twin" in _rows(wide)["gh"]
+    assert "same location as gh" in _rows(wide)["twin"]
+    assert "same location" not in _rows(wide)["lone"]
+    assert "Show only what beta reads" in wide
+
+
+def test_an_unscoped_tree_shows_on_every_source_row(browser: Browser) -> None:
+    _source(browser, "lone", "https://example.test/lone.git")
+    registry_store.insert(
+        browser.conn,  # type: ignore[attr-defined]
+        "trees",
+        "wide",
+        json.dumps({"name": "wide"}),
+        None,
+        "t",
+    )
+    browser.sign_in()
+
+    rows = _rows(browser.config(section="sources", tree="wide"))
+
+    assert sorted(rows) == ["gh", "lone"]  # an unscoped tree reads both
+    assert all("all trees: wide" in row for row in rows.values())
+    assert not any("no tree reads" in row for row in rows.values())
+
+
+def test_the_sources_table_speaks_ukrainian(browser: Browser) -> None:
+    _source(browser, "lone", "https://example.test/lone.git")
+    browser.sign_in()
+    browser.client.cookies.set("hrono_lang", "uk")
+
+    page = browser.config(section="sources", tree="default", all="1")
+
+    assert "усі дерева: default" in page
+    assert "Показано всі 2 джерела." in page

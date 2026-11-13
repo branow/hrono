@@ -456,7 +456,9 @@
   "A topic gets a review once the briefs under it that no review has covered hold this many characters. The root always gets one.": "Тема отримує перегляд, щойно описи під нею, яких не охопив жоден перегляд, сягають стількох символів. Корінь отримує його завжди.",
   "Optional. A strong model that reviews the biggest topics, once you turn insights on for a tree. Leave empty to skip it.": "Необов'язково. Сильна модель, що переглядає найбільші теми, коли ви вмикаєте інсайти для дерева. Залиште порожнім, щоб пропустити.",
   "Would review {n} topic, about {amount} (estimate)|Would review {n} topics, about {amount} (estimate)": [
-    "Перегляне {n} тему, близько {amount} (оцінка)", "Перегляне {n} теми, близько {amount} (оцінка)", "Перегляне {n} тем, близько {amount} (оцінка)"
+    "Перегляне {n} тему, близько {amount} (оцінка)",
+    "Перегляне {n} теми, близько {amount} (оцінка)",
+    "Перегляне {n} тем, близько {amount} (оцінка)"
   ],
   "Review now runs them; a sync reviews a topic whose brief it rewrites.": "«Переглянути зараз» запускає їх; синхронізація переглядає тему, чий опис переписує.",
   "Review now": "Переглянути зараз",
@@ -498,5 +500,24 @@
   "Renamed {old} to {new}. Still named {old} outside hrono: {where}.": "Перейменовано {old} на {new}. Поза hrono все ще називається {old}: {where}.",
   "project entries in ~/.hrono/agent.json": "записи проєктів у ~/.hrono/agent.json",
   "export folders made under the old name": "папки експорту, створені під старою назвою",
-  "A new name moves the topics, runs, activity and health with it. Nothing is rebuilt.": "Нова назва переносить теми, запуски, активність і стан дерева. Нічого не перебудовується."
+  "A new name moves the topics, runs, activity and health with it. Nothing is rebuilt.": "Нова назва переносить теми, запуски, активність і стан дерева. Нічого не перебудовується.",
+  "Showing {n} source that {tree} reads.|Showing {n} sources that {tree} reads.": [
+    "Показано {n} джерело, яке читає {tree}.",
+    "Показано {n} джерела, які читає {tree}.",
+    "Показано {n} джерел, які читає {tree}."
+  ],
+  "Show all {n} source|Show all {n} sources": [
+    "Показати {n} джерело",
+    "Показати всі {n} джерела",
+    "Показати всі {n} джерел"
+  ],
+  "Showing all {n} source.|Showing all {n} sources.": [
+    "Показано {n} джерело.",
+    "Показано всі {n} джерела.",
+    "Показано всі {n} джерел."
+  ],
+  "Show only what {tree} reads": "Лише те, що читає {tree}",
+  "all trees:": "усі дерева:",
+  "no tree reads this source": "жодне дерево не читає це джерело",
+  "same location as {other}": "те саме розташування, що й {other}"
 }

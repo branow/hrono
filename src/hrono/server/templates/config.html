@@ -389,11 +389,23 @@
   </div>
 
   {% else %}
+  {% if c.name == "sources" %}
+  <p class="hint filter-line" id="sources-filter">
+    {% if c.narrowed %}
+    {{ n_(c.rows|length, "Showing {n} source that {tree} reads.", "Showing {n} sources that {tree} reads.", tree=tree) }}
+    <a href="{{ listing }}&amp;all=1">{{ n_(c.total, "Show all {n} source", "Show all {n} sources") }}</a>
+    {% else %}
+    {{ n_(c.total, "Showing all {n} source.", "Showing all {n} sources.") }}
+    <a href="{{ listing }}">{{ _("Show only what {tree} reads", tree=tree) }}</a>
+    {% endif %}
+  </p>
+  {% endif %}
   <div class="card-body table-wrap">
     <table class="settings-table">
       <thead>
         <tr>
           <th>{{ _("Name") }}</th>
+          {% if c.name == "sources" %}<th>{{ _("Trees") }}</th>{% endif %}
           {% for heading in c.headings %}<th>{{ heading }}</th>{% endfor %}
           <th><span class="visually-hidden">{{ _("Actions") }}</span></th>
         </tr>
@@ -406,7 +418,14 @@
             {% if item.is_default %}<span class="chip">{{ _("shipped default") }}<span class="tip" tabindex="0" role="note" data-tip="{{ _("Shipped with hrono and frozen: it cannot be edited, but it can be reset to what shipped, and you can add your own beside it") }}">?</span></span>{% endif %}
             {% if c.name == "trees" and item.name == tree %}<span class="chip ok">{{ _("current tree") }}</span>{% endif %}
           </td>
-          {% for cell in item.cells %}<td>{{ cell }}</td>{% endfor %}
+          {% if item.readers %}
+          <td class="readers">
+            {% for name in item.readers.trees %}<a href="/ui/config?tree={{ name }}&amp;section=trees">{{ name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+            {% if item.readers.all %}<span class="muted">{{ _("all trees:") }} {{ item.readers.all|join(", ") }}</span>{% endif %}
+            {% if not item.readers.reads %}<span class="muted">{{ _("no tree reads this source") }}</span>{% endif %}
+          </td>
+          {% endif %}
+          {% for cell in item.cells %}<td>{{ cell }}{% if item.readers and loop.index == 2 and item.readers.same %}<br><small class="muted same-place">{{ _("same location as {other}", other=item.readers.same|join(", ")) }}</small>{% endif %}</td>{% endfor %}
           <td class="acts">
             {% if c.name == "trees" %}
             {% if item.name != tree %}<a class="btn small quiet" href="/ui/config?tree={{ item.name }}&amp;section=trees">{{ _("Switch to it") }}</a>{% endif %}

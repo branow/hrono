@@ -18,6 +18,11 @@ and the project adheres to
 - Removing a tree deletes its topics, briefs and history. Removing a source
   deletes its sections, passages and vectors, and is refused while a tree
   lists it. `hrono ... rm` and the dashboard say what goes before the yes.
+- Settings > Sources shows which trees read each source, filters to the
+  picked tree (`?all=1` shows every source) and marks two sources over one
+  location.
+- `POST /jobs` and the dashboard's run doors refuse a tree nobody registered
+  (404) for every op, not only `settle`.
 
 ## [0.1.0]
 
