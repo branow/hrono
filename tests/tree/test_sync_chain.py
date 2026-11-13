@@ -649,6 +649,44 @@ def test_a_tree_stored_before_the_topic_rule_gets_a_fresh_baseline_once(
     assert judge.calls == 0
 
 
+def _all_briefs(db: Database) -> dict[int, str]:
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT b.node_id AS id, b.text AS text FROM briefs b "
+            "JOIN nodes n ON n.id = b.node_id WHERE n.tree = ?",
+            (TREE,),
+        ).fetchall()
+    return {int(r["id"]): str(r["text"]) for r in rows}
+
+
+def test_only_the_topics_a_sync_rewrote_may_change_parent(
+    built: tuple[Database, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # the toy's vectors are all alike, so no topic would move either way; what
+    # is checked is that the sync hands the topic repair the topics it rewrote,
+    # not nothing (every misfit topic of a stored tree may then move)
+    db, origin = built
+    edit(origin, "f0.txt", "module 0 has been completely rewritten now\n")
+    before = _all_briefs(db)
+    dirty: list[object] = []
+
+    def spied(job: Job, context: object, **kwargs: object) -> object:
+        if job.scope.get("part") == repair_module.TOPICS:
+            dirty.append(job.scope.get("dirty"))
+        return repair_module.repair(job, context, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(sync_chain, "repair", spied)
+    _run(db, tmp_path, Judge())
+    after = _all_briefs(db)
+    _run(db, tmp_path, Judge())
+
+    rewritten = sorted(n for n in after if before.get(n) != after[n])
+    assert rewritten
+    assert dirty == [rewritten, []]
+
+
 def test_a_forced_assignment_is_counted(
     built: tuple[Database, Path], tmp_path: Path
 ) -> None:
