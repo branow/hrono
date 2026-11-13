@@ -200,15 +200,26 @@ def _generate_with_cli(
             ) from exc
 
 
+_PROBE_ROOM = 2000
+
+
 def _default_generate(
     config: dict[str, object], connection: dict[str, object], timeout: float
 ) -> str:
     import httpx
 
     provider = str(connection.get("provider", ""))
+    # api.openai.com refuses max_tokens from its reasoning models (gpt-5, the
+    # o-series) and counts their reasoning in max_completion_tokens, so one
+    # token would leave them no room to answer: give them room to say "hi"
+    cap = (
+        {"max_completion_tokens": _PROBE_ROOM}
+        if provider == "openai"
+        else {"max_tokens": 1}
+    )
     body = {
         "model": config["model"],
-        "max_tokens": 1,
+        **cap,
         "messages": [{"role": "user", "content": "hi"}],
     }
     root = api_root(_base_url(connection))

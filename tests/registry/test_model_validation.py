@@ -2,6 +2,7 @@ import json
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 from cryptography.fernet import Fernet
 
@@ -10,6 +11,7 @@ from hrono.crypto.masterkey import reconcile
 from hrono.db.database import Database, open_database
 from hrono.registry import store
 from hrono.registry.descriptor import ValidationContext, ValidationFailed
+from hrono.registry.validation import model_validation
 from hrono.registry.validation.model_validation import validate_model
 
 KEY = Fernet.generate_key()
@@ -200,3 +202,40 @@ def test_a_missing_embedding_backend_says_how_to_install_it(
 
     assert 'uv pip install "hrono[embed]"' in str(caught.value)
     assert "hrono[embed]" in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("provider", "field"),
+    [
+        ("openai", "max_completion_tokens"),
+        ("openai-compatible", "max_tokens"),
+    ],
+)
+def test_the_text_probe_gives_a_reasoning_model_room_to_answer(
+    monkeypatch: pytest.MonkeyPatch, provider: str, field: str
+) -> None:
+    """api.openai.com refuses max_tokens from gpt-5 and o-series models, and
+    one completion token leaves their reasoning no room: they never register."""
+    sent: list[dict] = []
+
+    class _Response:
+        status_code = 200
+
+        @staticmethod
+        def json() -> dict:
+            return {"choices": [{"message": {"content": "hi"}}]}
+
+    def post(url: str, **kwargs: object) -> object:
+        sent.append(kwargs["json"])  # type: ignore[arg-type]
+        return _Response()
+
+    monkeypatch.setattr(httpx, "post", post)
+    model_validation._default_generate(
+        {"model": "gpt-5"}, {"provider": provider}, 5.0
+    )
+
+    body = sent[0]
+    assert field in body
+    assert ("max_tokens" in body) == (field == "max_tokens")
+    if provider == "openai":
+        assert body[field] >= 1000
