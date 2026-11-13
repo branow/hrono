@@ -233,12 +233,15 @@ Updates never re-run the build pipeline. Full rules:
 
 - **`maintain`** (`tree/maintain.py`) builds a tree: sync → split → embed →
   condense → cluster → brief → build to root.
-- **`sync-tree`** (`tree/sync_chain.py`) refreshes one: update → propagate →
-  brief stale leaves → brief stale upper levels (with insights on, each level's
-  passes run right after its briefs, before its parent's) → embed (the
-  condensations and briefs just written) → monitor → repair (once more after a
-  split or dissolve, for the briefs those topics now have) → adopt new leaves →
-  embed. The order is load-bearing, so it is one op. A sync over an unchanged
+- **`sync-tree`** (`tree/sync_chain.py`) refreshes one: update → embed (the
+  condensations) → monitor → repair sections (split, migrate, dissolve: they
+  read section vectors only) → propagate → brief stale leaves → brief stale
+  upper levels (with insights on, each level's passes run right after its
+  briefs, before its parent's) → embed (the briefs) → repair topics (a topic
+  changing parent: it compares brief vectors) → adopt new leaves → embed.
+  Sections are repaired before the first brief, so a topic a split makes or a
+  migration changes is briefed once, never written and thrown away. The order
+  is load-bearing, so it is one op. A sync over an unchanged
   source moves nothing and makes no model call, on a tree built by this version
   or by an older one after its first sync.
 - **`update`** (`tree/update.py`) syncs, diffs files by content hash, re-splits

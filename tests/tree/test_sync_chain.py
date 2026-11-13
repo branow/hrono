@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from hrono import pins
+from hrono.cluster import repair as repair_module
 from hrono.cluster import store as cluster_store
 from hrono.cluster.monitor import baseline, capture_baseline, monitor
 from hrono.db.database import Database
@@ -281,12 +282,14 @@ def test_the_result_says_what_the_run_did(
     }
     assert [stage["op"] for stage in outcome["stages"]] == [
         "update",
+        "embed",  # the condensations, so the monitor measures the new space
+        "monitor",
+        "repair",  # sections: split, migrate, dissolve, before any brief
         "propagate",
         "brief",
         "brief-upper",
-        "embed",  # condensations and briefs, so monitor measures the new space
-        "monitor",
-        "repair",
+        "embed",  # the briefs, which a topic changing parent compares
+        "repair",  # topics: a topic changing parent
         "adopt",
         "embed",
         "health",
@@ -382,7 +385,12 @@ def test_a_failing_stage_names_itself_and_leaves_the_rest_committed(
 
     # the failure names its stage and carries the stages that finished
     assert failed.value.stage == "propagate"
-    assert [s["op"] for s in failed.value.outcome["stages"]] == ["update"]
+    assert [s["op"] for s in failed.value.outcome["stages"]] == [
+        "update",
+        "embed",
+        "monitor",
+        "repair",
+    ]
 
     # update and condense ran before propagate and their work survives
     assert _uncondensed(db) == 0
@@ -445,6 +453,53 @@ def test_a_declining_judge_makes_the_run_incomplete(
 
     assert outcome["abstained"] > 0
     assert outcome["incomplete"] is True
+
+
+class Writing(Judge):
+    """A judge that counts the briefs it wrote for topics of sections."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.leaves = 0
+
+    def complete(self, request: CompletionRequest) -> CompletionResult:
+        judged = "S " in request.content and " M " in request.content
+        if not judged and "=== f" in request.content:
+            self.leaves += 1
+        return super().complete(request)
+
+
+def test_a_topic_a_sync_splits_is_briefed_once(
+    built: tuple[Database, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # repair split a topic AFTER its brief was written, so the brief went with
+    # the retired topic and its halves were briefed again: 384 calls on a
+    # webERP sync. Each topic that stands is briefed exactly once.
+    db, origin = built
+    edit(origin, "f0.txt", "module 0 has been completely rewritten now\n")
+    split = repair_module.split
+    monkeypatch.setattr(repair_module, "MAX_CAP", 2)
+    monkeypatch.setattr(
+        repair_module, "split", lambda *a, **k: split(*a, over=2, **k)
+    )
+    judge = Writing()
+
+    outcome = sync(
+        _job("sync-tree"),
+        job_context(db, tmp_path),
+        encoder_for=fake_encoder,
+        client=judge,
+        core_labeler=lambda vectors: [0] + [1] * (len(vectors) - 1),
+    )
+
+    assert outcome["repaired"]["split"] > 0
+    with db.connect() as conn:
+        leaves = conn.execute(
+            "SELECT COUNT(*) FROM nodes WHERE level = 0"
+        ).fetchone()[0]
+    assert judge.leaves == leaves  # each topic that stands, written once
 
 
 def test_repair_acts_on_what_it_finds(

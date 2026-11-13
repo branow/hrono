@@ -6,10 +6,18 @@ which is hrono's whole differentiator. Without it every stage below is
 implemented and tested while the only thing an operator can trigger is a full
 cold rebuild.
 
-    update -> propagate -> brief (stale leaves) -> brief-upper (every upper
-           level, stale nodes only) -> monitor -> repair -> adopt (brief ->
-           attach orphans at every level -> brief-upper again), always ->
-           embed (the briefs just written, so recall sees them)
+    update -> embed (the condensations) -> monitor -> repair sections
+           (split, migrate, dissolve) -> propagate -> brief (stale leaves) ->
+           brief-upper (every upper level, stale nodes only) -> embed (the
+           briefs) -> repair topics (a topic changing parent) -> adopt
+           (brief -> attach orphans at every level -> brief-upper again),
+           always -> embed (the briefs just written, so recall sees them)
+
+REPAIR OF SECTIONS COMES BEFORE THE BRIEFS: a split, a migration or a
+dissolve changes which sections a topic holds, so a brief written first is
+thrown away when the topic changes under it (384 brief calls on a webERP sync
+that added a source). Only a topic changing parent waits: it compares brief
+vectors.
 
 PROPAGATE COMES BEFORE BRIEF, not the other way round. ``propagate`` judges a
 leaf's NEW content against its STORED brief — the old one — and marks the
@@ -41,7 +49,7 @@ from collections.abc import Mapping
 
 from hrono.cluster.levels import attach_orphans
 from hrono.cluster.monitor import drop_baseline, monitor
-from hrono.cluster.repair import repair
+from hrono.cluster.repair import SECTIONS, TOPICS, repair
 from hrono.embed.op import embed
 from hrono.health import report
 from hrono.health.upgrade import moving_sections
@@ -78,9 +86,11 @@ def sync(
     def embedded() -> Mapping[str, object]:
         return embed(_stage(tree, "embed"), context, encoder_for=encoder_for)
 
-    def repair_stage() -> Mapping[str, object]:
+    def repair_stage(part: str) -> Mapping[str, object]:
         return repair(
-            _stage(tree, "repair"), context, core_labeler=core_labeler
+            _stage(tree, "repair", part=part),
+            context,
+            core_labeler=core_labeler,
         )
 
     def adopt() -> tuple[int, dict[str, object]]:
@@ -96,6 +106,24 @@ def sync(
             client=client,
         ),
     )
+    # the monitor and the section repair read vectors: of the condensations a
+    # tree built before they were embedded still lacks. Embedded here, they
+    # work in the space the tree will be in, and an unchanged source finds
+    # nothing to move
+    with context.database.connect() as conn:
+        respaced = moving_sections(conn, tree) > 0
+    run.run("embed", embedded)
+    if respaced:
+        # a baseline measured on the raw vectors compares nothing to the
+        # condensation vectors the tree is now placed by: measure it afresh
+        with context.database.write() as conn:
+            drop_baseline(conn, tree)
+    measured = run.run(
+        "monitor", lambda: monitor(_stage(tree, "monitor"), context)
+    )
+    # the topics are final before the first brief: a topic a split makes or a
+    # migration changes is judged and briefed once, not written and thrown away
+    repaired = run.run("repair", lambda: repair_stage(SECTIONS))
     judged = run.run(
         "propagate",
         lambda: propagate(_stage(tree, "propagate"), context, client=client),
@@ -109,43 +137,19 @@ def sync(
             lambda: _brief_upper_levels(tree, context, client=client),
         )
     ]
-    # the monitor and repair below read vectors: of the condensations a tree
-    # built before they were embedded still lacks, and of the briefs just
-    # written. Embedded here, they work in the space the tree will be in, not
-    # one the last stage replaces, and an unchanged source finds nothing to move
-    with context.database.connect() as conn:
-        respaced = moving_sections(conn, tree) > 0
+    # a topic changing parent compares brief vectors: the briefs just written
     run.run("embed", embedded)
-    if respaced:
-        # a baseline measured on the raw vectors compares nothing to the
-        # condensation vectors the tree is now placed by: measure it afresh
-        with context.database.write() as conn:
-            drop_baseline(conn, tree)
-    measured = run.run(
-        "monitor", lambda: monitor(_stage(tree, "monitor"), context)
-    )
-    repaired = run.run("repair", repair_stage)
-    reshaped = bool(repaired["split"] or repaired["dissolved"])
+    above = run.run("repair", lambda: repair_stage(TOPICS))
+    repaired = {
+        key: _total(value, above.get(key)) if key != "pinned" else value
+        for key, value in repaired.items()
+    }
     adopted, late = run.run("adopt", adopt)
     reviewed.append(late)
     # brief, brief-upper and adopt wrote node:// brief passages; vectorise
     # them, as maintain does, or recall's cosine leg never sees a brief
     # written by a sync (the v9 eval tree had 11,000 of 11,006 unembedded)
     run.run("embed", embedded)
-    if reshaped:
-        # the topics a split or dissolve made had no brief, so no vector, when
-        # repair placed them: place once more now they do, or the next sync
-        # moves them and rewrites the briefs above for an unchanged source
-        again = run.run("repair", repair_stage)
-        repaired = {
-            key: _total(value, again.get(key)) if key != "pinned" else value
-            for key, value in repaired.items()
-        }
-        if again["migrated"] or again["reparented"]:
-            adopted_more, late = run.run("adopt", adopt)
-            adopted += adopted_more
-            reviewed.append(late)
-            run.run("embed", embedded)
     run.run("health", lambda: report.refresh(context.database, tree))
     with context.database.connect() as conn:
         settle_due = should_settle(conn, tree)
@@ -331,13 +335,24 @@ def _outcome(
     }
 
 
-def _stage(tree: str, op: str, *, level: int | None = None) -> Job:
+def _stage(
+    tree: str,
+    op: str,
+    *,
+    level: int | None = None,
+    part: str | None = None,
+) -> Job:
+    scope: dict[str, object] = {}
+    if level is not None:
+        scope["level"] = level
+    if part is not None:
+        scope["part"] = part
     return Job(
         id=f"sync-{op}",
         parent_id=None,
         tree=tree,
         op=op,
-        scope={} if level is None else {"level": level},
+        scope=scope,
         status="running",
         error=None,
         created_at="t",

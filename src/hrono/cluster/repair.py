@@ -50,6 +50,9 @@ from hrono.registry.collections.trees import DEFAULT_TREE
 MAX_CAP = 30  # summarization budget: a cluster larger than this splits
 MISFIT_THRESHOLD = 0.25  # per-cluster misfit fraction that triggers a migrate
 
+SECTIONS = "sections"  # repair's scope["part"]: split, migrate, dissolve
+TOPICS = "topics"  # ... or a topic changing parent
+
 _Member = tuple[int, str, str]  # section_id, content_hash, path
 CoreLabeler = Callable[[Sequence[Sequence[float]]], Sequence[int]]
 
@@ -60,40 +63,68 @@ def repair(
     *,
     core_labeler: CoreLabeler | None = None,
 ) -> Mapping[str, object]:
-    """Apply the fitting local repair to each cluster from its size + misfit."""
+    """Apply the fitting local repair to each cluster from its size + misfit.
+
+    ``scope["part"]`` runs half: ``sections`` (split, migrate, dissolve: it
+    reads section vectors only, so it can run before any brief is written) or
+    ``topics`` (a topic changing parent: it reads brief vectors, so it runs
+    after the briefs). Without it, both run, sections first.
+    """
     tree = job.tree or DEFAULT_TREE
-    done = {"dissolved": 0, "split": 0, "migrated": 0, "freed": 0}
+    part = job.scope.get("part")
+    done = {
+        "dissolved": 0,
+        "split": 0,
+        "migrated": 0,
+        "freed": 0,
+        "pinned": 0,
+        "reparented": 0,
+        "removed": 0,
+    }
     with context.database.write() as conn:
-        # what a pin HELD is part of this run's outcome
-        held = pins.pinned(conn, pins.MEMBERSHIP)
-        done["pinned"] = len(held)
         model = str(resolve_embedding_model(conn, job.scope)["name"])
-        batch = _batch(conn, tree)
-        # every LEAF, not every centroid: a node whose members all lack a
-        # vector has no centroid, so iterating `node_centroids` made an
-        # emptied leaf invisible to the one repair (dissolve) it needs.
-        for node_id in leaves(conn, tree):
-            size = store.member_count(conn, node_id)
-            forced = len(store.forced_members(conn, node_id))
-            if size < 2:
-                if _holds_pin(conn, node_id, held):
-                    continue  # a human holds a member here
-                done["dissolved"] += int(
-                    dissolve(conn, tree, node_id, model, batch)
-                )
-            elif size > MAX_CAP:
-                done["split"] += len(
-                    split(conn, tree, node_id, model, core_labeler=core_labeler)
-                )
-            elif _needs_migrate(conn, tree, node_id):
-                moved = migrate(conn, tree, node_id, model)
-                done["migrated"] += moved
-                # a forced member that MOVED is a pioneer freed: the
-                # decision an operator most wants to see the system revisit.
-                done["freed"] += min(moved, forced)
-        done["reparented"] = _repair_upper_levels(conn, tree, model)
+        if part != TOPICS:
+            _repair_sections(conn, tree, model, done, core_labeler)
+        if part != SECTIONS:
+            monitor.measure_upper_levels(conn, tree, model)
+            done["reparented"] = _repair_upper_levels(conn, tree, model)
         done["removed"] = _drop_childless(conn, tree)
     return done
+
+
+def _repair_sections(
+    conn: sqlite3.Connection,
+    tree: str,
+    model: str,
+    done: dict[str, int],
+    core_labeler: CoreLabeler | None,
+) -> None:
+    # what a pin HELD is part of this run's outcome
+    held = pins.pinned(conn, pins.MEMBERSHIP)
+    done["pinned"] = len(held)
+    batch = _batch(conn, tree)
+    # every LEAF, not every centroid: a node whose members all lack a
+    # vector has no centroid, so iterating `node_centroids` made an
+    # emptied leaf invisible to the one repair (dissolve) it needs.
+    for node_id in leaves(conn, tree):
+        size = store.member_count(conn, node_id)
+        forced = len(store.forced_members(conn, node_id))
+        if size < 2:
+            if _holds_pin(conn, node_id, held):
+                continue  # a human holds a member here
+            done["dissolved"] += int(
+                dissolve(conn, tree, node_id, model, batch)
+            )
+        elif size > MAX_CAP:
+            done["split"] += len(
+                split(conn, tree, node_id, model, core_labeler=core_labeler)
+            )
+        elif _needs_migrate(conn, tree, node_id):
+            moved = migrate(conn, tree, node_id, model)
+            done["migrated"] += moved
+            # a forced member that MOVED is a pioneer freed: the
+            # decision an operator most wants to see the system revisit.
+            done["freed"] += min(moved, forced)
 
 
 def leaves(conn: sqlite3.Connection, tree: str) -> tuple[int, ...]:

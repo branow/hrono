@@ -140,6 +140,11 @@ the raw vectors and the monitor records it again on the new space.
   levels migrate children in brief space.
 - **Dissolve**: below 2 members → survivors re-enter placement.
 
+A sync runs these in two halves (`repair` takes `scope.part`): split, migrate
+and dissolve first, before any brief is written, so the briefs see the final
+topics; a topic changing parent after the briefs, because it compares brief
+vectors.
+
 ## Settle
 
 `tree/settle.py`. Incremental life degrades structure that no single-topic

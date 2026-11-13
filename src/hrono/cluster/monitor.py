@@ -75,7 +75,7 @@ def monitor(job: Job, context: JobContext) -> Mapping[str, object]:
         write_misfits(
             conn, tree, _misfits(conn, tree, model, targets, centroids)
         )
-        _measure_upper_levels(conn, tree, model)
+        measure_upper_levels(conn, tree, model)
         if first_run:
             capture_baseline(conn, tree, global_rate(conn, tree))
         rate = global_rate(conn, tree)
@@ -89,7 +89,7 @@ def monitor(job: Job, context: JobContext) -> Mapping[str, object]:
     }
 
 
-def _measure_upper_levels(
+def measure_upper_levels(
     conn: sqlite3.Connection, tree: str, model_name: str
 ) -> None:
     """Measure every level above the leaf, in brief space.

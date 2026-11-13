@@ -77,6 +77,9 @@ def plan(conn: sqlite3.Connection, tree: str) -> Plan:
     upper = len(older) - leaves
     if moving:
         split, above = _splits(conn, tree)
+        # a topic that splits is briefed as its halves, never as itself:
+        # the sync splits before it writes a brief
+        leaves -= sum(1 for one in older if one.node_id in split)
         leaves += SPLIT_INTO * len(split)
         upper += len(above)
     return _priced(conn, tree, older, moving, leaves, upper)
