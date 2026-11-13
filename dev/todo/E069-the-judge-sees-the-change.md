@@ -71,6 +71,28 @@ Done when:
 - [ ] the openai and openai-compatible requests carry the cap (test on
       the request body)
 
+### 5 a pre-54 tree upgrades the same however briefs wording changes
+Change: migration 54's backfill rebuilds the old signature from the live
+`briefs.outside()` text (`src/hrono/db/backfill.py:86`); freeze the 0053
+text builder inside backfill (E068 followup).
+Done when:
+- [ ] an unmigrated streamlink step-18 copy upgrades with 7/7 fresh uppers
+      still fresh, after `outside()` wording is changed in a test (test on
+      a pre-54 fixture fails without the freeze)
+
+### 6 the fast suite is green on main
+Change: `tests/server/test_ui_setup.py::test_a_source_that_cannot_be_
+reached_is_refused_and_not_stored` fails on main (0c837b6): adding the
+path `tmp_path / "nowhere"` returns 200 without "cannot reach repository".
+Find why the check accepts it; fix the product if a curator would be let
+through, else the test. Skip if E067 already fixed it on main.
+Done when:
+- [ ] on the real setup page, a repository path that does not exist is
+      refused with "cannot reach repository" and stores no source
+- [ ] `uv run pytest -n auto` passes on the branch with no known failure
+Also: remove the two empty files `~/hrono-incremental/db/step-11` and
+`step-13` an earlier dev left; read stored databases only through copies.
+
 ## Out of scope
 - `mechanical` (E070). Truncation and timeouts (E074).
 

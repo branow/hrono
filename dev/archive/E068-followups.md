@@ -1,0 +1,5 @@
+# E068 followups (qa, 2026-11-13)
+
+- Migration 54's backfill rebuilds the old upper signature from the live `briefs.outside()` text (`src/hrono/db/backfill.py:86`); if `outside()` or `_title` ever change wording, a pre-54 tree upgraded later sees every upper with relations go stale. Fix: freeze the 0053 formula (copy the text builder into backfill) and test it on a pre-54 fixture.
+- The live drives of E068 (step-06 to step-7 sync, three no-change syncs on step-18, unscoped embed with an orphan body) need the local stored trees and a fake openai-compatible server, so they are not in the suite; the qa scripts sat in a session scratchpad. Fix: a small `tests/live/` fake openai-compatible server fixture that the server-level sync tests can reuse.
+- dev opened the original streamlink step databases in place (new `-shm`/`-wal` beside step-06/07/11..14/18) and left two empty files `~/hrono-incremental/db/step-11` and `step-13`; the .db files are unchanged (mtime Nov 9). Fix: delete the two empty files; read originals only through copies.

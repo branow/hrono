@@ -59,6 +59,16 @@ Done when:
 - [ ] ten `mechanical` verdicts listed with their diffs for a hand check
 - [ ] human: the ten sampled `mechanical` verdicts hold against the diff
 
+### 4 server-level sync tests use one fake model server
+Change: a small fake openai-compatible server fixture (`tests/live/` or
+`tests/conftest.py`) that server-level sync tests reuse, so E068's drives
+(a changed leaf judged and re-briefed, three no-change syncs at 0 calls,
+an unscoped embed skipping an orphan body) run in the suite on a small
+generated tree, not only in a qa scratchpad (E068 followup).
+Done when:
+- [ ] those three drives are tests through `hrono serve` and the CLI, and
+      each fails when its E068 fix is reverted
+
 ## Out of scope
 - Rename tolerance; non-code sources (Confluence, Notion) go to the judge.
 
