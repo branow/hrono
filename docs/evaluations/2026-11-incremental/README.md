@@ -152,6 +152,69 @@ hrono's own deterministic gates (fewer flagged as unfaithful). The share
 of briefs with at least one unfaithful claim is high in every tree; that
 is the gate's sensitivity, not something the update causes.
 
+## Steps 6 and 16 with the mechanical gate (E070)
+
+`scripts/replay.py` syncs a stored step again on copies (condense, brief and
+brief-upper are fake and counted; nothing else is paid), with the gate on.
+Judge cost is from hrono's price table (`claude-haiku-5-5`, $0.10 / $0.50 per
+million tokens in and out).
+
+| | step 6 (real judge) | step 16 (fake judge, dry run) |
+|---|---|---|
+| topics changed | 48 | 38 |
+| `mechanical` (ast-equal, no call) | 6 | 2 |
+| judged | 42: none 16, minor 13, major 13 | 36 (the fake judge says none) |
+| judge said `mechanical` | 0 | not applicable |
+| judge calls | 96, about $0.12 (192 in, 74,828 out, 817,062 cache read, 626,102 cache write tokens) | 72, none paid |
+| brief calls, leaf + upper | 42 + 17 (original step 6: 33 + 7, $6.25, 51.4%) | 36 + 6 |
+
+Raw result of step 6: `data/replay-real/step6-on.json`.
+
+What this says, plainly:
+
+- Both steps hold real changes next to the tool bump: renamed arguments, new
+  validators, new try/except, moved code. The gate clears only the true
+  mechanical diffs, 6 of 48 topics and 2 of 38, so the cost of these steps
+  barely moves: step 6 re-briefs 42 leaves here against 33 in the original run
+  (the replay's judge and fake briefs are not the original's, so the counts
+  differ a little in both directions).
+- The saving left is the judged `none` verdicts: 16 of the 42 judged topics on
+  step 6 still rewrote their leaf brief. Adopting `none` without a rewrite
+  (decision D32, E072 t6) leaves 26 leaves on step 6, not 42.
+- Steps 6 and 16 were not replayed with the gate off, and the judge was not
+  asked again: the real-judge budget (D22) was spent on the gate-on run.
+
+### The 6 + 2 gate verdicts, for a hand check
+
+Rerun after E070 t6 (class-body annotations, typing imports still in use), the
+same 6 files on step 6 and the same 2 on step 16: t6 sends none of them to the
+judge. Diffs (changed lines only):
+
+Step 6:
+
+1. `build_backend/__init__.py`: adds `# ruff: file-ignore[non-empty-init-module]`;
+   `# noqa: F403` becomes `# ruff: ignore[undefined-local-with-import-star]`.
+2. `src/streamlink/webbrowser/cdp/client.py`: `# noqa: RUF075` becomes
+   `# ruff: ignore[fallible-context-manager]`.
+3. `tests/webbrowser/cdp/test_client.py`: four `# noqa: PT012` become
+   `# ruff: ignore[pytest-raises-with-multiple-statements]`.
+4. `tests/cli/console/test_console.py`: `# noqa: B010`, `RUF001` (five lines)
+   and `PT011` (two lines) become `# ruff: ignore[...]` comments.
+5. `tests/conftest.py`: `# noqa: PLC2701` and `# noqa: PLC0415` become
+   `# ruff: ignore[...]`.
+6. `src/streamlink/__init__.py`: the names of one `from streamlink.exceptions
+   import ...` are sorted (`NoPluginError, NoStreamsError, PluginError,
+   StreamError, StreamlinkError`).
+
+Step 16:
+
+7. `tests/test_logger.py`: two lines gain `# type: ignore[ty:deprecated]`.
+8. `src/streamlink/plugin/plugin.py`: one line gains
+   `# type: ignore[ty:redundant-condition]`.
+
+The diff lines are in `data/replay-real/step6-on.json` (step 6) and the
+printed result of `replay.py 16 on <dir> --judge fake` (step 16).
+
 ## What this means
 
 - Incremental update is local and faithful: no unchanged section moved
