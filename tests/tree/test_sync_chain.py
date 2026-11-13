@@ -21,7 +21,7 @@ from hrono.llm.client import (
     Usage,
 )
 from hrono.registry import store as registry_store
-from hrono.summarize import review
+from hrono.summarize import briefs, review
 from hrono.tree import sync_chain
 from hrono.tree.maintain import maintain
 from hrono.tree.sync_chain import sync
@@ -176,6 +176,37 @@ def test_a_changed_file_leaves_the_tree_up_to_date(
     assert measured > 0  # monitor ran and stored what it measured
     # and the changed leaf itself was re-briefed, not only its ancestors
     assert _leaf_briefs(db) != leaves_before
+
+
+def test_a_leaf_whose_sections_changed_is_judged_and_re_briefed(
+    built: tuple[Database, Path], tmp_path: Path
+) -> None:
+    # incremental eval H2b read a leaf's re-minted section ids as new content;
+    # the other side is pinned here: a leaf whose sections get NEW content
+    # hashes is judged, its signature moves and its brief is rewritten
+    db, origin = built
+    with db.connect() as conn:
+        leaf = int(
+            conn.execute(
+                "SELECT m.node_id FROM node_members m "
+                "JOIN sections s ON s.id = m.section_id "
+                "WHERE s.path = 'f0.txt'"
+            ).fetchone()[0]
+        )
+        sign = briefs.get(conn, leaf)["member_signature"]
+        text = briefs.get(conn, leaf)["text"]
+    edit(origin, "f0.txt", "module 0 has been completely rewritten now\n")
+
+    _run(db, tmp_path, Judge())
+
+    with db.connect() as conn:
+        row = briefs.get(conn, leaf)
+        judged = conn.execute(
+            "SELECT COUNT(*) FROM update_log WHERE node_id = ?", (leaf,)
+        ).fetchone()[0]
+    assert judged == 1
+    assert row["member_signature"] != sign
+    assert row["text"] != text
 
 
 def test_the_result_says_what_the_run_did(

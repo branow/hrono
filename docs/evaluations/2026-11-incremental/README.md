@@ -96,12 +96,16 @@ are for a tree that hrono itself would have settled after step 6.
   in all 18 steps. 30 unchanged sections moved in steps 15 and 16, both by
   a reported repair (2 splits each).
 - **H2b (no topic with changed members left un-briefed and un-judged):
-  holds in 15 steps, fails in 3.** In steps 7, 12 and 14, the leaf holding
-  `src/streamlink_cli/main.py` got 4 sections with new content (different
-  hashes), yet its brief was not rewritten, no judge verdict was logged
-  for it, and its `member_signature` stayed the same. The topic's brief
-  therefore describes the file as it was before those edits. Cause not
-  investigated in this run.
+  holds in all 18 steps.** The first reading was that in steps 7, 12 and 14
+  the leaf holding `src/streamlink_cli/main.py` got 4 sections with new
+  content and was left alone. Rechecked (E068) on the stored step databases
+  and by replaying 6 to 7, 11 to 12 and 13 to 14 on copies with fake models:
+  the file sits in two leaves, a sync re-mints the section ids of both, and
+  only the leaf whose sections have new content hashes changed (leaf 33 in
+  steps 7 and 12, leaf 32 in step 14). That leaf was judged, its
+  `member_signature` moved and its brief was rewritten each time; the other
+  leaf kept the same hashes, so nothing was owed. The 4 "new" sections were
+  new ids, not new content.
 - **Amplification:** 1.1 leaf briefs and 1.5 briefs in all (leaf + upper)
   rewritten per leaf whose members changed, over all steps. With lookups
   off, a change stays local; compare webERP with lookups on, where 5 files
