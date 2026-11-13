@@ -635,21 +635,26 @@ def _readers(
             scoped.setdefault(str(source), []).append(str(row["name"]))
     if not any(row["name"] == tree for row in registered):
         unscoped.append(tree)  # the default: no row, and reads every source
+    place = {
+        row.name: str(row.data.get("url") or "")
+        .lower()
+        .rstrip("/")
+        .removesuffix(".git")
+        for row in sources
+    }
     by_place: dict[str, list[str]] = {}
-    for row in sources:
-        place = str(row.data.get("url") or "").lower().rstrip("/")
-        if place:
-            by_place.setdefault(place.removesuffix(".git"), []).append(row.name)
+    for name, where in place.items():
+        if where:
+            by_place.setdefault(where, []).append(name)
     found = {}
     for row in sources:
-        place = str(row.data.get("url") or "").lower().rstrip("/")
         found[row.name] = {
             "trees": scoped.get(row.name, []),
             "all": unscoped,
             "reads": [*scoped.get(row.name, []), *unscoped],
             "same": [
                 other
-                for other in by_place.get(place.removesuffix(".git"), [])
+                for other in by_place.get(place[row.name], [])
                 if other != row.name
             ],
         }
