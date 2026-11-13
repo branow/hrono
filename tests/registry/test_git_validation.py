@@ -99,6 +99,31 @@ def test_a_file_url_that_spells_an_auth_word_is_still_just_unreachable() -> (
         validate_git(config, run=lambda url, env, cfg, t: (128, complaint))
 
 
+@pytest.mark.parametrize(
+    ("url", "complaint"),
+    [
+        (
+            "https://Host-403.invalid/r.git",
+            "fatal: unable to access 'https://Host-403.invalid/r.git/': "
+            "Could not resolve host: Host-403.invalid",
+        ),
+        (
+            "git@host-403.invalid:acme/r.git",
+            "ssh: Could not resolve hostname host-403.invalid: "
+            "nodename nor servname provided, or not known\n"
+            "fatal: Could not read from remote repository.",
+        ),
+    ],
+)
+def test_a_host_that_spells_an_auth_word_is_still_just_unreachable(
+    url: str, complaint: str
+) -> None:
+    # git names the host bare, outside the quotes, when it cannot resolve it
+    config = {**body(method="none"), "url": url}
+    with pytest.raises(ValidationFailed, match="cannot reach repository"):
+        validate_git(config, run=lambda url, env, cfg, t: (128, complaint))
+
+
 def test_a_refusal_naming_its_location_is_still_an_auth_failure() -> None:
     complaint = (
         "remote: Permission to acme/repo.git denied.\n"

@@ -11,6 +11,7 @@ import re
 import subprocess
 from collections.abc import Callable
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from hrono.registry.descriptor import ValidationFailed
 from hrono.registry.validation.git_auth import git_auth
@@ -28,6 +29,7 @@ _AUTH_MARKERS = (
     "access denied",
 )
 
+_SCP = re.compile(r"^[^/@:]+@([^/:]+):")  # git@host:owner/repo
 _QUOTED = re.compile(r"'[^'\s]*'")  # how git names a location: no prose
 
 Runner = Callable[[str, dict[str, str], list[str], float], tuple[int, str]]
@@ -58,9 +60,18 @@ def validate_git(
     # refusal: only what git says about it is read
     said = _QUOTED.sub("", stderr.replace(effective, "").replace(url, ""))
     said = said.lower()
+    if host := _host(url):  # named bare when it cannot be resolved
+        said = said.replace(host, "")
     if any(marker in said for marker in _AUTH_MARKERS):
         raise ValidationFailed("authentication failed")
     raise ValidationFailed("cannot reach repository")
+
+
+def _host(url: str) -> str:
+    """The host of an http(s), ssh or scp-like (``git@host:path``) url."""
+    if scp := _SCP.match(url):
+        return scp.group(1).lower()
+    return (urlsplit(url).hostname or "").lower()
 
 
 def _run(
