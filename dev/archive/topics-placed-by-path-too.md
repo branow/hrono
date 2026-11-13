@@ -24,3 +24,5 @@ Decided by the user 2026-11-13: a bug, fix it.
 - Check: a re-brief with unchanged sections moves no topic (test); the
   webERP t2 snapshot (`~/hrono-weberp/db/snap-842d073.db` synced to
   2d8fa77) moves fewer than 8; docs/clustering.md says the new rule.
+
+(po 2026-11-13: folded into E071 tickets 2-4)

@@ -14,3 +14,5 @@ removed with `hrono tree config rm smoke`, then the source with
   remove is refused while a tree still reads it, with the trees named.
 - `rm` asks for confirmation; it should say what will be deleted (topics,
   sections) before the yes.
+
+(po 2026-11-13: folded into E067 tickets 1-2)

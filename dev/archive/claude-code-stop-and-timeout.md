@@ -9,3 +9,5 @@
 - Also (E11, partly fixed): nothing in `src/hrono/llm` checks
   `stop_reason`, so a reply cut at the output limit is stored as whole;
   the openai default is still 4096 tokens (`openai.py:46`).
+
+(po 2026-11-13: folded into E074)

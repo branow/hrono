@@ -9,3 +9,5 @@
   points at the old section rows, so `briefs.member_signature`
   (`src/hrono/summarize/briefs.py:26`) signs the old hashes.
 - Impact: the brief keeps describing old code, silently.
+
+(po 2026-11-13: folded into E068 ticket 1)

@@ -144,3 +144,32 @@ What the PO decided for you, why, and how to undo it. Newest last.
   management (O6); small followups (O7) fold into the epic of their area.
   Why: O2-O4 are measured on syncs O1 makes correct; a wrong rewrite count
   would void their numbers. Undo: reorder plan.md.
+- D24 2026-11-13: the backlog run is eight epics: E068 sync rewrites what
+  changed (O1, with the E061 embed and E055 copy followups), E069 the judge
+  sees the change and minor stops at the parent (O2), E070 mechanical (O2,
+  after E069, measured), E071 repair before briefs and topics placed by
+  folders (O3), E072 second ask and estimates (O4), E073 Runs and Home
+  report the whole job (O4, with the E064 and E066 copy followups), E074
+  clean ends of model calls (O5), E067 remove, rename, Sources shows trees
+  (O6, with POST /jobs from E065). E067 keeps the id the user gave the
+  Sources item and runs last (priority medium). The judge token cap goes in
+  E069 (O2 measures it); stop, timeout and truncation in E074. Why: one
+  area per epic, 3-5 tickets, the order of D23. Undo: re-plan plan.md.
+- D25 2026-11-13: `rm` of a source is refused while a scoped tree names it
+  (the trees named); otherwise it deletes the source's sections, passages
+  and embeddings, and unscoped trees repair the topics that held them on
+  their next sync. Why: deleting a source a tree was configured to read
+  would leave that tree's config pointing at nothing; unscoped trees map
+  every source by definition. Replaces: rm-leaves-data's "either/or".
+  Undo: make rm drop the source from scoped trees' configs too.
+- D26 2026-11-13: a tree rename changes only the server's database; it
+  names, but does not edit, `~/.hrono/agent.json` and export folders. Why:
+  those are the user's files, outside the server. Undo: add a flag that
+  rewrites them.
+- D27 2026-11-13: O5's "no claude child left after 5 s" becomes 25 s. Why:
+  the SDK's close waits 5 s, SIGTERMs, waits 5 s, then SIGKILLs (research/
+  claude-agent-sdk-lifecycle.md); killing earlier loses the session flush.
+  Undo: kill pids ourselves after 5 s.
+- D28 2026-11-13: the run Spent card at four decimals (E066 followups) is
+  part of O7, in E073. The E065 ui-check overlap items are archived: they
+  are fixes to autodev's ui-check, not hrono (D21). Undo: file them again.

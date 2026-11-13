@@ -10,3 +10,5 @@ Decided by the user 2026-11-13 (yes).
   steps cost 5.1-17.2% (`docs/evaluations/2026-11-incremental/README.md:74-80`).
 - Want: `minor` marks the leaf and its parent stale, no higher; `major`
   climbs as today. Docs (`docs/summarization.md`) say the rule.
+
+(po 2026-11-13: folded into E069 ticket 2)

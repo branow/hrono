@@ -11,3 +11,5 @@
   the same gap, and misses migrations (`E064-followups.md`, 25 vs 28 calls).
 - Expected: estimates within the stated "about"; base the per-brief price
   on this tree's own ledger when it has one (as `upgrade.py` does for tokens).
+
+(po 2026-11-13: folded into E072)

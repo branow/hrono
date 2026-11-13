@@ -12,3 +12,5 @@
 - Expected: the judge gets the before and after of the used file (or of
   the sections the statement came from) and can say `none` when the edit
   missed what the brief took.
+
+(po 2026-11-13: folded into E069 ticket 1)

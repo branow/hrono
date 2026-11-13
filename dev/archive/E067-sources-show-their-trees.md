@@ -9,3 +9,5 @@ install: a test tree's source beside the real one, same location).
 - The page can be filtered to one tree (the tree picker's tree by default),
   with a way to see all.
 - Two sources over the same location are marked as such.
+
+(po 2026-11-13: folded into E067 ticket 4)

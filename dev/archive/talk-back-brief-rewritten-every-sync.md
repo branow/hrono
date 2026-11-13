@@ -8,3 +8,5 @@
   limit; same members, prompt and model talk back again.
 - Expected: settled like `ECHOES` after the retry fails (the condense twin
   was fixed in 768c87c, `tree/update.py:174`); Health still lists it.
+
+(po 2026-11-13: folded into E068 ticket 3)

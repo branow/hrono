@@ -19,3 +19,5 @@ name the tree too.
   reason.
 - The output says what still names the old tree outside the server (the
   agent settings, exports), so the user can update it.
+
+(po 2026-11-13: folded into E067 ticket 3)

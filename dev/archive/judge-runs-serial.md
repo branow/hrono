@@ -10,3 +10,5 @@
   (about 2,370 per one-word verdict). Measure today's count before fixing.
 - Expected: judge calls on the same pool brief uses; the cap passed to
   every provider.
+
+(po 2026-11-13: folded into E069 tickets 3-4)

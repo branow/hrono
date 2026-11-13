@@ -14,3 +14,5 @@
 - Also: a rewrite with no real change loses facts at random
   (`docs/evaluations/2026-10-defines-uses/README.md:1107-1109`), so this is
   a quality risk too.
+
+(po 2026-11-13: folded into E068 ticket 2)

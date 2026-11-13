@@ -21,3 +21,5 @@ Decided by the user 2026-11-13.
   (`moving_sections`, baseline drop) moves before it.
 - Check: a sync whose change splits a topic writes each new topic's brief
   once (test on the call count); docs/architecture.md stage list updated.
+
+(po 2026-11-13: folded into E071 ticket 1)

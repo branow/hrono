@@ -89,7 +89,7 @@ a backlog file the user wrote or kept.
   reply cut at the output limit is detected from its stop reason and never
   stored as whole; the openai default output limit fits a brief.
   Evidence: on the flask copy with one real claude-code call in flight
-  (D22), stop the server: no `claude` child of it left after 5 s; a test
+  (D22), stop the server: no `claude` child of it left after 25 s (D27); a test
   provider that times out on one item leaves it pending while the job
   finishes the rest; a truncated reply is refused (test per provider).
 - O6 (asked) An admin removes, renames and tells apart trees and sources.
@@ -110,7 +110,8 @@ a backlog file the user wrote or kept.
 - O7 (asked) The small qa followups are fixed, each folded into the epic
   that touches its area: a finding with an odd number of backticks renders
   every pair as code; a failed review in uk names its item in Ukrainian
-  once; a settle that did nothing says so (E066); `POST /jobs` refuses any
+  once; a run's Spent card shows cents; a settle that did nothing says so
+  (E066, D28); `POST /jobs` refuses any
   tree-scoped op on an unregistered tree (E065); the moving line is short
   in en and uk, and the raw-baseline test fails without its fix (E064); an
   unscoped embed skips condensations of other models (E061); the copy

@@ -19,3 +19,5 @@ Decided by the user 2026-11-13 (option C).
   worth reading) are accepted. The missing `sender:` line rule stays.
 - Check first: count on the same snapshot how many briefs the new rule
   would still send back; the docs (`docs/summarization.md`) say the rule.
+
+(po 2026-11-13: folded into E072 ticket 1)

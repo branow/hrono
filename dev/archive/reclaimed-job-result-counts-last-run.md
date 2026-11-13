@@ -7,3 +7,5 @@
 - Expected: a job reclaimed after a restart reports the whole job's work
   (or says it covers the part after the restart), so Runs and the CLI do
   not under-report what a sync did and cost.
+
+(po 2026-11-13: folded into E073 ticket 1)

@@ -12,3 +12,5 @@ then measure again.
   names and contracts the brief states are unchanged); such a verdict
   rewrites nothing, like `none`, and is logged as its own word.
 - Check: replaying steps 6 and 16 costs a small part of what it did.
+
+(po 2026-11-13: folded into E070)
