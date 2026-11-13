@@ -7,3 +7,4 @@ answers 200 but its text lacks "cannot reach repository" for a path under
 suite reads red for a reason unrelated to the epic in flight. Probably the git
 reach check now accepts a missing local path, or the page words the refusal
 differently.
+- 2026-11-13 po: folded into E069 ticket 6.

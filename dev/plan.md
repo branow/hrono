@@ -1,7 +1,7 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-13, E068 accepted): 8 epics to merge, about 10.3 h and 1.80M
+Left (2026-11-13, E068 merged, E067 accepted): 7 epics to merge, about 9.0 h and 1.60M
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -9,20 +9,22 @@ the sync rules nobody has changed before add a rework round where marked.
 
 | # | Epic | What the user gets | Outcome | Tickets | Hours (build + verify + merge + rework) | Tokens |
 |---|------|--------------------|---------|---------|------|--------|
-| 1 | E068 | a sync rewrites every changed topic's brief and no other; no-change syncs cost nothing | O1, O7 asked | 4 | accepted, merging (0.05) | 200k spent, 10k left |
+| 1 | E068 | a sync rewrites every changed topic's brief and no other; no-change syncs cost nothing | O1, O7 asked | 4 | merged 3fa5d96 | 303k spent |
 | 2 | E069 | the judge sees the change and can say none; minor stops at the parent; judge in parallel, capped | O2 asked | 6 | 0.85 + 0.45 + 0.05 + 0.4 = 1.75 | 300k |
 | 3 | E070 | a format, lint or typing commit rewrites nothing; steps 6 and 16 replayed and measured | O2 asked | 4 | 0.7 + 0.45 + 0.05 + 0.4 = 1.6 | 260k |
 | 4 | E071 | a sync briefs each topic once and moves no topic on a re-brief alone | O3 asked | 4 | 0.6 + 0.45 + 0.05 + 0.4 = 1.5 | 240k |
 | 5 | E072 | fewer second asks; build, sync and upgrade estimates contain the real cost | O4 asked | 3 | 0.45 + 0.3 + 0.05 = 0.8 | 150k |
-| 6 | E073 | Runs counts the whole reclaimed job; Home loads fast; E064/E066 copy fixed | O4, O7 asked | 4 | 0.5 + 0.35 + 0.05 = 0.9 | 170k |
+| 6 | E073 | Runs counts the whole reclaimed job; Home loads fast; E064/E066/E067 copy fixed | O4, O6, O7 asked | 5 | 0.65 + 0.45 + 0.05 = 1.15 | 220k |
 | 7 | E074 | stopping the server ends claude processes; a timeout or cut reply leaves the item | O5 asked | 3 | 0.45 + 0.3 + 0.05 + 0.3 = 1.1 | 170k |
-| 8 | E067 | remove and rename trees and sources cleanly; Sources shows which tree reads what | O6, O7 asked | 5 | building: 0.65 + 0.45 + 0.05 + 0.4 = 1.55 | 250k |
+| 8 | E067 | remove and rename trees and sources cleanly; Sources shows which tree reads what | O6, O7 asked | 5 | accepted, merging (0.05) | spent, 10k left |
 Then: acceptance as a new user on copies of the flask, webERP and streamlink trees (about 1 h, 250k).
 
 Order (one at a time): E068, E067 (started beside it), E069, E070, E071,
 E072, E073, E074, then acceptance (D23, D24). E069 gained E068's frozen
 migration formula and the failing setup test (t5, t6); E070 a fake model
-server fixture for sync tests (t4): +0.5 h, +100k, inside the plan.
+server fixture for sync tests (t4): +0.5 h, +100k, inside the plan. E073
+gained E067's qa followups (t5: uk refusal copy, rename after validation,
+default_tree named, leftover vectors): +0.25 h, +50k, inside the plan.
 
 Model calls: per epic at most 10 real brief, review or upper calls and 150
 real judge calls, on copies of stored trees, never a rebuild (D22, Q4).

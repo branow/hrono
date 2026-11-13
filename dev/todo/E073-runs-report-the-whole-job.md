@@ -64,6 +64,23 @@ Done when:
 - [ ] a run's Spent card shows cents or "<$0.01", never "$0.0000"
 - [ ] an idle settle says it found nothing to do
 
+### 5 the E067 followups: refusals in the reader's language, rename after validation
+Change: `archive/E067-followups.md`.
+Done when:
+- [ ] on the uk dashboard, a refused source delete names its trees in
+      Ukrainian with links to each tree's settings (no CLI command), and the
+      rename refusals (name taken, not a name, a job is running) are
+      Ukrainian field errors; the uk page at 390
+- [ ] a tree edit with a new name and no source ticked is refused whole:
+      the name is unchanged (test)
+- [ ] `hrono tree config rename` names the profile's `default_tree` when it
+      holds the old name
+- [ ] after `sources rm`, condensation-text and path vectors no remaining
+      section uses are gone, and other sources' vectors stay (counts on the
+      streamlink step-18 copy, test)
+Look at: src/hrono/server/ui/settings.py:251,870,
+src/hrono/registry/collections/sources.py:546, registry/collections/trees.py:225
+
 ## Out of scope
 - New Runs page features.
 
@@ -71,3 +88,4 @@ Done when:
 
 ## Log
 - 2026-11-13 po: created from O4, O7 and three backlog files.
+- 2026-11-13 po: ticket 5 added from the E067 qa followups (same dashboard settings area, after E067 merges).
