@@ -31,6 +31,12 @@ from hrono.ingest.split.grammar import parser_for
 
 _QUOTE_WORDS = 6  # a run this long, in the brief, is a quotation
 _TYPING = frozenset({"typing", "typing_extensions"})
+_DOC_OWNERS = (
+    ast.Module,
+    ast.ClassDef,
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+)
 
 
 def same(path: str, before: str, after: str, brief: str) -> bool:
@@ -98,10 +104,7 @@ def _docstrings(tree: ast.AST) -> list[str]:
     return [
         text
         for node in ast.walk(tree)
-        if isinstance(
-            node,
-            (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef),
-        )
+        if isinstance(node, _DOC_OWNERS)
         if (text := ast.get_docstring(node, clean=False)) is not None
     ]
 
@@ -171,10 +174,7 @@ class _Plain(ast.NodeTransformer):
                 and all(isinstance(item, ast.stmt) for item in value)
             ):
                 setattr(node, field, _block(value))
-        if isinstance(
-            node,
-            (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef),
-        ):
+        if isinstance(node, _DOC_OWNERS):
             node.body = [_flat_doc(stmt) for stmt in node.body[:1]] + node.body[
                 1:
             ]
