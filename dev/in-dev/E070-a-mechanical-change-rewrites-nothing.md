@@ -1,0 +1,101 @@
+---
+id: E070
+title: a format, lint or typing change rewrites no brief
+priority: high
+kinds: [backend, perf]
+depends_on: [E069]
+outcomes: [O2]
+journeys: [J4]
+waits_on: []
+---
+
+## Goal
+A curator whose repository gets a linter or type-checker upgrade pays
+today about half a build for briefs that say the same thing (streamlink
+step 6: 51.4%, step 16: 56.6%). The user ruled (2026-11-13) that such a
+change is `mechanical`: it rewrites nothing, like `none`, and is logged as
+its own word. Built after E068 and E069, then measured.
+
+## Build on
+- research/change-impact-judging.md. A non-model gate first: parse the
+  old and new span and compare normalised trees, as Black's safety check
+  does (`ast.compare`, Python 3.13, no new dependency). Normalise: drop
+  type annotations and `# type:` comments, compare imports as a sorted set,
+  whitespace-normalise only docstrings the brief does not quote. Other
+  languages: tree-sitter (already a dependency) node types plus leaf text,
+  comment nodes skipped. A parse failure, or a changed comment or docstring
+  the brief quotes, goes to the judge, never to `mechanical`.
+- Per span, not per commit: a leaf whose changed sections all pass the
+  gate is `mechanical` with no call; otherwise the judge sees only the
+  sections that differ.
+- The judge itself may answer `mechanical` (new verdict word in the prompt;
+  old default's hash on the upgrade list).
+- The leaf's member signature moves (content changed); its brief stays.
+- Rejected: difftastic, GumTree (diff output, not a verdict; rename
+  tolerance is wrong here); `.git-blame-ignore-revs` as proof.
+
+## Tickets
+
+### 1 equal normalised syntax is `mechanical` with no call
+Done when:
+- [ ] tests: reformat, import reorder, added annotations -> `mechanical`;
+      a renamed argument, a changed default, a docstring the brief quotes,
+      unparsable text -> judged
+- [ ] the verdict log says which gate decided (`ast-equal` or `judge`)
+
+### 2 the judge can answer `mechanical`
+Done when:
+- [ ] `mechanical` rewrites nothing, adds no drift, and shows as its own
+      word in the run's verdict counts (CLI and Runs page)
+- [ ] docs/summarization.md says the verdicts and the gate
+
+### 3 steps 6 and 16 replayed cost a small part of what they did
+Change: replay on copies of `~/hrono-incremental/db/step-05.db` and
+`step-15.db` with the real judge (D22) and fake brief models, twice each:
+gate on, and gate off (judge alone).
+Done when:
+- [ ] calls, cost and verdicts of the four replays set beside 51.4% and
+      56.6% of a build in docs/evaluations/2026-11-incremental/README.md
+- [ ] ten `mechanical` verdicts listed with their diffs for a hand check
+- [ ] human: the ten sampled `mechanical` verdicts hold against the diff
+
+### 4 server-level sync tests use one fake model server
+Change: a small fake openai-compatible server fixture (`tests/live/` or
+`tests/conftest.py`) that server-level sync tests reuse, so E068's drives
+(a changed leaf judged and re-briefed, three no-change syncs at 0 calls,
+an unscoped embed skipping an orphan body) run in the suite on a small
+generated tree, not only in a qa scratchpad (E068 followup).
+Done when:
+- [ ] those three drives are tests through `hrono serve` and the CLI, and
+      each fails when its E068 fix is reverted
+
+### 5 the judge sees the changed part of a long section
+Change: `_used_change` (`src/hrono/summarize/propagate.py`) shows a window
+around each diff hunk, not the first `_SPAN` chars of the section (E069
+qa: 146 of 162 file parts on the webERP copy were cut before the hunk;
+median judge prompt 36k chars).
+Done when:
+- [ ] on the webERP copy of t1 of E069 (snap-842d073 synced to 2d8fa77),
+      every used-file part the judge gets contains its hunk; parts cut
+      before the hunk and median prompt size, before and after, in the Log
+- [ ] a section whose only change is past 6000 chars: the real judge sees
+      that line and says minor or major when the statement quotes it
+Also: remove the -shm/-wal files beside the stored step dbs in
+`~/hrono-incremental/db` once no process holds them; open them only
+through copies.
+
+## Out of scope
+- Rename tolerance; non-code sources (Confluence, Notion) go to the judge.
+
+## Tried
+
+## Log
+- 2026-11-13 po: created from O2 and mechanical-change-verdict.
+- 2026-11-13 po: t5 added from E069 followups (hunk window, stale -shm/-wal).
+- 2026-11-13 dev r1 t1 (dcfbb8a): gate `summarize/mechanical.py`; `ast.compare` is 3.14, not 3.13, so Python is compared by `ast.dump` of the normalised tree (the same test, positions omitted). Leaf briefs now keep the section hashes of the files they were written from (`briefs.files`, migration 0057, and a backfill for briefs that still match their members): the old file text is in `contents` but nothing said which hashes it had, and a sync deletes the old sections. A mechanical verdict adopts the new members (signature, member list, files, recall passages) and keeps the brief text: `none` does not (backlog/none-verdict-still-rewrites-the-leaf.md). Migration is 0057 because E071 holds 0056. Real data caught one bug the unit tests had not: an empty `__init__.py` (index error in the normaliser); `same()` now never raises. Verified: 34 gate tests, one propagate drive per kind (reformat, imports, types, moved-in section, brief without files, looked-up file); mutations run, each failed a test: no adopt (3), no membership guard (1), imports not sorted (7), quoted comments ignored (2), parse failure counted as mechanical (3), `upsert` drops files (1), brief stage drops files (1).
+- 2026-11-13 dev r1 t2 (b291701): judge prompt names `mechanical` (E069 default on the upgrade list, tested); `mechanical` count in the sync result, Runs page and Home ("topic with a mechanical change, brief kept", uk added); activity log has a "Decided by" column (`syntax check, no model` / `judge`). Real app: replay of step 5 -> 6 on a copy (fake models, fake judge): `hrono tree sync` result has "mechanical": 6, activity page lists 6 mechanical rows with the gate, Runs page the count, all the same after a server restart; the 6 briefs have the same text, a new member signature, stale 0.
+- 2026-11-13 dev r1 t3 (not finished): `docs/evaluations/2026-11-incremental/scripts/replay.py` replays a step on copies (pin repo and db by copy, fake condense and brief models under their stored upstream names so nothing goes stale, real or fake judge, gate on or off). Dry runs with a fake judge that says `none`: step 6 gate on: 48 topics changed, 6 `mechanical` (ast-equal), 42 judged (84 judge calls), 42 leaf + 5 upper brief calls; 52 of 139 changed files pass the gate. Step 16 gate on: 38 topics, 2 `mechanical`, 36 judged (72 calls), 36 + 6 brief calls; 3 of 61 changed files pass. The ranges hold real changes next to the tool bump (rename chunk -> data, new validators, new try/except), so the gate clears little here; the printed diffs of the non-passing small cases were all real changes. The real-judge runs are not done: four replays need about 400 judge calls and D22 allows 150 per epic (question to PO).
+
+- 2026-11-13 dev r1 part 2 t5 (7413c22): `_used_change` shows, for BEFORE, AFTER and DIFF, the lines around each changed place (10 lines each side, whole places only, 6000 chars a side, the first place always, the rest counted as "[...N more changed places not shown]"), not the head of the section. Measured on a copy of webERP snap-842d073 synced to 2d8fa77 (fake models, fake judge that logs prompts; same sync run with the code before and after): 96 judge prompts, 154 used-file parts. Parts with a changed line missing from their BEFORE/AFTER (cut before the hunk): 138 before, 2 after (one file, CompanyPreferences.php, 1 place of several left out, said so in the part). Median judge prompt 41859 chars before, 31840 after (max 66747 -> 48590). Test: an 800-line section with line 700 changed shows it and the lines around it, not line 1 (fails when the window start is put back to 0). The stale -shm/-wal files beside step-00..18 in ~/hrono-incremental/db were removed (no process held them; the wal files were empty); replay.py copies only the .db.
+- 2026-11-13 dev r1 part 2 t4 (71f1844): `tests/fake_model_server.py` (one openai-compatible server: /v1/embeddings, chat for condense, brief, upper and judge by upstream name, per-role call counts, the texts embedded) and `tests/server/test_sync_server.py` (production app on a real port via `cli._bootstrap` and uvicorn, CLI through CliRunner against a profile, a 37-file repo built once with the real UMAP recipe, 4 s). Six drives: tree built; changed leaf judged and re-briefed (fails with `_judge` returning none); three no-change syncs, 0 text calls and 0 embedded texts (fails with the member-signature freshness test inverted); talk-back brief retried once then left over three syncs (12 calls without the settle in `_rewritable`, 2 with it); unscoped embed never sends an orphan body of a former condense model (fails with 67faac9's src reverted); reformat-only change of a .py file: mechanical 1, judge 0, brief 0, brief text kept, signature moved, update_log gate ast-equal (fails with `mechanical.same` returning False). The app runs in a thread of the test process (what `hrono serve` runs after `_bootstrap`), not a subprocess: a subprocess pays the UMAP compile (9 s) per start.
+- 2026-11-13 dev r1 part 2 t3 (still open): the four real-judge replays and the ten-verdict hand check are not run; D22 gives qa 150 judge calls per epic, the four replays need about 310 (84 + 72 gate on, about the same off). No ruling came, so none were spent.

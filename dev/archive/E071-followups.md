@@ -5,3 +5,5 @@
 - `docs/evaluations/2026-11-weberp/harness/sync_replay.py` is not ruff-formatted and has 2 lint errors; run ruff on it.
 - `health/upgrade.py:84`: `upper += len(above)` counts an upper topic twice when it is also in `older` (older prompt) and above a split; count the union.
 - dev's hand-off says "see question" for T3 but no question was filed in dev/questions.md.
+- (qa round 2) `repair` accepts any `scope.part` (a typo such as `topic` runs both halves) and checks `scope.dirty` only when the topic half runs (`src/hrono/cluster/repair.py:87`); refuse an unknown part with a named error, as `dirty` is.
+- (qa round 2) the webERP README table still heads its E071 column `bcc4be2` with the round-1 counts (31 parents, 177 judge calls) while the text below gives the final head's 21 and 118 (`docs/evaluations/2026-11-weberp/README.md:878`); make the table the last run.

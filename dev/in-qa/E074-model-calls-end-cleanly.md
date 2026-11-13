@@ -68,3 +68,7 @@ Done when:
 ## Log
 - 2026-11-13 po: created from O5 and claude-code-stop-and-timeout.
 - 2026-11-13 po: t3 gained E069 followups (reasoning-model cap, `_cap_field` per request).
+- 2026-11-13 dev: round 1 start, tickets 1-3.
+- 2026-11-13 dev r1: t1 f2fbe71 (Worker.stop releases the running job and cancels calls in flight via llm/inflight; real drive on flask copy: brief job in flight, SIGINT, serve exited in 7 s, claude child gone, job pending attempts 0, restart finished it; mutations: drop store.release, drop scope.cancel, both fail tests).
+- 2026-11-13 dev r1: t2 8e2e067 (Interrupted(Unfinished) on timeout; condense leaves the section, outcome `left`; real stub-claude drive in test_packed; mutations: drop except Interrupted, drop LEFT skip fail).
+- 2026-11-13 dev r1: t3 0ddc574 (CUT per provider, openai default 16000, reasoning floor 25000, provider cached per client; CLI probe with CLAUDE_CODE_MAX_OUTPUT_TOKENS=30: is_error true, subtype success, terminal_reason api_error, text "exceeded the 30 output token maximum"; real drive: served with that env, brief job failed llm-unfinished, no brief stored; 8 mutations fail tests). Brief/upper stages still fail the job on a timeout (only condense leaves items): not built.

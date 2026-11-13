@@ -195,3 +195,12 @@ What the PO decided for you, why, and how to undo it. Newest last.
   every webERP sync stay in E072 t5 (D30). Replaces: T3's literal Done
   when, which those 3 files made unmeasurable. Undo: drop the unforce
   step; the first sync then reviews those edges once.
+- D32 2026-11-13 (E070 finding): a leaf the judge settles as `none` keeps
+  its brief and adopts its new member set, as `mechanical` does; `minor`
+  and `major` re-brief the leaf. Why: your ruling on `mechanical` says it
+  "rewrites nothing, like `none`", and the judge's `none` already means
+  nothing the brief states becomes wrong, incomplete or worth updating;
+  today a `none` leaf is re-briefed anyway (42 leaf calls for 42 `none`
+  topics on the step 6 replay). Built in E072 t6. Replaces: the brief
+  stage re-briefing every leaf whose member signature moved. Undo: drop
+  the adopt step for `none`.

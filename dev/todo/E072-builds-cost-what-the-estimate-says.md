@@ -78,6 +78,24 @@ Done when:
       models: the second and third syncs report no changed file and make
       0 model calls (Log); if attached-by-proximity reviews still move
       children, the count and why are in the Log
+- [ ] E071 qa followups: `repair` with an unknown `scope.part` (e.g.
+      `topic`) is refused with a named error, as `scope.dirty` is
+      (`cluster/repair.py:87`, test); the webERP README's E071 column
+      gives the final head's counts (21 parents, 118 judge calls), not
+      round 1's (`docs/evaluations/2026-11-weberp/README.md:878`)
+
+### 6 a `none` verdict rewrites nothing
+Change (D32): a leaf the judge settles as `none` adopts its new member
+set, as `mechanical` does; its brief stays. `minor` and `major` still
+re-brief the leaf. Backlog `archive/none-verdict-still-rewrites-the-leaf.md`.
+Done when:
+- [ ] the step 6 replay on a copy of `~/hrono-incremental/db/step-05.db`
+      with a fake judge that says `none` makes 0 leaf brief calls for the
+      `none` topics (42 today), and `minor` topics are still re-briefed
+      (test fails without the fix; counts in the Log)
+- [ ] the estimates of t2 and t3 price `none` as free
+- [ ] docs/summarization.md says `none` keeps the brief and records the
+      member set
 
 ## Out of scope
 - Live price lookups; per-provider price tables beyond today's.
@@ -87,3 +105,4 @@ Done when:
 ## Log
 - 2026-11-13 po: created from O4 and two backlog files.
 - 2026-11-13 po: t4 (condense at low effort, D29) and t5 (quiet webERP sync) added from E069 followups and E071 dev's finding.
+- 2026-11-13 po: t5 gains E071's round-2 qa followups; t6 (`none` keeps the brief, D32) from E070 dev's finding.
