@@ -142,10 +142,12 @@ or `- sender: not found (searched: <patterns and Search queries>)`, or \
 line is sent back."""
 
 # a connection the writer's own account says it never searched: "not
-# searched", "not looked up", "not read", "no lookup" - but not "not found
-# (searched: ...)", which is a search that came back empty
+# searched", "not looked up", "no lookup" - but not "not found (searched:
+# ...)", which is a search that came back empty, nor "not read", "not opened"
+# or "not pursued": found, and judged not worth reading (E072; webERP asked
+# again for about 120 of 132 leaves over those lines)
 _UNSEARCHED = re.compile(
-    r"\bnot (?:searched|looked up|read|opened|pursued)\b"
+    r"\bnot (?:searched|looked up)\b"
     r"|\bno (?:lookups?|searches)\b",
     re.IGNORECASE,
 )

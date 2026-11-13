@@ -290,22 +290,42 @@ def test_a_connection_said_unsearched_is_asked_for_again(
     assert len(audit["calls"]) == 2  # both asks' lookups are kept
 
 
-def test_unsearched_reads_only_admissions_from_the_account() -> None:
-    text = (
-        "Brief.\n\n## Lookups\n"
-        "- sender: source/repo/s.py\n"
-        "- A: source/repo/a.py\n"
-        "- B: not found (searched: `B_SUBJECT`)\n"
-        "- C: not searched\n"
-        "- D: listed by grep, not read\n"
-        "- E: not looked up (no lookups were run)\n"
-    )
-    assert lookup.unsearched(text) == (
+def _account(line: str) -> str:
+    return f"Brief.\n\n## Lookups\n- sender: source/repo/s.py\n{line}\n"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
         "- C: not searched",
-        "- D: listed by grep, not read",
         "- E: not looked up (no lookups were run)",
-    )
+        "- F: no lookups",
+        "- G: Not Searched (behaviour not in this topic)",
+    ],
+)
+def test_a_connection_never_searched_is_asked_for_again(line: str) -> None:
+    assert lookup.unsearched(_account(line)) == (line,)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "- A: source/repo/a.py",
+        "- B: not found (searched: `B_SUBJECT`)",
+        "- D: listed by grep, not read",
+        "- H: found by grep, not opened",
+        "- I: found, not pursued (a test helper)",
+    ],
+)
+def test_a_connection_found_and_left_alone_is_accepted(line: str) -> None:
+    assert lookup.unsearched(_account(line)) == ()
+
+
+def test_unsearched_reads_only_the_account() -> None:
     assert lookup.unsearched("Brief. Not searched here.") == (lookup.NO_SENDER,)
+    assert lookup.unsearched("Brief.\n\n## Lookups\n- A: x.py\n") == (
+        lookup.NO_SENDER,
+    )
 
 
 def test_a_brief_that_looked_is_not_asked_again(db: Database) -> None:

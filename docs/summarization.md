@@ -95,7 +95,11 @@ hashes it held (the earlier text stays in `contents`); the `Used` and
 path an agent can open. These calls run with thinking on (budget 4,000):
 without it the writer made 2-5 shallow lookups, with it 8-11. A brief that
 comes back with no lookup at all is asked once more to look first (half the
-leaf briefs of round 10 skipped them). A `Used` line may name a file by its
+leaf briefs of round 10 skipped them). So is one whose `Lookups` section says
+a connection was never searched ("not searched", "not looked up", "no
+lookups") or has no `sender:` line. "not read", "not opened" and "not pursued"
+are accepted: the connection was found and judged not worth reading (webERP
+asked again for about 120 of 132 leaves over those lines). A `Used` line may name a file by its
 repository path or by the tools' path. They are the brief's
 dependencies across branches: `propagate` judges a leaf whose used file
 changed against that change (the statement it took, the sections of the file
