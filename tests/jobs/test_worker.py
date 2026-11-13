@@ -14,12 +14,14 @@ from hrono.db.database import Database, Pool
 from hrono.jobs import store
 from hrono.jobs.model import to_job
 from hrono.jobs.ops import Handler, JobContext
+from hrono.jobs.stages import Stages
 from hrono.jobs.worker import (
     _BEAT_GRACE,
     Worker,
     enqueue,
     reclaim_stranded,
 )
+from hrono.llm.client import Interrupted
 
 
 def database(tmp_path: Path) -> Database:
@@ -543,3 +545,35 @@ def test_stopping_hands_the_running_job_back_and_ends_its_calls(
             "SELECT status, attempts FROM jobs WHERE id = ?", (job_id,)
         ).fetchone()
     assert tuple(row) == ("pending", 0)
+
+
+def test_a_stop_during_a_composite_op_is_not_logged_as_a_failed_job(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    db = database(tmp_path)
+    started = threading.Event()
+
+    def composite(job, context) -> dict[str, object]:
+        stages = Stages()
+
+        def cut() -> None:
+            started.set()
+            while status_of(db, job.id) == "running":
+                time.sleep(0.01)
+            raise Interrupted("claude-code call cancelled")
+
+        stages.run("brief", cut)  # re-raised as StageFailed, cause Interrupted
+        return stages.outcome()
+
+    job_id = enqueue(db, "sync", {})
+    worker = Worker(db, {"sync": composite})
+    with caplog.at_level(logging.INFO, logger="hrono.worker"):
+        worker.start()
+        assert started.wait(5)
+        worker.stop()
+        worker.join(timeout=5)
+
+    messages = [r.getMessage() for r in caplog.records]
+    assert not any("failed" in m for m in messages)
+    assert any("stopped with the server" in m for m in messages)
+    assert status_of(db, job_id) == "pending"

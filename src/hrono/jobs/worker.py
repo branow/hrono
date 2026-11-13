@@ -298,9 +298,10 @@ class Worker(threading.Thread):
         except Exception as exc:  # noqa: BLE001 - a leaf failure is recorded
             # the record keeps the CODE; the driver's own wording lives here,
             # where an operator can read it and a client cannot.
-            if self._stopped.is_set() and isinstance(exc, Interrupted):
+            if self._stopped.is_set() and _interrupted(exc):
                 # the stop cut the op short and handed its job back (the
-                # finish below writes only over ``running``): no failure
+                # finish below writes only over ``running``): no failure,
+                # even when a composite op's stage wrapped the cut
                 _logger.info(
                     "job %s (%s) stopped with the server", job.id, job.op
                 )
@@ -361,6 +362,13 @@ class Worker(threading.Thread):
             )
             if job.parent_id is not None:
                 store.finalize_parent(conn, job.parent_id, _now())
+
+
+def _interrupted(exc: BaseException) -> bool:
+    """A call cut off, or a composite op's stage that failed on one."""
+    return isinstance(exc, Interrupted) or isinstance(
+        exc.__cause__, Interrupted
+    )
 
 
 def _mapped(error: BaseException) -> AppError:
