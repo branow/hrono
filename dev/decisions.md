@@ -233,3 +233,12 @@ What the PO decided for you, why, and how to undo it. Newest last.
   O5 holds (the job ends, the item stays, the CLI and run page say so);
   what is left costs time and wording, not a lost item. Replaces: another
   round on E074. Undo: author the four as their own epic.
+- D36 2026-11-14 (E070 review): E070 merges at 702de1a; qa's two round-2
+  followups ride with the next epics instead of a third round: the gate
+  passing a removed `TYPE_CHECKING` import while its block stays goes to
+  E072 t6 (the verdicts that rewrite nothing), the run page scrolling
+  sideways at 390 px (predates E070) to E073 t4. Why: O2 holds on the
+  measured steps (6 and 2 true mechanical verdicts, the three false yeses
+  judged); a `TYPE_CHECKING` import removal is rare in a lint commit and
+  costs one kept brief, not a lost change. Replaces: another round on
+  E070. Undo: send E070 back with the gate line.

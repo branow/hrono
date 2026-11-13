@@ -69,6 +69,10 @@ Done when:
 - [ ] an idle settle says it found nothing to do
 - [ ] the uk run page's health and monitor stage lines read "stale" and
       "measured" in Ukrainian (COUNTED entries, `server/outcome.py:170`)
+- [ ] E070 followup: the run page at 390 does not scroll sideways (498 px
+      today): the Stage table's cost note wraps under its value and the
+      Changes diff lines scroll inside their own box; en and uk, light and
+      dark, on the stored step 6 replay
 
 ### 5 the E067 followups: refusals in the reader's language, rename after validation
 Change: `archive/E067-followups.md`.
@@ -96,3 +100,4 @@ src/hrono/registry/collections/sources.py:546, registry/collections/trees.py:225
 - 2026-11-13 po: created from O4, O7 and three backlog files.
 - 2026-11-13 po: ticket 5 added from the E067 qa followups (same dashboard settings area, after E067 merges).
 - 2026-11-14 po: t1 and t4 gain E074's sync outcome totals and uk stage words (D35).
+- 2026-11-14 po: t4 gains E070's 390 px run page followup (D36).

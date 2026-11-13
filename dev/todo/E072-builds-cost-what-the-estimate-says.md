@@ -102,6 +102,10 @@ Done when:
       one 300 s timeout, not two, briefs the other topics, and keeps that
       run's `topics_left` (test with the one-marker stub replaces the
       all-hang stub in `tests/summarize/test_brief_timeout.py:25`)
+- [ ] E070 followup: removing `from typing import TYPE_CHECKING` while an
+      `if TYPE_CHECKING:` block stays is judged, not `mechanical`: the names
+      an `if` test reads must still be bound (`summarize/mechanical.py:183`,
+      test that fails on 702de1a's gate)
 
 ## Out of scope
 - Live price lookups; per-provider price tables beyond today's.
@@ -113,3 +117,4 @@ Done when:
 - 2026-11-13 po: t4 (condense at low effort, D29) and t5 (quiet webERP sync) added from E069 followups and E071 dev's finding.
 - 2026-11-13 po: t5 gains E071's round-2 qa followups; t6 (`none` keeps the brief, D32) from E070 dev's finding.
 - 2026-11-14 po: t6 gains E074's adopt re-brief followup (D35).
+- 2026-11-14 po: t6 gains E070's TYPE_CHECKING gate followup (D36).

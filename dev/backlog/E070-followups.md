@@ -6,3 +6,10 @@
 - `claude-haiku-5-5` (what `haiku` resolves to on claude-code today) has no row in `src/hrono/usage/prices.py:60`, so replay.py's judge cost and the run page's Spent card read $0 / "unknown" (qa r1 step 6 real judge: 96 calls, 192 in, 74828 out, 817062 cache read, 626102 cache write tokens, about $0.12 at $0.10/$0.50 per MTok); add the row.
 
 All four folded into E070 t6 (D34, 2026-11-14).
+
+# E070 followups (qa round 2)
+
+- Gate passes removing `from typing import TYPE_CHECKING` while an `if TYPE_CHECKING:` block stays (NameError at import): `_Plain.visit_If` drops the block before `_plain` collects the names in use; `src/hrono/summarize/mechanical.py:183`; when a kept file has a `TYPE_CHECKING` test, require the names in that test to be bound (import or assign), else go to the judge.
+- Run page at 390 px scrolls sideways (page 498 px): the Stage table's Cost column ("unknown no price for sonnet", 409 px) and the Changes diff lines (490 px) do not wrap; `src/hrono/server/templates/` job page; wrap the cost note under the value and let diff lines scroll inside their own box. Not from E070.
+
+Round 2: the TYPE_CHECKING line folded into E072 t6, the run page line into E073 t4 (D36, 2026-11-14).
