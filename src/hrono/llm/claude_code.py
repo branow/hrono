@@ -292,14 +292,16 @@ async def _result(
         # an anyio scope and deadline, not asyncio's: the SDK shields its
         # cleanup from anyio cancellation only, and a cancelled call must not
         # orphan its CLI. The outer scope is what a stopping server cancels.
-        with anyio.CancelScope() as scope:
-            with inflight.registered(
+        with (
+            anyio.CancelScope() as scope,
+            inflight.registered(
                 lambda: loop.call_soon_threadsafe(scope.cancel)
-            ):
-                with anyio.fail_after(timeout):
-                    async for message in query(prompt=content, options=options):
-                        if isinstance(message, sdk.ResultMessage):
-                            found = _payload(message)
+            ),
+            anyio.fail_after(timeout),
+        ):
+            async for message in query(prompt=content, options=options):
+                if isinstance(message, sdk.ResultMessage):
+                    found = _payload(message)
         if scope.cancelled_caught:
             raise Interrupted("the server stopped while claude-code answered")
     except sdk.ClaudeSDKError as exc:

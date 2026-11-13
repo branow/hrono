@@ -257,11 +257,9 @@ CUT_REASONS = frozenset({"max_tokens", "model_context_window_exceeded"})
 def _read(response: object, limit: int | None = None) -> CompletionResult:
     stopped = getattr(response, "stop_reason", None)
     if stopped in CUT_REASONS:
+        at = f" of {limit} tokens" if limit is not None else ""
         raise Unfinished(
-            f"the reply was cut off ({stopped}) at the output limit of "
-            f"{limit} tokens"
-            if limit is not None
-            else f"the reply was cut off ({stopped}) at the output limit"
+            f"the reply was cut off ({stopped}) at the output limit{at}"
         )
     blocks = getattr(response, "content", None) or []
     text = "".join(getattr(block, "text", "") for block in blocks)
