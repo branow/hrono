@@ -138,13 +138,14 @@ def brief_upper(
             )
             store_brief(conn, node_id, text, signature)
 
+    proceed = pool.running(context, job)
     briefed, left = pool.finished(
         pool.mapped(
             pending,
-            pool.leaving(call),
+            pool.leaving(call, proceed),
             keep,
             workers=pool.width(),
-            proceed=pool.running(context.database, job.id),
+            proceed=proceed,
             named=lambda entry: f"topic {entry[0]}",
         )
     )

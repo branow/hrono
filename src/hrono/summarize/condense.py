@@ -77,7 +77,7 @@ def condense(
             _CONTENT_PLACEHOLDER, f"File: {path}\n\n{body}" if path else body
         )
 
-    proceed = pool.running(context.database, job.id)
+    proceed = pool.running(context, job)
 
     def call(pack: tuple[Section, ...]) -> list[Made]:
         return packed.condense_pack(

@@ -94,7 +94,9 @@ def condense_pack(
                 model=model, system="", content=_wrap(alone, nonce)
             )
         )
-    except LLMError:
+    except LLMError as exc:
+        if isinstance(exc, Interrupted) and not proceed():
+            raise  # the stop cut the pack: no section is asked alone
         return [
             _single(completion, model, text, gate, proceed) for text in alone
         ]
@@ -123,6 +125,8 @@ def _single(
     try:
         return answer(completion, request, gate)
     except Interrupted:
+        if not proceed():
+            raise  # the stop cut it: the op ends with the server
         return CompletionResult("", Usage(0, 0)), LEFT
     except Unfinished:
         return CompletionResult("", Usage(0, 0)), UNFINISHED

@@ -237,13 +237,14 @@ def brief(
                 (written.lookups, node_id),
             )
 
+    proceed = pool.running(context, job)
     briefed, left = pool.finished(
         pool.mapped(
             pending,
-            pool.leaving(call),
+            pool.leaving(call, proceed),
             keep,
             workers=pool.width(),
-            proceed=pool.running(context.database, job.id),
+            proceed=proceed,
             named=lambda entry: f"topic {entry[0]}",
         )
     )

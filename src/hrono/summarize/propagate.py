@@ -107,7 +107,7 @@ def propagate(
         judge,
         keep,
         workers=pool.width(),
-        proceed=pool.running(context.database, job.id),
+        proceed=pool.running(context, job),
         named=lambda topic: f"topic {topic.node_id}",
     )
     return _outcome(tuple(verdict for _topic, verdict in verdicts), spent)

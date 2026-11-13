@@ -49,8 +49,9 @@ from collections import deque
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 
-from hrono.db.database import Database
 from hrono.jobs import store
+from hrono.jobs.model import Job
+from hrono.jobs.ops import JobContext
 from hrono.jobs.stages import note_item
 from hrono.llm.client import Interrupted
 
@@ -113,14 +114,19 @@ def mapped[Item, Made](
 
 def leaving[Item, Made](
     compute: Callable[[Item], Made],
+    proceed: Callable[[], bool],
 ) -> Callable[[Item], Made | None]:
-    """``compute``, but a call that was cut off (timed out, server stopped)
-    gives None: the item is left as it was for the next run, not failed."""
+    """``compute``, but a call that timed out gives None: the item is left as
+    it was for the next run, not failed. A call the server's stop cut off (the
+    job no longer ``proceed``\ s) still raises, so the op, and a composite op
+    around it, ends with the server instead of going on with the rest."""
 
     def attempt(item: Item) -> Made | None:
         try:
             return compute(item)
         except Interrupted:
+            if not proceed():
+                raise
             return None
 
     return attempt
@@ -143,13 +149,19 @@ def width() -> int:
         return DEFAULT_WIDTH
 
 
-def running(database: Database, job_id: str) -> Callable[[], bool]:
-    """A predicate that goes False once ``job_id`` stops reading ``running``.
+def running(context: JobContext, job: Job) -> Callable[[], bool]:
+    """A predicate that goes False once the job stops reading ``running``.
+
+    The job is the one the worker runs (``context.job_id``): a composite op's
+    stage job (``sync-brief``) is no row, and polling it would never see a stop
+    or a cancel. ``job.id`` stands in only for an op driven with no worker.
 
     A row that is not there at all answers True: ops are called directly by
     tests and by drivers that enqueued nothing, and a missing row is no
     evidence that anyone asked for a stop.
     """
+
+    database, job_id = context.database, context.job_id or job.id
 
     def alive() -> bool:
         with database.connect() as conn:
