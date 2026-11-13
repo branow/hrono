@@ -56,6 +56,10 @@ COUNTED: dict[str, tuple[str, str]] = {
         "topics the judge could not answer for",
     ),
     "skipped": ("topic skipped", "topics skipped"),
+    "mechanical": (
+        "topic with a mechanical change, brief kept",
+        "topics with a mechanical change, briefs kept",
+    ),
     "skipped_pinned": ("held by hand, left alone", "held by hand, left alone"),
     "forced": (
         "section filed with no good fit",

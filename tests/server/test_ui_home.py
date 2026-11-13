@@ -247,6 +247,20 @@ def test_the_last_run_says_what_it_did(browser: Browser) -> None:
     assert all(line in last for line in said)
 
 
+def test_the_last_run_counts_mechanical_changes_as_their_own_word(
+    browser: Browser,
+) -> None:
+    result = {"judged": 5, "skipped": 1, "mechanical": 4}
+    browser.run("job_done", "succeeded", result)
+    browser.sign_in()
+
+    last = browser.home()
+    last = last[last.index("<h2>Last run</h2>") :]
+
+    assert "4 topics with a mechanical change, briefs kept" in last
+    assert "1 topic skipped" in last
+
+
 def test_the_last_run_is_the_last_one_that_finished_not_the_one_going(
     browser: Browser,
 ) -> None:

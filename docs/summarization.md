@@ -281,10 +281,11 @@ two briefs of identical input already look different
 ([`update-threshold.ipynb`](research/prototype/update-threshold.ipynb), six
 rounds). Generated text is only ever compared against deterministic inputs.
 
-For each leaf whose member set changed, the judge gets the leaf's current
-condensations and its **stored** brief and answers `none`, `minor` or
-`major`: does anything the brief states become wrong, incomplete or worth
-updating? Up to three votes, median verdict: two alike settle a topic, so the
+For each leaf whose member set changed, a gate that makes no call looks
+first (below). What it does not clear goes to the judge, which gets the
+leaf's current condensations and its **stored** brief and answers `none`,
+`mechanical`, `minor` or `major`: does anything the brief states become
+wrong, incomplete or worth updating? Up to three votes, median verdict: two alike settle a topic, so the
 third is asked only when the first two differ. A reply whose first word is not
 a verdict is re-asked once, then abstains (a guessed `none` would silently
 suppress a real climb). The prompt makes `none` the usual answer and asks a
@@ -292,10 +293,37 @@ suppress a real climb). The prompt makes `none` the usual answer and asks a
 topics are judged in the brief stage's pool (`HRONO_LLM_CONCURRENCY`).
 
 - `none`: nothing is marked; the leaf is recorded as judged at that member set.
+- `mechanical`: the change is in form only (layout, import order, type hints,
+  a lint fix). Nothing is marked and the drift does not grow, and the brief
+  is not rewritten: its text stays and its member signature, member list and
+  files move to the new ones, so the brief stage finds nothing owed and the
+  next sync compares with this version. It is a word of its own in the run's
+  counts and in the activity log.
 - `minor`: the parent is marked stale and no higher; the drift grows by 1.
 - `major`: every ancestor up to `D_MAX` (5) levels is marked stale, and the
   drift grows by 2. Drift feeds the settle trigger
   ([clustering.md](clustering.md#settle)).
+
+**The gate** (`summarize/mechanical.py`) is the Black check applied to a
+brief: a changed file is paired with the version the brief was written from
+(the brief keeps each file's section hashes, `briefs.files`, and the old text
+stays in `contents`), both are parsed and the normalised trees compared.
+Python is compared with `ast`; the normaliser drops annotations,
+`TYPE_CHECKING` blocks, imports of `typing` and `from __future__ import
+annotations`, compares each run of imports as a sorted set and collapses
+docstring whitespace. Other source code uses tree-sitter node types and leaf
+text with comment nodes skipped. A file whose trees are equal is
+`mechanical` and the leaf's verdict is `mechanical` with no call when every
+changed file passes; when only some do, the judge reads the files that
+differ and nothing else. It says no, and the judge decides, when either text
+does not parse, the language has no grammar (prose and data never pass),
+a comment or docstring that came or went is one the brief quotes (a run of
+its words, up to six), the brief has no recorded files (written before they
+were kept), or the leaf also gained or lost a section of a file it still
+holds. A looked-up file (`Used`) is gated the same way, from the hashes the
+brief read it by. Each row of the log says which gate decided: `ast-equal`
+or `judge`. Not covered: a rename or an argument reorder (they change the
+tree and go to the judge), and Confluence or Notion text.
 
 Propagate must run before the leaf is re-briefed: re-briefing first rewrites
 the stored brief with the new member signature, so nothing is judged and no

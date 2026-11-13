@@ -15,6 +15,14 @@ and the project adheres to
 
 ### Changed
 
+- A change in form only (a formatter, import sorter, linter or type-checker
+  upgrade) is the verdict `mechanical`: a check that makes no call proves a
+  file's syntax is the same, or the judge says so. The leaf's brief stays, its
+  members move to the new ones, nothing above is marked. It is counted in the
+  run and shown in the activity log with the gate that decided (`ast-equal` or
+  `judge`). Leaf briefs now record the section hashes of the files they were
+  written from (migration 57 fills the ones that are current), and the judge
+  prompt default names `mechanical` (an untouched older default is replaced).
 - Removing a tree deletes its topics, briefs and history. Removing a source
   deletes its sections, passages and vectors, and is refused while a tree
   lists it. `hrono ... rm` and the dashboard say what goes before the yes.

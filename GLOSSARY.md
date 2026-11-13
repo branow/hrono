@@ -83,6 +83,10 @@ pieces.
 **stale** — a brief that no longer matches what its topic holds, because the
 members changed, or the prompt did, or the model did.
 
+**mechanical** — a verdict for a change in form only (layout, import order,
+type hints, a lint fix): the brief still says what the code does, so it is
+kept and nothing above it is marked.
+
 **pin** — a hand edit the pipeline must not undo. Pinning is what makes a
 correction survive the next run.
 

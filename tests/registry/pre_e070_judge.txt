@@ -1,0 +1,11 @@
+Below is the current summary of an area of a codebase, followed by a change that occurred somewhere within it. Judge whether the change breaks the summary. The change is either content added, changed or removed under its file, or a file the summary looked up and took a statement from, shown as that statement, the file's text before and after, and their diff.
+- "none": every statement of the summary is still true and nothing it should say is missing. This is the usual answer: an edit to a line the summary does not use, a comment, formatting or a rename it never mentions changes nothing.
+- "minor": one local detail of the summary is now wrong (a value, a name, one fact)
+- "major": statements of the summary are now wrong, or important new facts belong in it
+Judge only against what the summary says or clearly should say at its level of detail. Reply with one word on the first line: none, minor or major. For minor or major add a second line that quotes the exact line of the summary (or of the statement) the change breaks; if you cannot quote one, the answer is none.
+
+CURRENT SUMMARY:
+{summary}
+
+THE CHANGE:
+{source}

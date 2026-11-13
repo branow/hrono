@@ -309,17 +309,20 @@ file, or a file the summary looked up and took a statement from, shown as \
 that statement, the file's text before and after, and their diff.
 - "none": every statement of the summary is still true and nothing it should \
 say is missing. This is the usual answer: an edit to a line the summary \
-does not use, a comment, formatting or a rename it never mentions changes \
-nothing.
+does not use, a comment or a rename it never mentions changes nothing.
+- "mechanical": the change only reformats the code, reorders imports, adds \
+type hints or applies a lint fix, so the code does what it did and every \
+statement of the summary holds. Say this, not "none", when the whole change \
+is of that kind.
 - "minor": one local detail of the summary is now wrong (a value, a name, one \
 fact)
 - "major": statements of the summary are now wrong, or important new facts \
 belong in it
 Judge only against what the summary says or clearly should say at its level \
-of detail. Reply with one word on the first line: none, minor or major. For \
-minor or major add a second line that quotes the exact line of the summary \
-(or of the statement) the change breaks; if you cannot quote one, the \
-answer is none.
+of detail. Reply with one word on the first line: none, mechanical, minor \
+or major. For minor or major add a second line that quotes the exact line of \
+the summary (or of the statement) the change breaks; if you cannot quote \
+one, the answer is none.
 
 CURRENT SUMMARY:
 {summary}
@@ -474,6 +477,7 @@ PROMPTS = Descriptor(
             "9d65061325e0358da6ae79562e45736472ce6b23556f28113b77e5daac26c187",
         ),
         "judge": (
+            "9364ecdd252b6c54d7f1008a99c77f0631802ca4199eee16410d738a1d8d87c3",
             "e2a9b7509f194480e371a016a8724b79c6295f2a323bc6946164da7f9079eea5",
             "9b92ec608e56117f18f295607cc8c7aa5afecece09fc2400df6aad66418bdfb1",
             "b43674559020cb633470fa667b46aa558a001e8cb4904c6bd51b234b068f1ddb",

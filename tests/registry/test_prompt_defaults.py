@@ -332,3 +332,28 @@ def test_an_edited_judge_prompt_is_kept(tmp_path: Path) -> None:
     row = store.get(conn, "prompts", "judge")
     assert json.loads(row["config"])["template"] == PRE_E069_JUDGE + "!"
     conn.close()
+
+
+# the judge default of E069, which says nothing of `mechanical`
+PRE_E070_JUDGE = (Path(__file__).parent / "pre_e070_judge.txt").read_text()
+
+
+def test_a_tree_holding_the_e069_judge_default_gets_the_mechanical_one(
+    tmp_path: Path,
+) -> None:
+    conn = open_database(tmp_path / "hrono.db")
+    reconcile(conn, KEY)
+    seed_defaults(conn, _cipher(), (PROMPTS,))
+    payload = json.dumps(
+        {"name": "judge", "role": "judge", "template": PRE_E070_JUDGE}
+    )
+    store.replace(
+        conn, "prompts", "judge", payload, None, "t", content_hash(payload)
+    )
+    seed_defaults(conn, _cipher(), (PROMPTS,))
+    row = store.get(conn, "prompts", "judge")
+    shipped = next(d for d in PROMPTS.defaults if d["name"] == "judge")
+    assert json.loads(row["config"])["template"] == shipped["template"]
+    assert '"mechanical"' in shipped["template"]
+    assert '"mechanical"' not in PRE_E070_JUDGE
+    conn.close()

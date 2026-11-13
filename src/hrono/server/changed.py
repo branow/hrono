@@ -303,8 +303,8 @@ def _topics(
                 touch(int(row["parent_id"]), REGROUPED)  # type: ignore[arg-type]
         elif table == "update_log" and op == "insert":
             row = conn.execute(
-                "SELECT node_id, verdict, action, climbed_to FROM update_log "
-                "WHERE id = ?",
+                "SELECT node_id, verdict, action, climbed_to, gate "
+                "FROM update_log WHERE id = ?",
                 (entry["row"],),
             ).fetchone()
             if row is not None and int(row["node_id"]) in topics:
@@ -333,6 +333,12 @@ def _said(row: sqlite3.Row) -> str:
     known = _DECIDED.get((verdict, action))
     if known:
         return _(known)
+    if verdict == "mechanical":
+        if row["gate"] == "ast-equal":
+            return _(
+                "only layout, import order or type hints changed, so its brief was kept and no model was asked"  # noqa: E501
+            )
+        return _("the judge found the change mechanical, so its brief was kept")
     if action == "skipped":
         return _("the judge read the change and found its brief still holds")
     if action == "propagated":

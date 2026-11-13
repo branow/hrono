@@ -262,9 +262,10 @@ Updates never re-run the build pipeline. Full rules:
   Sections too novel for any topic are parked for the rest of the run; at its
   end they form new topics if there are enough of them, and the rest join
   their nearest topic, flagged `forced` for the monitor to re-check.
-- **`propagate`** asks a judge whether a leaf's new content changes what its
-  stored brief says; `minor` or `major` marks ancestor briefs stale and adds
-  drift.
+- **`propagate`** first proves, without a model, that a file changed only
+  in form (`summarize/mechanical.py`), then asks a judge whether a leaf's new
+  content changes what its stored brief says; `minor` or `major` marks
+  ancestor briefs stale and adds drift, `mechanical` keeps the brief as it is.
 - **`monitor`** and **`repair`** measure misfits and split, migrate or
   dissolve one topic at a time.
 - **`settle`** (`tree/settle.py`) is a warm full rebuild that applies only the

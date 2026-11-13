@@ -204,6 +204,7 @@ def _decision(row: object) -> dict[str, object]:
         "verdict": str(row["verdict"]),  # type: ignore[index]
         "action": action,
         "climbed_to": row["climbed_to"],  # type: ignore[index]
+        "gate": str(row["gate"]),  # type: ignore[index]
         "when": str(row["created_at"])[:19].replace("T", " "),  # type: ignore[index]
         # the ACTION carries it, not the verdict: `_record` writes the verdict
         # as "unparseable" and the action as "abstained" (propagate.py)

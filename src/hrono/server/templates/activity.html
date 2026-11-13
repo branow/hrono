@@ -4,7 +4,8 @@
 {% block main %}
 {# The judge's words, as stored, said in the reader's language. #}
 {% set said = {
-  "none": _("none"), "minor": _("minor"), "major": _("major"),
+  "none": _("none"), "mechanical": _("mechanical"), "minor": _("minor"), "major": _("major"),
+  "ast-equal": _("syntax check, no model"), "judge": _("judge"),
   "unparseable": _("unparseable"), "home": _("nearest"), "drain": _("from waiting"),
   "skipped": _("skipped"), "propagated": _("propagated"), "abstained": _("abstained"),
   "forced": _("forced"), "core": _("placed"),
@@ -81,6 +82,7 @@
           <th class="when">{{ _("When") }}</th>
           <th>{{ _("Topic") }}</th>
           <th>{{ _("Verdict") }}</th>
+          <th>{{ _("Decided by") }}</th>
           <th>{{ _("What it did") }}</th>
           <th>{{ _("Climbed to") }}</th>
         </tr>
@@ -91,6 +93,7 @@
         <td class="when">{{ row.when }}</td>
         <td><a href="/ui/trees/{{ tree }}/nodes/{{ row.node_id }}?tree={{ tree }}">{{ _("topic {id}", id=row.node_id) }}</a></td>
         <td><span class="chip">{{ said.get(row.verdict, row.verdict) }}</span></td>
+        <td>{% if row.gate %}{{ said.get(row.gate, row.gate) }}{% else %}<span class="faint">—</span>{% endif %}</td>
         <td>
           {% if row.abstained %}
           <span class="chip warn" title="{{ _("The model could not be read, so no decision was recorded and the summary above may still be out of date") }}">{{ said.get(row.action, row.action) }}</span>
@@ -117,6 +120,7 @@
         {{ (_("{verdict} is the judge's majority answer to how much the change altered what a reader must know — {none}, {minor} or {major}.")|e)|replace("{verdict}", strong(_("verdict")))|replace("{none}", em(said.none))|replace("{minor}", em(said.minor))|replace("{major}", em(said.major)) }}
         {{ (_("{climbed} is the highest topic whose brief was marked for a rewrite.")|e)|replace("{climbed}", strong(_("climbed to"))) }}
         {{ (_("A {none} verdict climbs nowhere.")|e)|replace("{none}", em(said.none)) }}
+        {{ (_("A {mechanical} verdict is a change in form only (layout, import order, type hints): the brief is kept as it is and climbs nowhere.")|e)|replace("{mechanical}", em(said.mechanical)) }}
         {{ _("An amber row is one where no judgement could be reached, which leaves a summary possibly out of date.") }}
       </p>
     </details>

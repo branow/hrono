@@ -100,6 +100,21 @@ def test_an_abstention_is_marked(browser: Browser) -> None:
     assert page.count('class="needs"') == 1  # the abstention, and only it
 
 
+def test_a_mechanical_verdict_says_which_gate_decided(
+    browser: Browser,
+) -> None:
+    browser.sign_in()
+    with browser.conn:  # type: ignore[union-attr]
+        record(browser.conn, TREE, 6, "mechanical", "skipped", gate="ast-equal")  # type: ignore[arg-type]
+        record(browser.conn, TREE, 7, "mechanical", "skipped", gate="judge")  # type: ignore[arg-type]
+
+    page = browser.activity()
+
+    assert "mechanical" in page
+    assert "syntax check, no model" in page
+    assert page.count("syntax check, no model") == 1  # topic 7 was the judge's
+
+
 def test_rows_are_per_tree(browser: Browser) -> None:
     browser.sign_in()
     with browser.conn:  # type: ignore[union-attr]

@@ -483,5 +483,17 @@
     "{n} тему залишено до наступного запуску, її виклик не завершився",
     "{n} теми залишено до наступного запуску, їхні виклики не завершилися",
     "{n} тем залишено до наступного запуску, їхні виклики не завершилися"
-  ]
+  ],
+  "mechanical": "механічна",
+  "syntax check, no model": "перевірка синтаксису, без моделі",
+  "Decided by": "Хто вирішив",
+  "A {mechanical} verdict is a change in form only (layout, import order, type hints): the brief is kept as it is and climbs nowhere.": "Вердикт {mechanical} означає зміну лише форми (розмітка, порядок імпортів, підказки типів): опис лишається як є й нікуди не піднімається.",
+  "only layout, import order or type hints changed, so its brief was kept and no model was asked": "змінилися лише розмітка, порядок імпортів або підказки типів, тож опис залишено й модель не питали",
+  "the judge found the change mechanical, so its brief was kept": "суддя визнав зміну механічною, тож опис залишено",
+  "{n} topic with a mechanical change, brief kept|{n} topics with a mechanical change, briefs kept": [
+    "{n} тему з механічною зміною, опис залишено",
+    "{n} теми з механічною зміною, описи залишено",
+    "{n} тем з механічною зміною, описи залишено"
+  ],
+  "judge": "суддя"
 }
