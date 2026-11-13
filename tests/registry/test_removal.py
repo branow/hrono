@@ -364,3 +364,38 @@ def test_a_run_from_before_a_rename_reverts_under_the_new_name(
     assert _rows(two_trees, "smoke") == dict.fromkeys(OWNED, 0)
     assert two_trees.count("nodes", tree="trial") == 2
     assert two_trees.count("misfit", tree="trial") == 1
+
+
+def test_removing_a_source_keeps_the_vectors_other_sources_cluster_on(
+    rig: Rig,
+) -> None:
+    _register(rig.conn, "sources", name="a", type="git", url="x", auth={})
+    _register(rig.conn, "sources", name="b", type="git", url="y", auth={})
+    _section_bytes(rig, "a", "one.md", b"alpha body\n")
+    _section_bytes(rig, "b", "two.md", b"beta body\n")
+    # `a`'s section is clustered on the vector of its condensation, and its
+    # path is stored as a body too: keyed by bytes no section holds
+    condensed = b"alpha, condensed"
+    path = b"one.md"
+    with rig.conn:
+        rig.conn.execute(
+            "INSERT INTO condensations(content_hash, model_name, text, "
+            "input_tokens, output_tokens, created_at) "
+            "VALUES (?, 'c', ?, 1, 1, 't')",
+            (content_hash(b"alpha body\n"), condensed.decode()),
+        )
+        for body in (condensed, path):
+            istore.upsert_content(rig.conn, content_hash(body), body)
+            embed_store.upsert_vector(
+                rig.conn, content_hash(body), "emb", [0.3, 0.4]
+            )
+    kept = {t: rig.count(t) for t in ("embeddings", "contents")}
+
+    rig.call("DELETE", "/sources/b")
+
+    # only b's own body and vector went
+    assert {t: rig.count(t) for t in ("embeddings", "contents")} == {
+        t: n - 1 for t, n in kept.items()
+    }
+    assert rig.count("embeddings", content_hash=content_hash(condensed)) == 1
+    assert rig.count("condensations") == 1

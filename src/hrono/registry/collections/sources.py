@@ -546,24 +546,39 @@ def _on_delete(conn: sqlite3.Connection, name: str) -> None:
 
     Sections take their passages, topic memberships, pins and notes by
     cascade; the text index is cleared by hand. Bodies, vectors and
-    condensations are shared by content hash, so only those no remaining
-    section or passage uses go. Topics left short of members are repaired by
-    the next sync, as when a file leaves a repository.
+    condensations are shared by content hash, so only those of the source's
+    own sections and passages that no remaining one uses go: the caches also
+    hold bytes no section holds (a condensation's text, which other sources
+    cluster on, a path), and those stay. Topics left short of members are
+    repaired by the next sync, as when a file leaves a repository.
     """
-    sections.clear_source(conn, name)
-    fts.clear_source(conn, name)
-    conn.execute("DELETE FROM source_state WHERE source = ?", (name,))
-    unused = (
-        "content_hash NOT IN (SELECT content_hash FROM sections) "
-        "AND content_hash NOT IN (SELECT content_hash FROM passages)"
+    conn.execute(
+        "CREATE TEMP TABLE gone AS SELECT content_hash FROM sections "
+        "WHERE source = ? UNION SELECT content_hash FROM passages "
+        "WHERE source = ?",
+        (name, name),
     )
-    for table in (
-        "embeddings",
-        "condensations",
-        "condense_refusals",
-        "contents",
-    ):
-        conn.execute(f"DELETE FROM {table} WHERE {unused}")  # noqa: S608
+    try:
+        sections.clear_source(conn, name)
+        fts.clear_source(conn, name)
+        conn.execute("DELETE FROM source_state WHERE source = ?", (name,))
+        conn.execute(
+            "DELETE FROM temp.gone WHERE "
+            "content_hash IN (SELECT content_hash FROM sections) "
+            "OR content_hash IN (SELECT content_hash FROM passages)"
+        )
+        for table in (
+            "embeddings",
+            "condensations",
+            "condense_refusals",
+            "contents",
+        ):
+            conn.execute(
+                f"DELETE FROM {table} WHERE content_hash IN "  # noqa: S608
+                "(SELECT content_hash FROM temp.gone)"
+            )
+    finally:
+        conn.execute("DROP TABLE temp.gone")
 
 
 SOURCES = Descriptor(
