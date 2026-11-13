@@ -142,7 +142,8 @@ Exit codes: 0 ok, 1 failure, 2 usage, 3 server unreachable or timed out,
 4 unauthorized or forbidden, 5 not found. `hrono jobs get` and `watch` exit 1
 for a job that failed or was canceled. Both print what a finished run did, one
 line per count (for example `1 section left for the next run, its call did not
-finish`), above the raw result.
+finish`), then one line per stage of a sync or maintain that did something
+(`brief: 1 topic left for the next run, ...`), above the raw result.
 
 ### The export an agent reads
 

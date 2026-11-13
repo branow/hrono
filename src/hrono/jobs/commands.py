@@ -110,6 +110,15 @@ def _say_outcome(result: object) -> None:
     if isinstance(result, dict):
         for line in outcome.read(result).did:
             typer.echo(f"  {line}")
+        # a composite run's own counts are the tree's; what a stage left
+        # (a topic its call did not finish) is in the stage, as on the run page
+        stages = result.get("stages")
+        for stage in stages if isinstance(stages, list) else ():
+            if not isinstance(stage, dict):
+                continue
+            did = outcome.read(stage.get("result")).did
+            if did:
+                typer.echo(f"  {stage.get('op')}: {', '.join(did)}")
 
 
 def _gate(status: str) -> None:

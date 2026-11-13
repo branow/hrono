@@ -783,3 +783,36 @@ def test_job_get_says_what_it_left_for_the_next_run(
     assert run.exit_code == 0
     assert "3 briefs written" in run.stdout
     assert "2 topics left for the next run" in run.stdout
+
+
+def test_a_watched_sync_says_what_its_stages_left_for_the_next_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # a sync's own counts are the tree's (`briefs_rewritten`); a topic its
+    # brief stage left is only in that stage's result, as the run page's
+    # Stages card shows it (served drive: "9 briefs written" and nothing more)
+    class Streams(FakeClient):
+        def stream(self, path: str):
+            yield 'data: {"id": "j1", "status": "succeeded"}'
+
+    job = {
+        "id": "j1",
+        "op": "sync-tree",
+        "status": "succeeded",
+        "result": {
+            "tree": {"briefs_rewritten": 8},
+            "stages": [
+                {"op": "update", "result": {"changed": False}},
+                {"op": "brief", "result": {"briefed": 8, "topics_left": 1}},
+            ],
+        },
+    }
+    _patch(monkeypatch, "hrono.jobs.commands", Streams(job))
+
+    run = runner.invoke(app, ["jobs", "watch", "j1"])
+
+    assert run.exit_code == 0
+    assert (
+        "1 topic left for the next run, its call did not finish" in run.stdout
+    )
+    assert "update:" not in run.stdout  # a stage that did nothing says nothing
