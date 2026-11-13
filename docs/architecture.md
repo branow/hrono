@@ -33,8 +33,8 @@ one server and one knowledge base. See [api.md](api.md).
   the `claude` subprocess behind each, and shutdown waits up to 25 s for that.
   A call that times out, or is cut off by the stop, raises `Interrupted`. The
   item it was for is left as it was, with no refusal on record, and the run
-  reports it as `left`: condense leaves the section, brief and upper leave the
-  topic stale, and an insights review stores no pass, so the topic stays due.
+  reports it (`left` for condense, `topics_left` for brief and upper):
+  condense leaves the section, brief and upper leave the topic stale, and an insights review stores no pass, so the topic stays due.
   The next run asks again.
 - **Registry** (`src/hrono/registry/`): five collections, `sources`,
   `connections`, `models`, `prompts` and `trees`, on one generic CRUD engine.
