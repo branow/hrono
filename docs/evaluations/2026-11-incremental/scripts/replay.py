@@ -4,8 +4,12 @@ Usage: python3 replay.py <step> <on|off> <out-dir>
            [--judge real|fake|fake-minor]
 
 Takes ``~/hrono-incremental/db/step-<N-1>.db`` and the pin repository, both
-only by copy, moves the copy's pin to the step's commit and runs
-``hrono tree sync streamlink`` against a server started on the copy.
+only by copy, moves the copy's pin to the step's commit, points the copy's
+source at the pin copy (``hrono sources set``: hrono's git environment drops
+``GIT_CONFIG_GLOBAL``, so an ``insteadOf`` rewrite never applies) and runs
+``hrono tree sync streamlink`` against a server started on the copy. After
+the sync it checks that ``source_state`` holds the step's commit and exits
+with an error otherwise, so a sync to the wrong commit is never measured.
 
 - condense, brief and brief-upper (every model but the judge) are re-pointed at
   a fake openai-compatible server in this process. Its condense answer is the
@@ -43,6 +47,7 @@ REPO = Path(__file__).resolve().parents[4]
 WORK = Path("~/hrono-incremental").expanduser()
 PLAN = REPO / "docs/evaluations/2026-11-incremental/steps-plan.tsv"
 TREE = "streamlink"
+SOURCE = "streamlink"
 PIN = "/Users/orest/hrono-incremental/pin.git"
 CALLS: dict[str, int] = {}
 
@@ -144,9 +149,6 @@ def main() -> None:
     )
     start = WORK / "db" / f"step-{args.step - 1:02d}.db"
     shutil.copyfile(start, out / "hrono.db")
-    (out / "gitconfig").write_text(
-        f'[url "{pin}"]\n\tinsteadOf = {PIN}\n[safe]\n\tdirectory = *\n'
-    )
     base = sqlite3.connect(out / "hrono.db")
     last_call = base.execute(
         "select coalesce(max(id), 0) from llm_calls"
@@ -166,7 +168,6 @@ def main() -> None:
         if k != "CLAUDECODE" and not k.startswith("CLAUDE_CODE")
     }
     env.update(
-        GIT_CONFIG_GLOBAL=str(out / "gitconfig"),
         HRONO_HOME=str(out / "home"),
         HRONO_DB=str(out / "hrono.db"),
     )
@@ -236,6 +237,22 @@ def main() -> None:
                 }
             ),
         )
+        hrono(
+            env,
+            "sources",
+            "set",
+            SOURCE,
+            "-f",
+            "-",
+            stdin=json.dumps(
+                {
+                    "name": SOURCE,
+                    "type": "git",
+                    "url": str(pin),
+                    "auth": {"method": "none"},
+                }
+            ),
+        )
         # the upstream names stay the stored ones: a brief is stale when its
         # model's upstream name or params change, and every one would be
         roles = {
@@ -286,7 +303,25 @@ def main() -> None:
         server.terminate()
         server.wait(timeout=30)
         fake.shutdown()
+    check_commit(out, args.step)
     summarise(out, last_call, last_verdict, args)
+
+
+def check_commit(out: Path, step: int) -> None:
+    """Fail unless the sync left ``source_state`` at the step's commit."""
+    db = sqlite3.connect(f"file:{out / 'hrono.db'}?mode=ro", uri=True)
+    row = db.execute(
+        "select version from source_state where source = ?", (SOURCE,)
+    ).fetchone()
+    db.close()
+    held = row[0] if row else None
+    want = step_commit(step)
+    print(f"source_state {SOURCE}: {held} (step {step}: {want})")
+    if held != want:
+        sys.exit(
+            f"the sync ended at {held}, not step {step}'s commit {want}: "
+            "its numbers measure the wrong steps"
+        )
 
 
 def summarise(
