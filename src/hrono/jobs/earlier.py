@@ -10,8 +10,9 @@ previous run had finished (and the one it was in) off the job row, the new run
 stores them in its own result under ``earlier``, and ``whole_job`` adds them
 to the counts when the run ends. A stage the ledger counts one call per item
 for (a condensation) is added from the ledger, which also holds the part of
-the stage that was cut. A brief is counted by the topic, from the change
-journal: the ledger counts a call the gate sent back as a brief too. The
+the stage that was cut. A brief stage that finished keeps its own count; the
+one that was cut is counted by the topic, from the change journal: the
+ledger counts a call the gate sent back as a brief too. The
 tree's diff is read from the same journal, which holds the writes of every run
 of the job. What cannot be added up (a cut judge stage: a panel of calls per
 topic) is said so: "counts since the restart".
@@ -86,11 +87,9 @@ def whole_job(
     stages = [dict(s) for s in out.get("stages", []) if isinstance(s, dict)]
     ledger = _calls_before(conn, job_id, str(earlier["at"]))
     # the ledger counts a condensation once, finished stage or cut stage
-    # alike, and the journal a brief: these are read instead of the stages'
-    # own counts
-    counted = frozenset(
-        [key for _, key, _ in _ONE_CALL_EACH.values()] + ["briefed"]
-    )
+    # alike: it is read instead of the stages' own counts. A finished brief
+    # stage keeps its own count; the journal gives the cut one's
+    counted = frozenset(key for _, key, _ in _ONE_CALL_EACH.values())
     seen: dict[str, int] = {}
     for old in before:
         op = str(old.get("op"))
@@ -109,8 +108,9 @@ def whole_job(
     for role, (op, key, nested) in _ONE_CALL_EACH.items():
         if ledger.get(role):
             _add_calls(stages, op, key, nested, ledger[role])
+    cut = earlier.get("cut")
     for op, written in _briefs_before(conn, job_id, str(earlier["at"])).items():
-        if written:
+        if written and op == cut:
             _add_calls(stages, op, "briefed", None, written)
     for key, value in list(out.items()):
         if key == "tree":

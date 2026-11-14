@@ -146,3 +146,33 @@ def test_sections_measured_are_not_added_across_runs(tmp_path: Path) -> None:
     assert whole["measured"] == 21
     assert whole["stages"][0]["result"]["measured"] == 21
     db.close()
+
+
+def test_a_stage_that_finished_before_the_restart_keeps_its_own_count(
+    tmp_path: Path,
+) -> None:
+    # cut after brief-upper finished (in embed): brief-upper wrote topics
+    # 1-3, and adopt, after the restart, wrote topics 2 and 3 again; the
+    # brief-upper line still says the 3 it wrote, adopt its 2
+    db = Database.at(tmp_path / "hrono.db")
+    _job_with(db, {"stages": [], "current": {"op": "embed"}})
+    _wrote_briefs(db, [1, 2, 3], ["2026-11-14T09:00:00.100Z"])
+    _wrote_briefs(db, [2, 3], ["2026-11-14T10:00:05.000Z"])
+    result = {
+        "stages": [
+            {"op": "brief-upper", "seconds": 1, "result": {"briefed": 0}},
+            {"op": "adopt", "seconds": 1, "result": {"briefed": 2}},
+        ],
+        "earlier": {
+            "at": NOW,
+            "stages": [
+                {"op": "brief-upper", "seconds": 1, "result": {"briefed": 3}}
+            ],
+            "cut": "embed",
+        },
+    }
+    with db.connect() as conn:
+        whole = earlier.whole_job(conn, "job_a", result)
+    said = [outcome.read(s["result"]).did for s in whole["stages"]]
+    assert said == [["3 briefs written"], ["2 briefs written"]]
+    db.close()
