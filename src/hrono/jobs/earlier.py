@@ -12,10 +12,9 @@ to the counts when the run ends. A stage the ledger counts one call per item
 for (a condensation) is added from the ledger, which also holds the part of
 the stage that was cut. A brief is counted by the topic, from the change
 journal: the ledger counts a call the gate sent back as a brief too. The
-tree's diff is read from the
-change journal, which holds the writes of every run of the job. What cannot be
-added up (a cut judge stage: a panel of calls per topic) is said so: "counts
-since the restart".
+tree's diff is read from the same journal, which holds the writes of every run
+of the job. What cannot be added up (a cut judge stage: a panel of calls per
+topic) is said so: "counts since the restart".
 """
 
 from __future__ import annotations
