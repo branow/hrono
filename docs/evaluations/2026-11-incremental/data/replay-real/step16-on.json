@@ -1,34 +1,50 @@
 {
   "step": 16,
   "gate": "on",
-  "judge": "fake",
+  "judge": "real",
   "calls": {
     "condense": {
-      "calls": 121,
+      "calls": 110,
       "usd": 0.0
     },
     "embedding": {
-      "calls": 24,
+      "calls": 21,
       "usd": 0.0
     },
     "judge": {
       "calls": 72,
-      "usd": 0.0
+      "usd": 0.039194450000000006
     },
     "brief": {
-      "calls": 36,
+      "calls": 16,
       "usd": 0.0
     },
     "brief-upper": {
-      "calls": 6,
+      "calls": 18,
       "usd": 0.0
     }
   },
   "verdicts": {
-    "mechanical/ast-equal": 2,
-    "none/judge": 36
+    "major/judge": 10,
+    "mechanical/ast-equal": 3,
+    "minor/judge": 6,
+    "none/judge": 16
   },
   "sample": [
+    {
+      "node": 32,
+      "gate": "ast-equal",
+      "path": "src/streamlink_cli/show_matchers.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -26,3 +26,3 @@",
+        "     for flag in (re.IGNORECASE, re.VERBOSE)",
+        "-    if flag.name",
+        "+    if flag.name  # type: ignore[ty:redundant-condition]",
+        " }  # fmt: skip"
+      ]
+    },
     {
       "node": 40,
       "gate": "ast-equal",

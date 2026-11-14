@@ -4,31 +4,30 @@
   "judge": "real",
   "calls": {
     "condense": {
-      "calls": 266,
+      "calls": 100,
       "usd": 0.0
     },
     "embedding": {
-      "calls": 44,
+      "calls": 11,
       "usd": 0.0
     },
     "judge": {
-      "calls": 96,
-      "usd": 0.12386657000000001
+      "calls": 14,
+      "usd": 0.0069998199999999995
     },
     "brief": {
-      "calls": 42,
+      "calls": 4,
       "usd": 0.0
     },
     "brief-upper": {
-      "calls": 17,
+      "calls": 4,
       "usd": 0.0
     }
   },
   "verdicts": {
-    "major/judge": 13,
-    "mechanical/ast-equal": 6,
-    "minor/judge": 13,
-    "none/judge": 16
+    "mechanical/ast-equal": 25,
+    "minor/judge": 4,
+    "none/judge": 3
   },
   "sample": [
     {
@@ -38,14 +37,24 @@
       "diff": [
         "--- before",
         "+++ after",
-        "@@ -1 +1,2 @@",
-        "+# ruff: file-ignore[non-empty-init-module]",
-        " from __future__ import annotations",
-        "@@ -11,3 +12,3 @@",
+        "@@ -11,3 +11,3 @@",
         " # noinspection PyUnresolvedReferences",
         "-from setuptools.build_meta import *  # noqa: F403",
         "+from setuptools.build_meta import *  # ruff: ignore[undefined-local-with-import-star]",
         " from setuptools.command.egg_info import egg_info as _egg_info"
+      ]
+    },
+    {
+      "node": 2,
+      "gate": "ast-equal",
+      "path": "src/streamlink/validate/__init__.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -1,2 +1,2 @@",
+        "-# ruff: noqa: A004, I001",
+        "+# ruff: file-ignore[builtin-import-shadowing, unsorted-imports]",
+        " # order the module members logically (autodoc_member_order == \"bysource\")"
       ]
     },
     {
@@ -60,6 +69,20 @@
         "-        yield proxy  # noqa: RUF075",
         "+        yield proxy  # ruff: ignore[fallible-context-manager]",
         "         await self.fulfill_request("
+      ]
+    },
+    {
+      "node": 15,
+      "gate": "ast-equal",
+      "path": "tests/stream/dash/test_dash.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -527,3 +527,3 @@",
+        "         queued: bool | None = None",
+        "-        try:  # noqa: PLW0717",
+        "+        try:  # ruff: ignore[too-many-statements-in-try-clause]",
+        "             while True:"
       ]
     },
     {
@@ -89,6 +112,72 @@
         "-        with pytest.raises(ExceptionGroup) as excinfo:  # noqa: PT012",
         "+        with pytest.raises(ExceptionGroup) as excinfo:  # ruff: ignore[pytest-raises-with-multiple-statements]",
         "             async with trio.open_nursery() as nursery:"
+      ]
+    },
+    {
+      "node": 19,
+      "gate": "ast-equal",
+      "path": "src/streamlink/stream/dash/dash.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -101,3 +101,3 @@",
+        "         s = time()",
+        "-        yield  # noqa: RUF075",
+        "+        yield  # ruff: ignore[fallible-context-manager]",
+        "         time_to_sleep = duration - (time() - s)",
+        "@@ -247,3 +247,3 @@",
+        " ",
+        "-    def __json__(self):  # noqa: PLW3201",
+        "+    def __json__(self):  # ruff: ignore[bad-dunder-method-name]",
+        "         json = dict(type=self.shortname())"
+      ]
+    },
+    {
+      "node": 22,
+      "gate": "ast-equal",
+      "path": "tests/stream/test_ffmpegmux.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -194,3 +194,3 @@",
+        "         assert output.command == [\"/usr/bin/ffmpeg\", \"-version\"]",
+        "-        assert output.timeout == 1.0  # noqa: RUF069",
+        "+        assert output.timeout == 1.0  # ruff: ignore[float-equality-comparison]",
+        "         assert output.output == []"
+      ]
+    },
+    {
+      "node": 24,
+      "gate": "ast-equal",
+      "path": "tests/test_validate.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -11,3 +11,3 @@",
+        " # noinspection PyProtectedMember",
+        "-from streamlink.validate._exception import ValidationError  # noqa: PLC2701",
+        "+from streamlink.validate._exception import ValidationError  # ruff: ignore[import-private-name]",
+        " ",
+        "@@ -1782,3 +1782,3 @@",
+        "                   foo <Some really long error message that exceeds the maximum...> bar <'Some really long error message that exceeds the maximu...> baz",
+        "-            \"\"\",  # noqa: E501",
+        "-        )",
+        "+            \"\"\",  # ruff: ignore[line-too-long]",
+        "+        )"
+      ]
+    },
+    {
+      "node": 25,
+      "gate": "ast-equal",
+      "path": "tests/test_compat.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -149,2 +149,2 @@",
+        "             # noinspection PyStatementEffect",
+        "-            module.does_not_exist  # noqa: B018",
+        "+            module.does_not_exist  # ruff: ignore[useless-expression]"
       ]
     },
     {
@@ -131,6 +220,122 @@
       ]
     },
     {
+      "node": 30,
+      "gate": "ast-equal",
+      "path": "src/streamlink/stream/file.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -33,3 +33,3 @@",
+        " ",
+        "-    def __json__(self):  # noqa: PLW3201",
+        "+    def __json__(self):  # ruff: ignore[bad-dunder-method-name]",
+        "         json = super().__json__()"
+      ]
+    },
+    {
+      "node": 31,
+      "gate": "ast-equal",
+      "path": "src/streamlink/stream/hls/hls.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -11,3 +11,8 @@",
+        " from requests import Response",
+        "-from requests.exceptions import ChunkedEncodingError, ConnectionError, ContentDecodingError, InvalidSchema  # noqa: A004",
+        "+from requests.exceptions import (",
+        "+    ChunkedEncodingError,",
+        "+    ConnectionError,  # ruff: ignore[builtin-import-shadowing]",
+        "+    ContentDecodingError,",
+        "+    InvalidSchema,",
+        "+)",
+        " ",
+        "@@ -658,3 +663,3 @@",
+        " ",
+        "-    def __json__(self):  # noqa: PLW3201",
+        "+    def __json__(self):  # ruff: ignore[bad-dunder-method-name]",
+        "         json = super().__json__()"
+      ]
+    },
+    {
+      "node": 32,
+      "gate": "ast-equal",
+      "path": "src/streamlink_cli/__init__.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -1,5 +1,5 @@",
+        "-# ruff: noqa: RUF067",
+        "+# ruff: file-ignore[non-empty-init-module]",
+        " ",
+        " from signal import SIGINT, SIGTERM, signal",
+        "-from sys import exit  # noqa: A004",
+        "+from sys import exit  # ruff: ignore[builtin-import-shadowing]",
+        " "
+      ]
+    },
+    {
+      "node": 33,
+      "gate": "ast-equal",
+      "path": "src/streamlink_cli/console/windows.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -179,3 +179,3 @@",
+        "         try:",
+        "-            from ctypes import windll  # type: ignore[import]  # noqa: PLC0415",
+        "+            from ctypes import windll  # ruff: ignore[import-outside-top-level]  # type: ignore[import]",
+        "         except ImportError:  # pragma: no cover"
+      ]
+    },
+    {
+      "node": 34,
+      "gate": "ast-equal",
+      "path": "src/streamlink/plugins/kick.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -180,5 +180,7 @@",
+        "     def _get_cookies_from_webbrowser(self) -> bool:",
+        "-        from streamlink.compat import BaseExceptionGroup  # noqa: PLC0415",
+        "-        from streamlink.webbrowser.cdp import CDPClient, CDPClientSession  # noqa: PLC0415",
+        "-        from streamlink.webbrowser.cdp.devtools import fetch  # noqa: PLC0415, TC001",
+        "+        # ruff: disable[import-outside-top-level]",
+        "+        from streamlink.compat import BaseExceptionGroup",
+        "+        from streamlink.webbrowser.cdp import CDPClient, CDPClientSession",
+        "+        from streamlink.webbrowser.cdp.devtools import fetch  # ruff: ignore[typing-only-first-party-import]",
+        "+        # ruff: enable[import-outside-top-level]",
+        " "
+      ]
+    },
+    {
+      "node": 35,
+      "gate": "ast-equal",
+      "path": "src/streamlink/utils/__init__.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -1,2 +1,2 @@",
+        "-# ruff: noqa: RUF067",
+        "+# ruff: file-ignore[non-empty-init-module]",
+        " from streamlink.compat import deprecated"
+      ]
+    },
+    {
+      "node": 36,
+      "gate": "ast-equal",
+      "path": "docs/sphinxext/ext_releaseref.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -16,3 +16,3 @@",
+        "     if not has_explicit_title:",
+        "-        title = os.path.basename(target)  # noqa: PTH119",
+        "+        title = os.path.basename(target)  # ruff: ignore[os-path-basename]",
+        " "
+      ]
+    },
+    {
       "node": 40,
       "gate": "ast-equal",
       "path": "tests/conftest.py",
@@ -150,17 +355,117 @@
       ]
     },
     {
-      "node": 42,
+      "node": 41,
       "gate": "ast-equal",
-      "path": "src/streamlink/__init__.py",
+      "path": "src/streamlink/options.py",
       "diff": [
         "--- before",
         "+++ after",
-        "@@ -13,3 +13,3 @@",
-        " from streamlink.api import streams",
-        "-from streamlink.exceptions import StreamlinkError, PluginError, NoStreamsError, NoPluginError, StreamError",
-        "+from streamlink.exceptions import NoPluginError, NoStreamsError, PluginError, StreamError, StreamlinkError",
-        " from streamlink.session import Streamlink"
+        "@@ -108,6 +108,6 @@",
+        "         default: Any = None,",
+        "-        type: Callable[[Any], _TChoices | Any] | None = None,  # noqa: A002",
+        "+        type: Callable[[Any], _TChoices | Any] | None = None,  # ruff: ignore[builtin-argument-shadowing]",
+        "         choices: _TChoices | None = None,",
+        "         required: bool = False,",
+        "-        help: str | None = None,  # noqa: A002",
+        "+        help: str | None = None,  # ruff: ignore[builtin-argument-shadowing]",
+        "         metavar: str | list[str] | tuple[str, ...] | None = None,"
+      ]
+    },
+    {
+      "node": 42,
+      "gate": "ast-equal",
+      "path": "src/streamlink/_version.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -8,5 +8,7 @@",
+        "     \"\"\"",
+        "-    from pathlib import Path  # noqa: PLC0415",
+        "-    from versioningit import get_version  # noqa: PLC0415",
+        "-    import streamlink  # noqa: PLC0415",
+        "+    # ruff: disable[import-outside-top-level]",
+        "+    from pathlib import Path",
+        "+    from versioningit import get_version",
+        "+    import streamlink",
+        "+    # ruff: enable[import-outside-top-level]",
+        " "
+      ]
+    },
+    {
+      "node": 50,
+      "gate": "ast-equal",
+      "path": "src/streamlink/plugins/nimotv.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -77,3 +77,3 @@",
+        "         mStreamPkg = bytes.fromhex(mStreamPkg)",
+        "-        try:  # noqa: PLW0717",
+        "+        try:  # ruff: ignore[too-many-statements-in-try-clause]",
+        "             appid = self._re_appid.search(mStreamPkg).group(1).decode(\"utf-8\")  # type: ignore[ty:unresolved-attribute]"
+      ]
+    },
+    {
+      "node": 51,
+      "gate": "ast-equal",
+      "path": "src/streamlink/plugins/kick.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -180,5 +180,7 @@",
+        "     def _get_cookies_from_webbrowser(self) -> bool:",
+        "-        from streamlink.compat import BaseExceptionGroup  # noqa: PLC0415",
+        "-        from streamlink.webbrowser.cdp import CDPClient, CDPClientSession  # noqa: PLC0415",
+        "-        from streamlink.webbrowser.cdp.devtools import fetch  # noqa: PLC0415, TC001",
+        "+        # ruff: disable[import-outside-top-level]",
+        "+        from streamlink.compat import BaseExceptionGroup",
+        "+        from streamlink.webbrowser.cdp import CDPClient, CDPClientSession",
+        "+        from streamlink.webbrowser.cdp.devtools import fetch  # ruff: ignore[typing-only-first-party-import]",
+        "+        # ruff: enable[import-outside-top-level]",
+        " "
+      ]
+    },
+    {
+      "node": 59,
+      "gate": "ast-equal",
+      "path": "tests/plugins/test_ustreamtv.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -62,3 +62,3 @@",
+        "     def test_arguments(self, session: Streamlink):",
+        "-        from streamlink_cli.main import setup_plugin_args  # noqa: PLC0415",
+        "+        from streamlink_cli.main import setup_plugin_args  # ruff: ignore[import-outside-top-level]",
+        " "
+      ]
+    },
+    {
+      "node": 63,
+      "gate": "ast-equal",
+      "path": "tests/cli/main/test_handle_url.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -40,3 +40,3 @@",
+        " ",
+        "-    def __json__(self):  # noqa: PLW3201",
+        "+    def __json__(self):  # ruff: ignore[bad-dunder-method-name]",
+        "         return {"
+      ]
+    },
+    {
+      "node": 64,
+      "gate": "ast-equal",
+      "path": "tests/cli/test_argparser.py",
+      "diff": [
+        "--- before",
+        "+++ after",
+        "@@ -5,3 +5,3 @@",
+        " # noinspection PyProtectedMember",
+        "-from argparse import SUPPRESS, ArgumentError, Namespace, _StoreConstAction, _VersionAction  # noqa: PLC2701",
+        "+from argparse import SUPPRESS, ArgumentError, Namespace, _StoreConstAction, _VersionAction  # ruff: ignore[import-private-name]",
+        " from typing import TYPE_CHECKING, Any"
       ]
     }
   ]

@@ -24,7 +24,7 @@ with an error otherwise, so a sync to the wrong commit is never measured.
 
 Writes ``<out-dir>/step<N>-<on|off>/result.json``: calls per role, the judge's
 cost from hrono's price table, the verdict log with the gate that decided,
-and the diffs of up to ten ``mechanical`` verdicts for a hand check.
+and the diffs of up to thirty ``mechanical`` verdicts for a hand check.
 """
 
 from __future__ import annotations
@@ -371,7 +371,7 @@ def summarise(
 def mechanical_sample(
     db: sqlite3.Connection, out: Path, last_verdict: int
 ) -> list[dict[str, object]]:
-    """Up to ten mechanical verdicts, each with the diff behind it.
+    """Up to thirty mechanical verdicts, each with the diff behind it.
 
     The files a brief was written from come from the copy taken before the
     sync (``before.db``); the new ones from the synced copy.
@@ -429,7 +429,7 @@ def mechanical_sample(
                 }
             )
             break
-        if len(found) == 10:
+        if len(found) == 30:
             break
     return found
 

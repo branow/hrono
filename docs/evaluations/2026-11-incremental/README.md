@@ -152,73 +152,82 @@ hrono's own deterministic gates (fewer flagged as unfaithful). The share
 of briefs with at least one unfaithful claim is high in every tree; that
 is the gate's sensitivity, not something the update causes.
 
-## Steps 6 and 16 with the mechanical gate (E070)
+## Steps 6 and 16 with the mechanical gate (E070, E072, E075)
 
-`scripts/replay.py` syncs a stored step again on copies (condense, brief and
-brief-upper are fake and counted; nothing else is paid), with the gate on.
+`scripts/replay.py` syncs a stored step again on copies: step 6 on step 5's
+database, step 16 on step 15's, with the source pointed at a pin copy at the
+step's own commit (the harness fails unless `source_state` holds that commit;
+before E075 the replays synced to step 18's commit, so every figure here was
+measured on the wrong steps). Condense, brief and brief-upper are fake and
+counted; the judge is the stored haiku through claude-code, with the gate on.
 Judge cost is from hrono's price table (`claude-haiku-5-5`, $0.10 / $0.50 per
 million tokens in and out).
 
-| | step 6 (real judge) | step 16 (fake judge, dry run) |
+| | step 6 | step 16 |
 |---|---|---|
-| topics changed | 48 | 38 |
-| `mechanical` (ast-equal, no call) | 6 | 2 |
-| judged | 42: none 16, minor 13, major 13 | 36 (the fake judge says none) |
-| judge said `mechanical` | 0 | not applicable |
-| judge calls | 96, about $0.12 (192 in, 74,828 out, 817,062 cache read, 626,102 cache write tokens) | 72, none paid |
-| brief calls, leaf + upper | 42 + 17 (original step 6: 33 + 7, $6.25, 51.4%) | 36 + 6 |
+| topics changed | 32 | 35 |
+| `mechanical` (ast-equal, no call) | 25 | 3 |
+| judged | 7: none 3, minor 4 | 32: none 16, minor 6, major 10 |
+| judge calls | 14, $0.007 (28 in, 9,039 out, 214,152 cache read, 2,688 cache write tokens) | 72, $0.039 (144 in, 55,272 out, 1,000,805 cache read, 12,288 cache write tokens) |
+| brief calls, leaf + upper | 4 + 4 (2 upper briefs written) | 16 + 18 (21 briefs written, 4 more by adopt) |
+| original run, leaf + upper briefs written | 33 + 7, 96 judge calls, $6.25 (51.4% of a build) | 37 + 6, 105 judge calls, $6.88 (56.6%) |
 
-Raw result of step 6: `data/replay-real/step6-on.json`.
+Raw results: `data/replay-real/step6-on.json` and `step16-on.json`, each with
+the diff behind every `mechanical` verdict. The replay's judge and fake briefs
+are not the original's, and the tree code has changed since (the original had
+no mechanical gate, no adopt and wrote a brief for every `none`), so the
+counts differ from the original run in both directions.
 
 What this says, plainly:
 
-- Both steps hold real changes next to the tool bump: renamed arguments, new
-  validators, new try/except, moved code. The gate clears only the true
-  mechanical diffs, 6 of 48 topics and 2 of 38, so the cost of these steps
-  barely moves: step 6 re-briefs 42 leaves here against 33 in the original run
-  (the replay's judge and fake briefs are not the original's, so the counts
-  differ a little in both directions).
-- The saving left is the judged `none` verdicts: 16 of the 42 judged topics on
-  step 6 still rewrote their leaf brief. Adopting `none` without a rewrite
-  (decision D32, E072 t6) leaves 26 leaves on step 6, not 42.
-  Measured after E072 t6, step 6 replayed with a fake judge (`scripts/replay.py
-  6 on <dir> --judge fake`, all models fake, nothing paid): the judge says
-  `none` for 42 topics and the sync makes 0 brief calls (42 + 0 before); with
-  `--judge fake-minor` it makes 42 leaf and 20 brief-upper calls, so `minor`
-  still rewrites.
-- Steps 6 and 16 were not replayed with the gate off, and the judge was not
-  asked again: the real-judge budget (D22) was spent on the gate-on run.
+- Step 6 is mostly a linter bump: ruff renamed its suppression comments, so
+  25 of the 32 changed topics differ only in `# noqa: X` becoming
+  `# ruff: ignore[name]`. The gate clears all 25 with no call, the judge reads
+  the other 7 (3 `none`, 4 `minor`), and the sync writes 4 leaf briefs where
+  the original run wrote 33. Judged `none` keeps its brief (decision D32).
+- Step 16 is a type-checker bump with real changes next to it (new
+  `# type: ignore[ty:...]` comments, renamed arguments, moved code). The gate
+  clears only 3 of 35 topics, 16 of the 32 judged are `none` and keep their
+  brief, and 16 leaf briefs are written (6 `minor`, 10 `major`) against 37
+  originally. The upper briefs are 18 calls against 6 originally: the tree has
+  since gained adopt and a repair that re-hangs topics (5 here), which write
+  briefs the original run did not.
+- So the gate and `none` help most when a tool changes comments and formats
+  (step 6), and little when the same tool change sits among real edits.
+  The judge itself is cheap here (under $0.05 a step); the briefs are the cost.
 
-### The 6 + 2 gate verdicts, for a hand check
+### The 25 + 3 gate verdicts, for a hand check
 
-Rerun after E070 t6 (class-body annotations, typing imports still in use), the
-same 6 files on step 6 and the same 2 on step 16: t6 sends none of them to the
-judge. Diffs (changed lines only):
+Every `mechanical` verdict, with the changed lines (`data/replay-real/`
+holds the full diffs). None of them is more than a suppression comment, a
+file-level pragma or a reformat of the same tokens:
 
-Step 6:
+Step 6 (25 topics, one file each):
 
-1. `build_backend/__init__.py`: adds `# ruff: file-ignore[non-empty-init-module]`;
-   `# noqa: F403` becomes `# ruff: ignore[undefined-local-with-import-star]`.
-2. `src/streamlink/webbrowser/cdp/client.py`: `# noqa: RUF075` becomes
-   `# ruff: ignore[fallible-context-manager]`.
-3. `tests/webbrowser/cdp/test_client.py`: four `# noqa: PT012` become
-   `# ruff: ignore[pytest-raises-with-multiple-statements]`.
-4. `tests/cli/console/test_console.py`: `# noqa: B010`, `RUF001` (five lines)
-   and `PT011` (two lines) become `# ruff: ignore[...]` comments.
-5. `tests/conftest.py`: `# noqa: PLC2701` and `# noqa: PLC0415` become
-   `# ruff: ignore[...]`.
-6. `src/streamlink/__init__.py`: the names of one `from streamlink.exceptions
-   import ...` are sorted (`NoPluginError, NoStreamsError, PluginError,
-   StreamError, StreamlinkError`).
+1. `# noqa: CODE` becomes `# ruff: ignore[name]` on one or a few lines, in 19 topics:
+   `build_backend/__init__.py`, `src/streamlink/webbrowser/cdp/client.py`,
+   `tests/stream/dash/test_dash.py`, `tests/webbrowser/cdp/test_client.py`
+   (four lines), `tests/stream/test_ffmpegmux.py`, `tests/test_validate.py`,
+   `tests/test_compat.py`, `tests/cli/console/test_console.py`,
+   `src/streamlink/stream/dash/dash.py`, `src/streamlink/stream/file.py`,
+   `src/streamlink/stream/hls/hls.py` (also a re-wrapped import),
+   `src/streamlink_cli/console/windows.py`, `docs/sphinxext/ext_releaseref.py`,
+   `tests/conftest.py`, `src/streamlink/options.py`,
+   `src/streamlink/plugins/nimotv.py`, `tests/plugins/test_ustreamtv.py`,
+   `tests/cli/main/test_handle_url.py`, `tests/cli/test_argparser.py`.
+2. A file-level `# ruff: noqa: ...` becomes `# ruff: file-ignore[...]` (3 topics):
+   `src/streamlink/validate/__init__.py`, `src/streamlink_cli/__init__.py`,
+   `src/streamlink/utils/__init__.py`.
+3. A run of `# noqa: PLC0415` lines becomes a `# ruff: disable[...]` and
+   `# ruff: enable[...]` pair around the same imports (3 topics):
+   `src/streamlink/plugins/kick.py` (two topics) and
+   `src/streamlink/_version.py`.
 
-Step 16:
+Step 16 (3 topics):
 
-7. `tests/test_logger.py`: two lines gain `# type: ignore[ty:deprecated]`.
-8. `src/streamlink/plugin/plugin.py`: one line gains
-   `# type: ignore[ty:redundant-condition]`.
-
-The diff lines are in `data/replay-real/step6-on.json` (step 6) and the
-printed result of `replay.py 16 on <dir> --judge fake` (step 16).
+4. `src/streamlink_cli/show_matchers.py`, `tests/test_logger.py` (two lines)
+   and `src/streamlink/plugin/plugin.py` gain
+   `# type: ignore[ty:redundant-condition]` or `[ty:deprecated]`.
 
 ## What this means
 
@@ -230,6 +239,10 @@ printed result of `replay.py 16 on <dir> --judge fake` (step 16).
   5-6% of a build, and a wide mechanical change (a linter or type-checker
   upgrade touching a sixth of the code) costs half of one. Over 18 steps
   the syncs cost 2.7 builds.
+- The mechanical gate pays on a comment-only bump and not on a mixed one:
+  step 6 would write 4 leaf briefs where the original run wrote 33, step 16
+  16 where it wrote 37 (replays on copies, E075; the earlier figures,
+  "6 of 48" and "42 leaves", were measured on syncs to step 18's commit).
 - Three defects to fix: a changed topic that escaped both re-brief and
   judge (3 steps, the same leaf), a copy-gate-flagged brief retried on
   every sync, and the floor cost of a minor change climbing two levels.
