@@ -64,7 +64,7 @@ Home answers four questions:
   brief prompt, or moved a tree's sections to be placed by their condensations,
   the first sync rewrites briefs for a source that did not change. Until it has
   run, Home says how many briefs were written by an older prompt (or another
-  model), how many sections will be placed by their condensations, and the
+  model), how many sections move to their condensation's topic (one short line), and the
   model calls that costs (a topic repair will shed sections from counts too,
   once, as itself), with the money as billed or as a subscription
   estimate, never as spend. It links to Health. The line is gone once the

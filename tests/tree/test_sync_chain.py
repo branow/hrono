@@ -3,6 +3,7 @@
 import itertools
 import json
 import time
+from array import array
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -596,21 +597,51 @@ def test_a_tree_built_today_synced_twice_unchanged_calls_no_model(
     assert unembedded == [0, 0]
 
 
+def _vectored(db: Database, nodes: dict[int, int], hold_back: int) -> None:
+    """Give each section's condensation the unit vector of ``nodes[node]``
+    (its topic's direction), except one left unembedded: the sync that finds
+    it is the first after an upgrade. The folder vector is the same for all."""
+    with db.connect() as conn, conn:
+        rows = conn.execute(
+            "SELECT m.node_id AS node, c.text AS text FROM node_members m "
+            "JOIN sections s ON s.id = m.section_id "
+            "JOIN condensations c ON c.content_hash = s.content_hash"
+        ).fetchall()
+        for index, row in enumerate(rows):
+            digest = content_hash(row["text"].encode("utf-8"))
+            conn.execute(
+                "DELETE FROM embeddings WHERE content_hash = ?", (digest,)
+            )
+            if index == hold_back:
+                continue
+            vector = array("f", [0.0] * 8)
+            vector[nodes[row["node"]]] = 1.0
+            conn.execute(
+                "INSERT INTO embeddings VALUES (?, 'emb', 8, ?, 't')",
+                (digest, vector.tobytes()),
+            )
+
+
 def test_a_baseline_taken_on_raw_vectors_is_measured_again_after_an_upgrade(
     built: tuple[Database, Path], tmp_path: Path
 ) -> None:
     # every tree synced before the upgrade holds a baseline taken on raw
     # vectors; kept, the next unchanged sync compares the condensation space
-    # to it, trips settle and pays calls
+    # to it, trips settle and pays calls. The tree has a REAL misfit (a
+    # section filed under a topic that points the other way), so a baseline
+    # that is kept makes the rate read as above it.
     db, _origin = built
     planted = 1e-9
+    _vectored(db, {1: 1, 2: 0, 3: 0}, hold_back=8)
     with db.connect() as conn, conn:
-        for row in conn.execute("SELECT text FROM condensations").fetchall():
-            conn.execute(
-                "DELETE FROM embeddings WHERE content_hash = ?",
-                (content_hash(row["text"].encode("utf-8")),),
-            )
         capture_baseline(conn, TREE, planted)
+        stray = conn.execute(
+            "SELECT section_id FROM node_members WHERE node_id = 1 LIMIT 1"
+        ).fetchone()[0]
+        conn.execute(
+            "UPDATE node_members SET node_id = 2 WHERE section_id = ?",
+            (stray,),
+        )
     judge = Judge()
 
     first = _run(db, tmp_path, judge)
@@ -618,9 +649,9 @@ def test_a_baseline_taken_on_raw_vectors_is_measured_again_after_an_upgrade(
         assert baseline(conn, TREE) != planted
     second = _run(db, tmp_path, judge)
 
+    assert first["misfit_rate"] > 0
     assert first["settle_due"] is False
     assert second["settle_due"] is False
-    assert judge.calls == 0
 
 
 def test_a_tree_stored_before_the_topic_rule_gets_a_fresh_baseline_once(

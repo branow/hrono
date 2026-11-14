@@ -283,7 +283,7 @@ def test_sections_moving_to_their_condensations_are_announced(
 
     home = tree.home()
 
-    assert "3 sections will be placed by their condensations" in home
+    assert "3 sections move to their condensation&#39;s topic" in home
     assert "about 6 model calls" in home
 
 
