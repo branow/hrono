@@ -1,0 +1,197 @@
+"""A job run again after a restart reports the whole job's work.
+
+A server stopped (or killed) mid-sync leaves its job to run again from the
+top. The stages the first run finished find nothing to do the second time, and
+the stage it was cut in finds only what is left of it, so the job's own counts
+said "judged 3, briefed 51" over 162 judge calls and 118 brief calls.
+
+The run keeps what the runs before it did: ``carried`` reads the stages the
+previous run had finished (and the one it was in) off the job row, the new run
+stores them in its own result under ``earlier``, and ``whole_job`` adds them
+to the counts when the run ends. A stage the ledger counts one call per item
+for (a brief, a condensation) is added from the ledger, which also holds the
+part of the stage that was cut. What cannot be added up (a cut judge stage:
+a panel of calls per topic) is said so: "counts since the restart".
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Mapping
+from datetime import UTC, datetime
+
+# ledger role -> (stage op, the count it reports, the key it nests under)
+_ONE_CALL_EACH: dict[str, tuple[str, str, str | None]] = {
+    "brief": ("brief", "briefed", None),
+    "condense": ("update", "condensed", "condense"),
+}
+# a stage cut in the middle whose finished part nothing else records
+_UNCOUNTED_WHEN_CUT = frozenset({"propagate", "brief-upper", "repair"})
+# a count of the tree, taken between the start and end of ONE run
+_NOT_SUMMED = frozenset(
+    {
+        "tree",
+        "tokens",
+        "stages",
+        "earlier",
+        "insights",
+        "pinned",
+        "skipped_pinned",
+    }
+)
+
+
+def carried(database: object, job_id: str) -> dict[str, object] | None:
+    """What the runs before this one did, read off the job row; None if none."""
+    with database.connect() as conn:  # type: ignore[attr-defined]
+        row = conn.execute(
+            "SELECT result FROM jobs WHERE id = ?", (job_id,)
+        ).fetchone()
+    previous = _loads(row["result"]) if row is not None else None
+    if not previous:
+        return None
+    before = previous.get("earlier")
+    stages = [
+        *(before.get("stages", []) if isinstance(before, dict) else []),
+        *previous.get("stages", []),
+    ]
+    current = previous.get("current")
+    cut = current.get("op") if isinstance(current, dict) else None
+    if not stages and cut is None:
+        return None
+    return {
+        "at": datetime.now(UTC).isoformat(),
+        "stages": stages,
+        "cut": cut,
+    }
+
+
+def whole_job(
+    conn: sqlite3.Connection, job_id: str, result: Mapping[str, object]
+) -> dict[str, object]:
+    """``result`` with the counts of the runs before it added in."""
+    out = dict(result)
+    earlier = out.get("earlier")
+    if not isinstance(earlier, dict):
+        return out
+    before = [s for s in earlier.get("stages", []) if isinstance(s, dict)]
+    stages = [dict(s) for s in out.get("stages", []) if isinstance(s, dict)]
+    ledger = _calls_before(conn, job_id, str(earlier["at"]))
+    # the ledger counts a brief or a condensation once, finished stage or cut
+    # stage alike: for these it is read instead of the stages' own counts
+    counted = {op: key for op, key, _ in _ONE_CALL_EACH.values()}
+    seen: dict[str, int] = {}
+    for old in before:
+        op = str(old.get("op"))
+        same = [s for s in stages if s.get("op") == op]
+        at = seen.get(op, 0)
+        seen[op] = at + 1
+        if at < len(same):
+            same[at]["result"] = _added(
+                same[at].get("result"), old.get("result"), counted.get(op)
+            )
+            same[at]["seconds"] = round(
+                float(same[at].get("seconds") or 0)
+                + float(old.get("seconds") or 0),
+                2,
+            )
+    for role, (op, key, nested) in _ONE_CALL_EACH.items():
+        if ledger.get(role):
+            _add_calls(stages, op, key, nested, ledger[role])
+    for key, value in list(out.items()):
+        if key in _NOT_SUMMED or isinstance(value, bool):
+            continue
+        if isinstance(value, int):
+            out[key] = value + _earlier_count(before, key)
+        elif isinstance(value, Mapping):
+            out[key] = {
+                inner: n + _earlier_count(before, inner)
+                if isinstance(n, int) and not isinstance(n, bool)
+                else n
+                for inner, n in value.items()
+            }
+    if stages:
+        out["stages"] = stages
+    if earlier.get("cut") in _UNCOUNTED_WHEN_CUT:
+        out["since_restart"] = earlier["at"]
+    return out
+
+
+def _earlier_count(before: list[dict[str, object]], key: str) -> int:
+    return sum(_flat_key(old.get("result"), key) for old in before)
+
+
+def _calls_before(
+    conn: sqlite3.Connection, job_id: str, started: str
+) -> dict[str, int]:
+    rows = conn.execute(
+        "SELECT role, COUNT(*) AS n FROM llm_calls "
+        "WHERE job_id = ? AND ok = 1 AND created_at < ? GROUP BY role",
+        (job_id, started),
+    ).fetchall()
+    return {str(r["role"]): int(r["n"]) for r in rows}
+
+
+def _add_calls(
+    stages: list[dict[str, object]],
+    op: str,
+    key: str,
+    nested: str | None,
+    count: int,
+) -> None:
+    for stage in stages:
+        if stage.get("op") != op:
+            continue
+        result = dict(stage.get("result") or {})  # type: ignore[call-overload]
+        holder = result
+        if nested is not None:
+            holder = dict(result.get(nested) or {})  # type: ignore[call-overload]
+            result[nested] = holder
+        holder[key] = int(holder.get(key, 0)) + count  # type: ignore[call-overload]
+        stage["result"] = result
+        return
+
+
+def _added(
+    now: object, old: object, skip: str | None
+) -> dict[str, object] | None:
+    """Two results of the same stage, counts added (``skip`` is read from the
+    ledger instead)."""
+    if not isinstance(old, Mapping):
+        return dict(now) if isinstance(now, Mapping) else None
+    out = dict(now) if isinstance(now, Mapping) else {}
+    for key, value in old.items():
+        if isinstance(value, bool) or key in _NOT_SUMMED or key == skip:
+            continue
+        if isinstance(value, int):
+            current = out.get(key, 0)
+            if isinstance(current, int) and not isinstance(current, bool):
+                out[key] = current + value
+        elif isinstance(value, Mapping):
+            out[key] = _added(out.get(key), value, skip)
+    return out
+
+
+def _flat_key(value: object, key: str) -> int:
+    """The counts named ``key`` in a stage result, at any depth."""
+    if not isinstance(value, Mapping):
+        return 0
+    return sum(
+        _flat_key(inner, key)
+        if isinstance(inner, Mapping)
+        else inner
+        if name == key
+        and isinstance(inner, int)
+        and not isinstance(inner, bool)
+        else 0
+        for name, inner in value.items()
+    )
+
+
+def _loads(text: object) -> dict[str, object] | None:
+    try:
+        value = json.loads(str(text)) if text else None
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None

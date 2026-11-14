@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from hrono.server import i18n
 
@@ -139,7 +140,9 @@ NEXT: dict[str, tuple[str, str]] = {
 # column. `input`/`output` are the token counts, and `_flat` lifts them out of
 # `tokens` — without naming them here a run reported "10 input, 2 output" as
 # two of the things it did.
-QUIET = frozenset({"tokens", "repaired", "changed", "input", "output"})
+QUIET = frozenset(
+    {"tokens", "repaired", "changed", "input", "output", "since_restart"}
+)
 
 
 @dataclass(frozen=True)
@@ -182,7 +185,7 @@ def read(result: Mapping[str, object] | None) -> Outcome:
         and int(value) > 0
     ]
     return Outcome(
-        did=sorted(did),
+        did=[*sorted(did), *_since_restart(result)],
         found=found,
         next=[
             {"says": i18n.gettext(NEXT[key][0]), "op": NEXT[key][1]}
@@ -193,6 +196,18 @@ def read(result: Mapping[str, object] | None) -> Outcome:
         # an empty panel the reader reads as "the page is broken"
         quiet=not did and not found,
     )
+
+
+def _since_restart(result: Mapping[str, object]) -> list[str]:
+    """The second line of a run that was cut and run again, when the counts
+    above cannot add up the part before the restart."""
+    try:
+        at = datetime.fromisoformat(str(result["since_restart"]))
+    except (KeyError, ValueError):
+        return []
+    return [
+        i18n.gettext("counts since the restart at {time}", time=i18n.moment(at))
+    ]
 
 
 def _flat(result: Mapping[str, object]) -> dict[str, object]:

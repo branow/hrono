@@ -28,7 +28,7 @@ from hrono.crypto.cipher import Cipher
 from hrono.db import journal, update_log
 from hrono.db.database import Database
 from hrono.errors import AppError, BadRequest, Internal, as_app_error
-from hrono.jobs import store
+from hrono.jobs import earlier, store
 from hrono.jobs.model import (
     Job,
     serialize_result,
@@ -342,10 +342,14 @@ class Worker(threading.Thread):
         exception is mapped through ``as_app_error`` first, so a job never
         records the driver's phrasing as hrono's answer.
         """
+        mapped = _mapped(error) if error is not None else None
+        if isinstance(outcome, Mapping) and "earlier" in outcome:
+            # run again after a restart: the counts are the whole job's
+            with self._database.connect() as conn:
+                outcome = earlier.whole_job(conn, job.id, outcome)
         result = (
             serialize_result(outcome) if isinstance(outcome, Mapping) else None
         )
-        mapped = _mapped(error) if error is not None else None
         with self._database.write() as conn:
             store.set_status(
                 conn,

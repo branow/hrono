@@ -60,7 +60,7 @@ from hrono.health import report
 from hrono.health.upgrade import moving_sections
 from hrono.jobs.model import Job
 from hrono.jobs.ops import OPS, JobContext
-from hrono.jobs.stages import Stages, recorder
+from hrono.jobs.stages import Stages
 from hrono.registry.collections.trees import DEFAULT_TREE
 from hrono.summarize import review
 from hrono.summarize.brief import brief
@@ -112,7 +112,7 @@ def sync(
             left=left,
         )
 
-    run = Stages(report=recorder(context.database, job.id))
+    run = Stages.for_job(context.database, job.id)
     ingested = run.run(
         "update",
         lambda: update(
@@ -179,6 +179,13 @@ def sync(
     with context.database.connect() as conn:
         settle_due = should_settle(conn, tree)
         changed = changes.since(conn, tree, before)
+    # what a stage left to a timeout is the sync's own outcome: its first line
+    # says "1 topic left for the next run", not only the stage's line below
+    unfinished = {
+        "left": run.total("left"),
+        "topics_left": run.total("topics_left")
+        + int(late.get("topics_left", 0)),  # type: ignore[call-overload]
+    }
     return run.outcome(
         {
             **_outcome(
@@ -189,6 +196,7 @@ def sync(
                 adopted=adopted,
                 settle_due=settle_due,
             ),
+            **{key: n for key, n in unfinished.items() if n},
             **_insights(reviewed),
             "tree": changed,
         }
@@ -223,7 +231,8 @@ def _adopt(
     it would cost the same timeout a second time in one sync, and its stage
     already said it was left.
     """
-    brief(_stage(tree, "brief"), context, client=client, skip=left)
+    made = brief(_stage(tree, "brief"), context, client=client, skip=left)
+    unfinished = int(made.get("topics_left", 0))  # type: ignore[call-overload]
     attached = 0
     for level in _levels(context, tree, floor=0):
         attached += len(
@@ -235,6 +244,7 @@ def _adopt(
             )
         )
     reviewed = [_brief_upper_levels(tree, context, client=client)]
+    unfinished += int(reviewed[0].get("topics_left", 0))  # type: ignore[call-overload]
     if _forest(context, tree):
         # a drain on a one-topic tree leaves two tops and no level above to
         # attach to; only `build_tree` may mint the root that collects them,
@@ -249,7 +259,11 @@ def _adopt(
             reviewing=False,
         )
         reviewed.append(_brief_upper_levels(tree, context, client=client))
-    return attached, _sum(reviewed)
+        unfinished += int(reviewed[-1].get("topics_left", 0))  # type: ignore[call-overload]
+    return attached, {
+        **_sum(reviewed),
+        **({"topics_left": unfinished} if unfinished else {}),
+    }
 
 
 def _forest(context: JobContext, tree: str) -> bool:
@@ -269,7 +283,11 @@ def _total(first: object, second: object) -> object:
 
 def _sum(runs: list[dict[str, object]]) -> dict[str, object]:
     """The insights outcomes of the runs in one stage, added up (or none)."""
-    ran = [one for one in runs if one]
+    ran = [
+        {key: value for key, value in one.items() if key != "topics_left"}
+        for one in runs
+    ]
+    ran = [one for one in ran if one]
     return total_insights(ran) if ran else {}
 
 
@@ -298,10 +316,12 @@ def _brief_upper_levels(
     threshold gets none and a sync that changed nothing calls no model.
     """
     runs: list[dict[str, object]] = []
+    left = 0
     for level in _levels(context, tree, floor=1):
-        brief_upper(
+        made = brief_upper(
             _stage(tree, "brief-upper", level=level), context, client=client
         )
+        left += int(made.get("topics_left", 0))  # type: ignore[call-overload]
         runs.append(
             review.run(
                 context,
@@ -316,7 +336,7 @@ def _brief_upper_levels(
                 ),
             )
         )
-    return _sum(runs)
+    return {**_sum(runs), **({"topics_left": left} if left else {})}
 
 
 def _levels(context: JobContext, tree: str, *, floor: int) -> tuple[int, ...]:

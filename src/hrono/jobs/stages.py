@@ -23,7 +23,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from hrono.jobs import store
+from hrono.jobs import earlier, store
 
 _logger = logging.getLogger(__name__)
 
@@ -76,10 +76,24 @@ class Stages:
         self,
         clock: Callable[[], float] = time.monotonic,
         report: Callable[[dict[str, object]], None] | None = None,
+        earlier: dict[str, object] | None = None,
     ) -> None:
         self._clock = clock
         self._report = report
+        self._earlier = earlier
         self._done: list[Done] = []
+
+    @classmethod
+    def for_job(cls, database: object, job_id: str) -> Stages:
+        """The stages of a job's run, knowing what the runs before it did.
+
+        A job run again after a restart keeps what the earlier runs did under
+        ``earlier``, so its counts can be the whole job's (``jobs/earlier``).
+        """
+        return cls(
+            report=recorder(database, job_id),
+            earlier=earlier.carried(database, job_id),
+        )
 
     def run[Made](
         self, op: str, call: Callable[[], Made], *, over: str | None = None
@@ -109,6 +123,10 @@ class Stages:
         except Exception:
             _logger.exception("could not record a stage's progress")
 
+    def total(self, key: str) -> int:
+        """``key`` added up over every finished stage's result, nested too."""
+        return sum(_sum_key(done.result, key) for done in self._done)
+
     def outcome(
         self, extra: Mapping[str, object] | None = None
     ) -> dict[str, object]:
@@ -116,7 +134,24 @@ class Stages:
         return {
             **(dict(extra) if extra else {}),
             "stages": [done.view() for done in self._done],
+            **({"earlier": self._earlier} if self._earlier else {}),
         }
+
+
+def _sum_key(value: object, key: str) -> int:
+    """The counts named ``key`` in a result, at any depth (booleans are not)."""
+    if not isinstance(value, Mapping):
+        return 0
+    return sum(
+        _sum_key(inner, key)
+        if isinstance(inner, Mapping)
+        else int(inner)
+        if name == key
+        and isinstance(inner, int)
+        and not isinstance(inner, bool)
+        else 0
+        for name, inner in value.items()
+    )
 
 
 def recorder(

@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -13,8 +14,11 @@ from hrono.cluster import store as cluster_store
 from hrono.cluster.monitor import baseline, capture_baseline, monitor
 from hrono.db.database import Database
 from hrono.ingest.identity import content_hash
-from hrono.jobs.model import Job
+from hrono.jobs import store
+from hrono.jobs.model import Job, to_job
+from hrono.jobs.ops import Handler
 from hrono.jobs.stages import StageFailed
+from hrono.jobs.worker import Worker, enqueue
 from hrono.llm.client import (
     CompletionRequest,
     CompletionResult,
@@ -22,8 +26,10 @@ from hrono.llm.client import (
     LLMError,
     Usage,
 )
+from hrono.paths import cache_root
 from hrono.registry import store as registry_store
 from hrono.registry.collections.sources import SOURCES
+from hrono.server.outcome import read
 from hrono.summarize import briefs, review
 from hrono.tree import sync_chain
 from hrono.tree.maintain import maintain
@@ -1184,3 +1190,94 @@ def test_a_topic_left_to_a_timeout_is_not_asked_again_by_adopt(
     }
     assert stages["brief"]["topics_left"] == 1  # the run still says it
     assert stages["brief"]["briefed"] >= 1  # the other topic was written
+    # the sync's own outcome sums its stages: its first line says it too
+    assert outcome["topics_left"] == 1
+    assert "1 topic left for the next run" in " ".join(read(outcome).did)
+
+
+class Stopping(Judge):
+    """Stops the worker on its second brief call, as a server stop does."""
+
+    def __init__(self) -> None:
+        super().__init__("major")
+        self.worker: Worker | None = None
+        self.stopped = False
+        self.asked = 0
+
+    def complete(self, request: CompletionRequest) -> CompletionResult:
+        judging = "S " in request.content and " M " in request.content
+        condensing = "rewritten now" in request.content
+        if judging or condensing:
+            return super().complete(request)
+        self.asked += 1
+        if self.asked > 1 and self.worker is not None:
+            if not self.stopped:
+                self.stopped = True
+                self.worker.stop()
+            raise Interrupted("stopped with the server")
+        return super().complete(request)
+
+
+def _ledger(db: Database, job_id: str) -> dict[str, int]:
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT role, COUNT(*) AS n FROM llm_calls "
+            "WHERE job_id = ? AND ok = 1 GROUP BY role",
+            (job_id,),
+        ).fetchall()
+    return {r["role"]: r["n"] for r in rows}
+
+
+def test_a_sync_stopped_and_run_again_reports_the_whole_jobs_counts(
+    built: tuple[Database, Path], tmp_path: Path
+) -> None:
+    db, origin = built
+    for i in range(6):
+        edit(origin, f"f{i}.txt", f"module {i} has been rewritten now\n")
+    root = cache_root(tmp_path / "hrono.db")
+
+    def handler(client: object) -> Handler:
+        return lambda job, ctx: sync(
+            job,
+            ctx,
+            encoder_for=fake_encoder,
+            client=client,
+            core_labeler=lambda vectors: [0] * len(vectors),
+        )
+
+    first = Stopping()
+    worker = Worker(db, {"sync-tree": handler(first)}, cache_root=root)
+    first.worker = worker
+    worker.start()
+    job_id = enqueue(db, "sync-tree", {}, tree=TREE)
+    worker.join(timeout=60)
+    assert first.stopped
+    with db.connect() as conn:
+        assert to_job(store.get(conn, job_id)).status == "pending"
+
+    again = Worker(db, {"sync-tree": handler(Judge())}, cache_root=root)
+    again.start()
+    try:
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            with db.connect() as conn:
+                job = to_job(store.get(conn, job_id))
+            if job.status in ("succeeded", "failed"):
+                break
+            time.sleep(0.05)
+    finally:
+        again.stop()
+        again.join(timeout=10)
+
+    assert job.status == "succeeded", job.error
+    calls = _ledger(db, job_id)
+    assert calls["judge"] > 0 and calls["brief"] > 0
+    result = job.result or {}
+    stages = {s["op"]: s["result"] or {} for s in result["stages"]}
+    # the ledger is the truth: every call of both runs, once
+    topics = calls["judge"] // 2  # two alike votes are the panel's verdict
+    assert result["judged"] == topics
+    assert stages["propagate"]["judged"] == topics
+    assert stages["brief"]["briefed"] == calls["brief"]
+    assert stages["update"]["condense"]["condensed"] == calls["condense"]
+    assert f"{topics} topics judged" in read(result).did

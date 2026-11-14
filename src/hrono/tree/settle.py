@@ -49,7 +49,7 @@ from hrono.embed.op import embed
 from hrono.health import report
 from hrono.jobs.model import Job
 from hrono.jobs.ops import OPS, JobContext
-from hrono.jobs.stages import Stages, recorder
+from hrono.jobs.stages import Stages
 from hrono.registry.collections.trees import DEFAULT_TREE
 from hrono.summarize import insights, review
 from hrono.summarize.brief import brief
@@ -71,7 +71,7 @@ def settle(
 ) -> Mapping[str, object]:
     """Warm-reconcile the tree when churn/misfit crosses the trigger."""
     tree = job.tree or DEFAULT_TREE
-    run = Stages(report=recorder(context.database, job.id))
+    run = Stages.for_job(context.database, job.id)
     # `hrono tree review` asks for the reviews alone: a drifted tree is then
     # left as it is, never re-clustered and re-briefed on the way
     review_only = bool(job.scope.get("review_only"))
