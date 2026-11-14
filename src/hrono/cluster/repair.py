@@ -122,8 +122,8 @@ def _settle_sections(
     A move changes two topics' centroids and so every misfit rate near them;
     one pass on the rates measured before it left the next moves to the next
     sync, and a repeat sync of an unchanged source kept calling the models
-    (webERP: 10, 3, 2 sections over three syncs). The moved topics are
-    measured again between passes. A bound, not a fixpoint: a section that
+    (webERP: 10, 3, 2 sections over three syncs). Every leaf is measured
+    again between passes. A bound, not a fixpoint: a section that
     keeps changing sides stops at the last pass, as before.
     """
     for attempt in range(MAX_PASSES):

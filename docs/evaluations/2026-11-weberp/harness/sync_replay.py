@@ -14,11 +14,12 @@ deterministic fake (no network, no spend; the embedding model is the real
 one, so topics sit where real vectors put them). Originals are never opened.
 
 It prints, as JSON: model calls by role, topics that changed parent, the
-stages and the sync's outcome counts. On the snapshot, three files
-(sql/demo.sql, sql/mysql/upgrade2.9-2.9a.sql,
-companies/weberpdemo/reportwriter/labels.xml) differ on every sync whatever
-the commit, so a sync is never quiet; ``--exclude`` them, and sync the copy
-once, to get a tree that is (the first run removes their sections).
+stages and the sync's outcome counts. Before E072, three files of the
+snapshot (sql/demo.sql, sql/mysql/upgrade2.9-2.9a.sql,
+companies/weberpdemo/reportwriter/labels.xml) read as changed on every sync,
+because each holds a section of encoded data a split leaves out; ``diff``
+now compares what a split keeps, so none does. ``--exclude`` adds a glob to
+the source's filter.
 
 The mirror's branch (the one its HEAD names) is moved to COMMIT, so a
 repeat sync fetches COMMIT again, not the original tip.

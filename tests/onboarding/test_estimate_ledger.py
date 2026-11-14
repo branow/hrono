@@ -297,3 +297,28 @@ def test_shipped_ratios_hold_the_flask_bench_build() -> None:
 
     low, high = made.subscription_range  # type: ignore[misc]
     assert low <= real <= high, (low, high, real)
+
+
+STEPS = Path.home() / "hrono-incremental/db"
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(
+    not (STEPS / "step-18.db").exists(), reason="the streamlink steps are gone"
+)
+def test_a_synced_tree_prices_its_next_sync_from_its_build() -> None:
+    """qa E072: step 18 of streamlink, priced on step 17's ledger.
+
+    Step 17 holds one build and 17 syncs; counted over all of them the tree
+    read 4.5 brief calls a topic (lookups off, so one is the truth) and the
+    range ran to $28.70. Step 18 placed 15 sections and cost $1.59.
+    """
+    before, after = _copy(STEPS / "step-17.db"), _copy(STEPS / "step-18.db")
+    real = _cost(after, "streamlink") - _cost(before, "streamlink")
+
+    made = estimate.sync(before, "streamlink", 15, 4)
+
+    assert made.origin == estimate.LEDGER
+    assert made.asks == pytest.approx(1.0, abs=0.05)
+    low, high = made.subscription_range  # type: ignore[misc]
+    assert low <= real <= high, (low, high, real)
