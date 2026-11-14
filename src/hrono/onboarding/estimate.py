@@ -101,6 +101,8 @@ class Estimate:
     asks: float = 1.0
     # topics a sync's high end judges and briefs again
     rewrites: int = 0
+    # a metered lookups tree: its lookup turns are not in the price
+    lookups_uncounted: bool = False
 
     @property
     def sections(self) -> int:
@@ -261,13 +263,16 @@ def estimate(
     scenarios = [
         _stages(conn, found, width, shape, insights) for shape in basis.shapes
     ]
+    stages = _merge(scenarios, basis.spread)
+    uncounted = _uncounted(conn, tree, stages)
     return Estimate(
         found,
-        _merge(scenarios, basis.spread),
-        _said(found, basis, 0),
+        stages,
+        _said(found, basis, 0, uncounted),
         origin=basis.origin,
         per_topic=basis.per_topic,
         asks=basis.asks,
+        lookups_uncounted=uncounted,
     )
 
 
@@ -338,23 +343,56 @@ def sync(
         "judge": leaves,
     }
     worst = _stages(conn, found, width, shape, insights, extra=again)
+    # a sync that is told of nothing new is a quiet one: it makes no call,
+    # and that is the figure; the topics judged again are its high end only
+    stages = _merge(
+        [plain, worst], basis.spread, expected=0 if not sections else None
+    )
+    uncounted = _uncounted(conn, tree, stages)
     return Estimate(
         found,
-        _merge([plain, worst], basis.spread),
-        _said(found, basis, leaves),
+        stages,
+        _said(found, basis, leaves, uncounted),
         kind="sync",
         origin=basis.origin,
         per_topic=basis.per_topic,
         asks=basis.asks,
         rewrites=leaves,
+        lookups_uncounted=uncounted,
     )
 
 
-def _said(found: Cut, basis: _Basis, rewrites: int) -> str:
+def _uncounted(
+    conn: sqlite3.Connection, tree: str, stages: tuple[Stage, ...]
+) -> bool:
+    """Whether a lookups tree's briefs are billed per token here.
+
+    A metered brief is priced as one call that reads its sections and writes
+    its text. A lookups brief also takes turns that each re-send the
+    conversation, and those are not in that price (a subscription's rates are
+    measured, so they are).
+    """
+    return bool(
+        tree
+        and looks_up(conn, tree)
+        and any(s.role == "brief" and not s.subscription for s in stages)
+    )
+
+
+NOT_COUNTED = (
+    "lookup turns are not counted in the price of the briefs billed per token"
+)
+
+
+def _said(
+    found: Cut, basis: _Basis, rewrites: int, uncounted: bool = False
+) -> str:
     where = f"counted from {found.files} files" if found.files else "reported"
     said = f"{found.sections} sections {where}; " + ORIGINS[
         basis.origin
     ].format(per_topic=basis.per_topic, asks=basis.asks)
+    if uncounted:
+        said += "; " + NOT_COUNTED
     if rewrites:
         said += (
             f"; the high end counts {rewrites} topics judged and their "
@@ -408,7 +446,12 @@ class _Work:
 
 def _plan(found: Cut, shape: Shape) -> dict[str, _Work]:
     """Per role: its calls and what each reads and writes."""
-    sections = max(found.sections, 1)
+    if not found.sections:  # nothing to place or write: no leaf, no call
+        return {
+            role: _Work(0, 0)
+            for role in ("condense", "brief", "brief-upper", "insights")
+        }
+    sections = found.sections
     leaves = max(1, round(sections / shape.sections_per_leaf))
     upper = 0 if leaves == 1 else max(1, round(leaves * shape.uppers))
     calls = shape.calls
@@ -481,9 +524,14 @@ def _mean(rows: list[Stage | None], field: str) -> float:
 
 
 def _merge(
-    scenarios: list[tuple[Stage, ...]], spread: tuple[float, float]
+    scenarios: list[tuple[Stage, ...]],
+    spread: tuple[float, float],
+    expected: int | None = None,
 ) -> tuple[Stage, ...]:
     """One stage per role: the mean of the scenarios, and the range they span.
+
+    ``expected`` names the scenario that is the likely one, when it is not
+    the mean of them.
 
     A role a scenario does not run counts as no calls there, so a stage only
     the high end makes (the judge of a sync) starts from zero.
@@ -496,17 +544,18 @@ def _merge(
             for stages in scenarios
         ]
         priced = [r.usd if r is not None else 0.0 for r in rows]
-        count = len(rows)
         unknown = any(p is None for p in priced)
         known = [p for p in priced if p is not None]
+        likely = rows if expected is None else [rows[expected]]
+        point = known if expected is None else [priced[expected]]
         merged.append(
             replace(
                 any_stage,
-                calls=round(_mean(rows, "calls")),
-                input=round(_mean(rows, "input")),
-                output=round(_mean(rows, "output")),
-                seconds=_mean(rows, "seconds"),
-                usd=None if unknown else sum(known) / count,
+                calls=round(_mean(likely, "calls")),
+                input=round(_mean(likely, "input")),
+                output=round(_mean(likely, "output")),
+                seconds=_mean(likely, "seconds"),
+                usd=None if unknown else sum(point) / len(point),
                 low=None if unknown else min(known) * spread[0],
                 high=None if unknown else max(known) * spread[1],
             )

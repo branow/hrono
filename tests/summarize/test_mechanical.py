@@ -500,6 +500,33 @@ def test_the_upgrade_records_files_for_a_brief_that_still_matches(
             "",
             True,
         ),
+        # an annotation Python evaluates at import still needs its import
+        (
+            "from typing import Optional\n\ndef f(x: Optional[int]): pass\n",
+            "def f(x: Optional[int]): pass\n",
+            "",
+            False,
+        ),
+        (
+            "from typing import Final\n\nX: Final = 1\n",
+            "X: Final = 1\n",
+            "",
+            False,
+        ),
+        (
+            "import typing\n\ndef f() -> typing.Optional[int]: pass\n",
+            "def f() -> typing.Optional[int]: pass\n",
+            "",
+            False,
+        ),
+        (
+            "from __future__ import annotations\nfrom typing import Optional"
+            "\n\ndef f(x: Optional[int]): pass\n",
+            "from __future__ import annotations\n\n"
+            "def f(x: Optional[int]): pass\n",
+            "",
+            True,  # a string at runtime: nothing is looked up
+        ),
         # the names an `if` test reads are in use: the block is dropped from
         # the normal form, the import it needs is not
         (

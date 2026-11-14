@@ -92,9 +92,64 @@ def _same_python(before: str, after: str, brief: tuple[str, ...]) -> bool:
         _docstrings(old) + _comments(before),
         _docstrings(new) + _comments(after),
     )
-    if _plain(old) != _plain(new):
+    if _lost_an_import_annotations_need(old, new) or _plain(old) != _plain(new):
         return False
     return _unquoted(brief, *texts)
+
+
+def _lost_an_import_annotations_need(old: ast.Module, new: ast.Module) -> bool:
+    """Whether ``after`` drops a typing import an annotation still reads.
+
+    The plain tree drops annotations and the typing imports only they use, so
+    removing ``from typing import Optional`` while ``x: Optional[int]`` stays
+    compares equal. Without ``from __future__ import annotations`` Python
+    evaluates a parameter, return or module-level annotation on import, and
+    the module then raises NameError. (A local variable's is not evaluated;
+    counting it only sends the change to the judge.)
+    """
+    if any(
+        isinstance(node, ast.ImportFrom)
+        and node.module == "__future__"
+        and any(alias.name == "annotations" for alias in node.names)
+        for node in new.body
+    ):
+        return False  # annotations are not evaluated at import
+    gone = _typing_names(old) - _typing_names(new)
+    return bool(gone & _annotation_names(new))
+
+
+def _typing_names(tree: ast.Module) -> set[str]:
+    """The names the module binds by importing ``typing`` or its members."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module in _TYPING:
+            names |= {alias.asname or alias.name for alias in node.names}
+        elif isinstance(node, ast.Import):
+            names |= {
+                alias.asname or alias.name
+                for alias in node.names
+                if alias.name in _TYPING
+            }
+    return names
+
+
+def _annotation_names(tree: ast.Module) -> set[str]:
+    """The names that parameter, return and variable annotations read."""
+    shown: list[ast.expr | None] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.arg):
+            shown.append(node.annotation)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            shown.append(node.returns)
+        elif isinstance(node, ast.AnnAssign):
+            shown.append(node.annotation)
+    return {
+        name.id
+        for annotation in shown
+        if annotation is not None
+        for name in ast.walk(annotation)
+        if isinstance(name, ast.Name)
+    }
 
 
 def _plain(tree: ast.Module) -> str:

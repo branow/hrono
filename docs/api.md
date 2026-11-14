@@ -135,21 +135,24 @@ and the `insights_passes` rows, never stored. `hrono tree config set <name>
 
 `GET /trees/{name}/estimate` is what the Set up page prints, from the same
 function: for an unbuilt tree, its fetched git sources cut into sections
-(`unread` and `elsewhere` name the sources it could not count); for a built
-one, `?sections=N` new sections placed by a sync (400 without it). It returns
-`{kind, sections, calls, tokens: {input, output}, seconds, metered,
-subscription, unpriced, stages: [{role, model, calls, input, output}],
-basis, unread, elsewhere}`; `metered` and `subscription` are `{usd, low,
-high}` or null. Money is a RANGE: the tree's own ledger prices it when it has
-one (calls per stage counted from its builds only, tokens per call from
-every call, plus or minus 20%; a tree whose jobs were swept has none),
-else the ratios measured on real builds (requests and streamlink for a plain
-tree, webERP for one with lookups). Every stage the tree runs is counted:
-condense, brief with its second asks, brief-upper and, when on, insights. A
-sync's high end adds every topic judged and its brief written again: the
-cost when no verdict is `none` or `mechanical`, which keep the brief and cost
-the judge call only. A
-subscription's figure is the API-equivalent, an estimate and never spend.
+(`unread` and `elsewhere` name the sources it could not count); for a built one,
+`?sections=N` new sections placed by a sync (refused with 400 without it). It
+returns `{kind, sections, calls, tokens: {input, output}, seconds, metered,
+subscription, unpriced, stages: [{role, model, calls, input, output}], basis,
+unread, elsewhere}`; `metered` and `subscription` are `{usd, low, high}` or
+null. Money is a RANGE: the tree's own ledger prices it when it has one (calls
+per stage counted from its builds only, tokens per call from every call, plus or
+minus 20%; a tree whose jobs were swept has none), else the ratios measured on
+real builds (requests and streamlink for a plain tree, webERP for one with
+lookups). Every stage the tree runs is counted: condense, brief with its second
+asks, brief-upper and, when on, insights. A sync's high end adds every topic
+judged and its brief written again: the cost when no verdict is `none` or
+`mechanical`, which keep the brief and cost the judge call only. A sync told of
+0 new sections is expected to make no call (its figure is 0, and the topics
+judged again stay the high end). A metered lookups tree's briefs are priced as
+one call each: the lookup turns, which re-send the conversation, are not
+counted, and the basis says so. A subscription's figure is the API-equivalent,
+an estimate and never spend.
 
 The clustering, recall and summarization constants are fixed in code, not
 config. See [clustering.md](clustering.md) and

@@ -43,6 +43,7 @@ from hrono.onboarding import defaults
 from hrono.onboarding.estimate import (
     LEDGER,
     LOOKUPS,
+    NOT_COUNTED,
     Estimate,
 )
 from hrono.onboarding.estimate import (
@@ -520,13 +521,14 @@ def _basis(found: Estimate) -> str:
     `Estimate.basis` says the same in English for the API; the page says it
     from the same figures so it can say it in the reader's language.
     """
-    return _(
+    said = _(
         BASIS[found.origin],
         sections=found.cut.sections,
         files=found.cut.files,
         per_topic=found.per_topic,
         asks=f"{found.asks:.1f}",
     )
+    return f"{said}; {_(NOT_COUNTED)}" if found.lookups_uncounted else said
 
 
 def _wanted(

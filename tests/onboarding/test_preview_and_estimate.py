@@ -223,6 +223,34 @@ def test_a_metered_build_is_priced_from_the_models_own_price(
     assert made.subscription == 0.0
 
 
+def test_a_metered_lookups_build_says_its_lookup_turns_are_not_priced(
+    conn: sqlite3.Connection,
+) -> None:
+    _register(conn, "trees", name="looking", sources=[], lookups=True)
+    _register(conn, "trees", name="plain", sources=[])
+    _models(conn, "anthropic", price=PRICE)
+
+    looking = estimate.estimate(conn, CUT, width=4, tree="looking")
+    plain = estimate.estimate(conn, CUT, width=4, tree="plain")
+    synced = estimate.sync(conn, "looking", 10, width=4)
+
+    assert looking.lookups_uncounted and synced.lookups_uncounted
+    assert estimate.NOT_COUNTED in looking.basis
+    assert not plain.lookups_uncounted
+    assert estimate.NOT_COUNTED not in plain.basis
+
+
+def test_a_subscription_lookups_build_counts_its_lookup_turns(
+    conn: sqlite3.Connection,
+) -> None:
+    _register(conn, "trees", name="looking", sources=[], lookups=True)
+    _models(conn, "claude-code", price=PRICE)
+
+    made = estimate.estimate(conn, CUT, width=4, tree="looking")
+
+    assert not made.lookups_uncounted  # the rates are measured, turns and all
+
+
 def test_topics_follow_the_measured_size_of_a_topic(
     conn: sqlite3.Connection,
 ) -> None:

@@ -75,10 +75,11 @@ class NotFound(ClientError):
 class RequestFailed(ClientError):
     """Any other 4xx/5xx; carries the server's message when present."""
 
-    def __init__(self, status_code: int, detail: str) -> None:
+    def __init__(self, status_code: int, detail: str, code: str = "") -> None:
         super().__init__(detail)
         self.status_code = status_code
         self.detail = detail
+        self.code = code
 
 
 class Client:
@@ -211,7 +212,19 @@ def _error(response: httpx.Response) -> ClientError:
     factory = _STATUS_ERRORS.get(response.status_code)
     if factory is not None:
         return factory(_detail(response))
-    return RequestFailed(response.status_code, _detail(response))
+    return RequestFailed(
+        response.status_code, _detail(response), _code(response)
+    )
+
+
+def _code(response: httpx.Response) -> str:
+    """The envelope's error code, for a caller that words one refusal itself."""
+    try:
+        error = response.json().get("error")
+    except (ValueError, AttributeError):
+        return ""
+    code = error.get("code") if isinstance(error, dict) else None
+    return code if isinstance(code, str) else ""
 
 
 def _detail(response: httpx.Response) -> str:

@@ -293,7 +293,9 @@ def estimate_tree(
                 if sections is None or sections < 0:
                     raise BadRequest(
                         f"tree {name} is built: say how many new sections "
-                        "to place, as ?sections=N"
+                        "to place, as ?sections=N",
+                        # the CLI words this refusal with its own option
+                        code="sections-needed",
                     )
                 body = sized.sync(conn, name, sections, pool.width()).as_json()
                 return {**body, "unread": [], "elsewhere": []}

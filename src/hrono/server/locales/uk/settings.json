@@ -519,7 +519,7 @@
   "all trees:": "усі дерева:",
   "no tree reads this source": "жодне дерево не читає це джерело",
   "same location as {other}": "те саме розташування, що й {other}",
-  "{sections} sections counted from {files} files; calls and tokens per stage from this tree's own ledger ({asks} brief calls a topic, about {per_topic} sections a topic)": "фрагментів: {sections}, з файлів: {files}; виклики й токени на кожному етапі взято з власного журналу цього дерева ({asks} виклику на тему, близько {per_topic} фрагментів на тему)",
+  "{sections} sections counted from {files} files; calls and tokens per stage from this tree's own ledger ({asks} brief calls a topic, about {per_topic} sections a topic)": "фрагментів: {sections}, з файлів: {files}; виклики й токени на кожному етапі взято з власного журналу цього дерева ({asks} виклику опису на тему, близько {per_topic} фрагментів на тему)",
   "{sections} sections counted from {files} files; calls and tokens per stage from a measured build of a tree with lookups (webERP; about {per_topic} sections a topic); the number of topics, and so of briefs, is the loosest part": "фрагментів: {sections}, з файлів: {files}; виклики й токени на кожному етапі оцінено за виміряною побудовою дерева з пошуком по інших темах (webERP; близько {per_topic} фрагментів на тему); найменш точна частина — кількість тем, а отже й описів",
   "{sections} sections counted from {files} files; calls and tokens per stage from measured builds of two repositories (requests and streamlink; about {per_topic} sections a topic); the number of topics, and so of briefs, is the loosest part": "фрагментів: {sections}, з файлів: {files}; виклики й токени на кожному етапі оцінено за виміряними побудовами двох репозиторіїв (requests і streamlink; близько {per_topic} фрагментів на тему); найменш точна частина — кількість тем, а отже й описів",
   "a tree called {name} already exists": "дерево з назвою {name} уже існує",
@@ -530,5 +530,6 @@
     "Дерево {trees} читає джерело {name}. Спершу приберіть джерело з джерел цього дерева або видаліть дерево.",
     "Дерева {trees} читають джерело {name}. Спершу приберіть джерело з їхніх джерел або видаліть дерева.",
     "Дерева {trees} читають джерело {name}. Спершу приберіть джерело з їхніх джерел або видаліть дерева."
-  ]
+  ],
+  "lookup turns are not counted in the price of the briefs billed per token": "ходи пошуку по інших темах не входять у ціну описів, що оплачуються за токени"
 }

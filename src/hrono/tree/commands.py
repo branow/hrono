@@ -27,7 +27,7 @@ from typing import Annotated
 
 import typer
 
-from hrono.client.http import from_profile
+from hrono.client.http import RequestFailed, from_profile
 from hrono.jobs.commands import watch_job
 
 _WHY = {
@@ -92,7 +92,16 @@ def estimate(
     """
 
     query = "" if sections is None else f"?sections={sections}"
-    body = from_profile().get(f"/trees/{name}/estimate{query}")
+    try:
+        body = from_profile().get(f"/trees/{name}/estimate{query}")
+    except RequestFailed as exc:
+        if exc.code != "sections-needed":
+            raise
+        raise RequestFailed(
+            exc.status_code,
+            f"tree {name} is built: say how many new sections a sync would "
+            "place, as --sections N",
+        ) from exc
     if not isinstance(body, dict):
         return
     for line in _estimate_text(name, body):

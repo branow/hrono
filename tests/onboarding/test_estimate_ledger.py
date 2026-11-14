@@ -235,6 +235,24 @@ def test_a_sync_judges_and_briefs_again_at_its_high_end(
     assert by["brief"].calls > 40 / 20 * 2
 
 
+def test_a_sync_of_nothing_new_is_expected_to_make_no_call(
+    conn: sqlite3.Connection,
+) -> None:
+    _tree(conn, "t")
+    _ledger(conn, "t", BUILT)
+
+    quiet = estimate.sync(conn, "t", 0, width=4)
+    placed = estimate.sync(conn, "t", 40, width=4)
+
+    # the likely figure is the quiet sync; no leaf brief hides in the low end
+    assert quiet.calls == 0
+    assert quiet.subscription == 0
+    low, high = quiet.subscription_range  # type: ignore[misc]
+    assert low == 0
+    assert high > 0  # the topics judged again stay the high end
+    assert placed.calls > 0
+
+
 # ---------------------------------------------------------- real ledgers
 
 WEBERP = Path.home() / "hrono-weberp/db/snap-842d073.db"

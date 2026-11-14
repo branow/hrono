@@ -2,7 +2,7 @@ import pytest
 from typer.testing import CliRunner
 
 from hrono import cli
-from hrono.client.http import NoProfile
+from hrono.client.http import NoProfile, RequestFailed
 
 runner = CliRunner()
 
@@ -127,6 +127,27 @@ def test_estimate_of_a_sync_asks_for_the_sections(
 
     assert fake.calls == ["/trees/acme/estimate?sections=40"]
     assert "Syncing 'acme'" in result.output
+
+
+def test_estimate_of_a_built_tree_names_the_cli_option(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Refusing:
+        def get(self, path: str) -> object:
+            raise RequestFailed(
+                400,
+                "tree acme is built: say how many new sections to place, as "
+                "?sections=N",
+                "sections-needed",
+            )
+
+    monkeypatch.setattr("hrono.tree.commands.from_profile", lambda: Refusing())
+
+    result = runner.invoke(cli.app, ["tree", "estimate", "acme"])
+
+    assert result.exit_code != 0
+    assert "--sections N" in result.output
+    assert "?sections=N" not in result.output
 
 
 def test_estimate_says_when_nothing_could_be_counted(

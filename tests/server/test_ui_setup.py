@@ -794,7 +794,14 @@ def test_a_built_tree_is_estimated_by_the_sections_a_sync_places(
         f"/trees/{TREE}/estimate?sections=40", headers=reader
     )
 
+    quiet = setup.client.get(
+        f"/trees/{TREE}/estimate?sections=0", headers=reader
+    ).json()
+
     assert refused.status_code == 400 and "?sections=N" in refused.text
+    assert refused.json()["error"]["code"] == "sections-needed"
+    assert quiet["calls"] == 0  # nothing new: no leaf brief, no call
+    assert quiet["subscription"]["usd"] == 0
     body = got.json()
     assert body["kind"] == "sync" and body["sections"] == 40
     assert "judge" in {s["role"] for s in body["stages"]}
@@ -808,3 +815,27 @@ def test_an_estimate_for_an_unknown_tree_is_refused(setup: Setup) -> None:
     )
 
     assert got.status_code == 404
+
+
+def test_the_basis_of_an_estimate_reads_in_ukrainian() -> None:
+    from hrono.onboarding import estimate as sizing
+    from hrono.server import i18n
+    from hrono.server.ui.setup import _basis
+
+    found = sizing.Estimate(
+        sizing.Cut(3, 30, 100),
+        (),
+        "",
+        origin=sizing.LEDGER,
+        per_topic=15,
+        asks=1.0,
+        lookups_uncounted=True,
+    )
+    token = i18n._current.set("uk")
+    try:
+        said = _basis(found)
+    finally:
+        i18n._current.reset(token)
+
+    assert "виклику опису на тему" in said
+    assert "ходи пошуку" in said  # lookup turns are not priced
