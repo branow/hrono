@@ -1,8 +1,8 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-14, E077 accepted at aff15a8, merging): acceptance, about
-1.1 h wall and 260k (merge included); 382k tokens left
+Left (2026-11-14, E077 merged at 44c80f6): acceptance, about 1.0 h wall
+and 250k; 374k tokens left
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -20,9 +20,9 @@ the sync rules nobody has changed before add a rework round where marked.
 | 8 | E067 | remove and rename trees and sources cleanly; Sources shows which tree reads what | O6, O7 asked | 5 | merged ad8bad0 | spent |
 | 9 | E075 | an upgrade's owed section moves are announced; the streamlink step 6/16 figures measure the right commits | O2, O4 asked | 3 | merged c128105 | spent |
 | 10 | E076 | rename CLI says words; Sources reads at 390; no SyntaxWarning; estimate CLI refuses -1, prints <$0.01; a reclaimed run's stage lines count once | O4, O6, O7 asked | 5 | merged 115b3e1 | spent |
-| 11 | E077 | Home announces an upgrade at once and whole; Sources path and uk Spent fit 390; a kept brief is not counted; the manual-split flake fixed | O4, O6, O7 asked | 4 | accepted aff15a8, merging | spent |
+| 11 | E077 | Home announces an upgrade at once and whole; Sources path and uk Spent fit 390; a kept brief is not counted; the manual-split flake fixed | O4, O6, O7 asked | 4 | merged 44c80f6 | spent |
 Then: acceptance as a new user on copies of the flask, webERP and streamlink trees (about 1 h, 250k).
-Hours left: E077 merge 0.05, then acceptance 1.0 = about 1.1 h wall, 260k.
+Hours left: acceptance 1.0 h wall, 250k.
 
 Order (one at a time): E068, E067 (started beside it), E069, E070, E071,
 E072, E073, E074, then acceptance (D23, D24). E069 gained E068's frozen

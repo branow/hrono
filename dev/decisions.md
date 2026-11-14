@@ -310,3 +310,9 @@ What the PO decided for you, why, and how to undo it. Newest last.
   their area. The plan's last step is acceptance, which also checks one
   flask copy's owed-moves notice against a replayed sync. Undo: author an
   epic from that backlog file.
+- D44 2026-11-14 (E077 merged at 44c80f6): every epic of the plan is
+  merged and O1-O7 hold as far as the merged epics show; the PO returns
+  `satisfied` and the run goes to acceptance as a new user. The backlog
+  minors (`E072-followups.md`, `E077-followups.md`) stay for a later run;
+  `bcreg-rebuild-checks.md` stays a non-goal (Q3). Undo: author an epic
+  from either followups file.
