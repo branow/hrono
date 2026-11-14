@@ -296,7 +296,11 @@ suppress a real climb). The prompt makes `none` the usual answer and asks a
 `minor` or `major` for a quoted line of the summary the change breaks. The
 topics are judged in the brief stage's pool (`HRONO_LLM_CONCURRENCY`).
 
-- `none`: nothing is marked; the leaf is recorded as judged at that member set.
+- `none`: nothing is marked and the drift does not grow, and the brief is not
+  rewritten: its text stays and its member signature, member list and files
+  move to the new ones, as for `mechanical`, so the leaf is recorded at that
+  member set and the brief stage finds nothing owed. A `minor` or `major`
+  leaf is briefed again.
 - `mechanical`: the change is in form only (layout, import order, type hints,
   a lint fix). Nothing is marked and the drift does not grow, and the brief
   is not rewritten: its text stays and its member signature, member list and

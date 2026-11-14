@@ -141,7 +141,9 @@ one (calls per stage and tokens per call measured there, plus or minus 20%),
 else the ratios measured on real builds (requests and streamlink for a plain
 tree, webERP for one with lookups). Every stage the tree runs is counted:
 condense, brief with its second asks, brief-upper and, when on, insights. A
-sync's high end adds every topic judged and its brief written again. A
+sync's high end adds every topic judged and its brief written again: the
+cost when no verdict is `none` or `mechanical`, which keep the brief and cost
+the judge call only. A
 subscription's figure is the API-equivalent, an estimate and never spend.
 
 The clustering, recall and summarization constants are fixed in code, not

@@ -590,8 +590,9 @@ def _record(
         lookup.settle_uses(conn, topic.node_id)
         if verdict not in _NOTHING:
             briefs.mark_stale(conn, topic.node_id)
-    elif verdict == "mechanical":
-        # the members changed and the brief still says it: keep the text and
+    elif verdict in _NOTHING:
+        # the members changed and the brief still says it (``none``: the judge
+        # read the change, ``mechanical``: the gate did): keep the text and
         # move it to the new members, so nothing is owed a rewrite
         briefs.adopt(conn, topic.node_id, topic.signature)
         stored = briefs.get(conn, topic.node_id)

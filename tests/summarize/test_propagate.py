@@ -608,7 +608,7 @@ def test_a_re_brief_clears_the_judged_marker(
     with db.connect() as conn, conn:
         leaf = _leaf(conn)
 
-    _run(db, FakeJudge("none"), tmp_path)
+    _run(db, FakeJudge("minor"), tmp_path)
     with db.connect() as conn:
         assert briefs.get(conn, leaf)["judged_signature"] is not None
 
@@ -657,6 +657,36 @@ def test_judging_a_leaf_does_not_suppress_its_re_brief(
     with db.connect() as conn:
         after = briefs.stale_or_missing(conn, TREE, 0, "h", "sonnet")
     assert before == after == (leaf,)
+
+
+def test_a_none_verdict_keeps_the_brief_and_owes_no_rewrite(
+    db: Database, tmp_path: Path
+) -> None:
+    with db.connect() as conn, conn:
+        leaf = _leaf(conn)
+        text = briefs.get(conn, leaf)["text"]
+
+    _run(db, FakeJudge("none"), tmp_path)
+
+    with db.connect() as conn:
+        assert briefs.get(conn, leaf)["text"] == text
+        assert briefs.get(conn, leaf)["member_signature"] == (
+            briefs.member_signature(conn, leaf)
+        )
+
+
+def test_a_minor_verdict_still_owes_the_leaf_a_rewrite(
+    db: Database, tmp_path: Path
+) -> None:
+    with db.connect() as conn, conn:
+        leaf = _leaf(conn)
+
+    _run(db, FakeJudge("minor"), tmp_path)
+
+    with db.connect() as conn:  # the brief still describes the old members
+        assert briefs.get(conn, leaf)["member_signature"] != (
+            briefs.member_signature(conn, leaf)
+        )
 
 
 def _run_outcome(db: Database, judge: Completion, tmp_path: Path) -> object:

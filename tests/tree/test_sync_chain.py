@@ -232,11 +232,8 @@ def test_a_talk_back_brief_is_retried_once_then_left_over_no_change_syncs(
         leaf = int(
             conn.execute("SELECT MIN(node_id) FROM briefs").fetchone()[0]
         )
-    with db.write() as conn:  # its members moved since it was written
-        conn.execute(
-            "UPDATE briefs SET member_signature = 'moved' WHERE node_id = ?",
-            (leaf,),
-        )
+    with db.write() as conn:  # owed a rewrite, as a minor change leaves it
+        conn.execute("UPDATE briefs SET stale = 1 WHERE node_id = ?", (leaf,))
     talking = TalkingBack("none")  # the judge marks no upper stale
 
     for _ in range(3):

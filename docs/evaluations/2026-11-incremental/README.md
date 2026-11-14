@@ -181,6 +181,11 @@ What this says, plainly:
 - The saving left is the judged `none` verdicts: 16 of the 42 judged topics on
   step 6 still rewrote their leaf brief. Adopting `none` without a rewrite
   (decision D32, E072 t6) leaves 26 leaves on step 6, not 42.
+  Measured after E072 t6, step 6 replayed with a fake judge (`scripts/replay.py
+  6 on <dir> --judge fake`, all models fake, nothing paid): the judge says
+  `none` for 42 topics and the sync makes 0 brief calls (42 + 0 before); with
+  `--judge fake-minor` it makes 42 leaf and 20 brief-upper calls, so `minor`
+  still rewrites.
 - Steps 6 and 16 were not replayed with the gate off, and the judge was not
   asked again: the real-judge budget (D22) was spent on the gate-on run.
 

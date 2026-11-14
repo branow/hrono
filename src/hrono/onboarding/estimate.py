@@ -319,7 +319,9 @@ def sync(
     The high end adds what a sync that places them badly does: every topic
     judged and its brief written again: the threads sync wrote 384 briefs
     over 132 topics, one more pass of a build's 1.9 a topic on top of the new
-    ones. The verdicts that cost nothing (`mechanical`, `none`) only lower it.
+    ones. A topic judged `none` or `mechanical` keeps its brief and costs its
+    judge call only, so those verdicts only lower the figure: it is the cost
+    when every verdict is `minor` or `major`.
     """
     found = Cut(0, max(sections, 0), max(sections, 0) * SECTION_BYTES)
     basis = _shapes(conn, tree)
@@ -356,7 +358,8 @@ def _said(found: Cut, basis: _Basis, rewrites: int) -> str:
     if rewrites:
         said += (
             f"; the high end counts {rewrites} topics judged and their "
-            "briefs written again"
+            "briefs written again (a topic judged none keeps its brief and "
+            "costs its judge call only)"
         )
     return said
 

@@ -1,6 +1,7 @@
 """E1 replay: sync one stored step again, on copies, with the real judge.
 
-Usage: python3 replay.py <step> <on|off> <out-dir> [--judge real|fake]
+Usage: python3 replay.py <step> <on|off> <out-dir>
+           [--judge real|fake|fake-minor]
 
 Takes ``~/hrono-incremental/db/step-<N-1>.db`` and the pin repository, both
 only by copy, moves the copy's pin to the step's commit and runs
@@ -11,7 +12,8 @@ only by copy, moves the copy's pin to the step's commit and runs
   text it was given (cut), so the judge reads the code, not canned text; its
   brief answer is one fixed paragraph. Calls are counted, nothing is paid.
 - the judge is the stored one (haiku through claude-code) unless ``--judge
-  fake``, which answers ``none`` and costs nothing (a dry run of this script).
+  fake``, which answers ``none``, or ``fake-minor``, which answers ``minor``;
+  both cost nothing (a dry run of this script).
 - ``off`` patches ``mechanical.same`` to say no, so the judge decides alone;
   ``on`` is the shipped gate. The patch lives in the server's command line,
   not in the product.
@@ -53,8 +55,8 @@ class Fake(BaseHTTPRequestHandler):
         CALLS[model] = CALLS.get(model, 0) + 1
         if model == "haiku":
             answer = text[-3000:]
-        elif model == "haiku-judge":
-            answer = "none"
+        elif model.startswith("haiku-judge"):
+            answer = "minor" if model.endswith("minor") else "none"
         else:
             answer = "This topic holds the files shown; read them for detail."
         raw = json.dumps(
@@ -121,7 +123,9 @@ def main() -> None:
     parser.add_argument("step", type=int)
     parser.add_argument("gate", choices=["on", "off"])
     parser.add_argument("out", type=Path)
-    parser.add_argument("--judge", choices=["real", "fake"], default="real")
+    parser.add_argument(
+        "--judge", choices=["real", "fake", "fake-minor"], default="real"
+    )
     args = parser.parse_args()
 
     out = args.out.expanduser().resolve() / f"step{args.step}-{args.gate}"
@@ -239,8 +243,12 @@ def main() -> None:
             "brief": "sonnet",
             "brief-upper": "sonnet",
         }
-        if args.judge == "fake":
-            roles["judge"] = "haiku-judge"
+        if args.judge != "real":
+            roles["judge"] = (
+                "haiku-judge-minor"
+                if args.judge == "fake-minor"
+                else "haiku-judge"
+            )
         for role, model in roles.items():
             hrono(
                 env,
