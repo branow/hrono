@@ -1,9 +1,9 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-14, E073 accepted, D41): 3 epics (E073 merging, E075,
-E076), about 4.5 h of agent time, 2.9 h wall, and 780k (acceptance
-included)
+Left (2026-11-14, E073 merged 73ea757): 2 epics (E075, E076, side by
+side), about 4.4 h of agent time, 2.85 h wall, and 780k (acceptance
+included); 872k tokens left in the run
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -16,14 +16,14 @@ the sync rules nobody has changed before add a rework round where marked.
 | 3 | E070 | a format, lint or typing commit rewrites nothing; steps 6 and 16 measured; the gate never clears a class field change; the judge sees the hunk of a long section | O2 asked | 6 | merged 98fe278 | spent |
 | 4 | E071 | a sync briefs each topic once and moves no topic on a re-brief alone | O3 asked | 5 | merged 15f8676 | spent |
 | 5 | E072 | fewer second asks; estimates contain the real cost; condense at low effort checked; a quiet webERP sync calls nothing; a `none` verdict keeps the brief; adopt leaves a left topic | O4, O2, O5 asked | 6 | merged 591162b | spent |
-| 6 | E073 | Runs counts the whole reclaimed job and a sync's left topics; Home loads fast; E064/E066/E067 copy fixed | O4, O5, O6, O7 asked | 6 | accepted at be4d7a9, merging: 0.05 | spent |
+| 6 | E073 | Runs counts the whole reclaimed job and a sync's left topics; Home loads fast; E064/E066/E067 copy fixed | O4, O5, O6, O7 asked | 6 | merged 73ea757 | spent |
 | 7 | E074 | stopping the server ends claude processes; a timeout or cut reply leaves the item; reasoning models keep their verdict | O5 asked | 3 | merged 58acfeb | spent |
 | 8 | E067 | remove and rename trees and sources cleanly; Sources shows which tree reads what | O6, O7 asked | 5 | merged ad8bad0 | spent |
 | 9 | E075 | an upgrade's owed section moves are announced; the streamlink step 6/16 figures measure the right commits | O2, O4 asked | 3 | 0.9 + 0.5 + 0.05 + 0.4 rework = 1.85 | 280k |
 | 10 | E076 | rename CLI says words; Sources reads at 390; no SyntaxWarning; estimate CLI refuses -1, prints <$0.01; a reclaimed run's stage lines count once | O4, O6, O7 asked | 5 | 1.0 + 0.5 + 0.05 = 1.55 | 250k |
 Then: acceptance as a new user on copies of the flask, webERP and streamlink trees (about 1 h, 250k).
-Hours left: E073 merge 0.05, then E075 and E076 side by side 1.85, then
-acceptance 1.0 = about 2.9 h wall (4.45 h of agent time).
+Hours left: E075 and E076 side by side 1.85, then acceptance 1.0 = about
+2.85 h wall (4.4 h of agent time).
 
 Order (one at a time): E068, E067 (started beside it), E069, E070, E071,
 E072, E073, E074, then acceptance (D23, D24). E069 gained E068's frozen
