@@ -1,5 +1,5 @@
 # Plan: go through the backlog and fix the app
-Approved: not yet (/autodev:run go); the plan approved 2026-11-13 is done
+Approved: 2026-11-14 (E079 and the recheck; the plan approved 2026-11-13 is done)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
 Left (2026-11-14): 1 epic and a recheck, about 1.7 h and 250k output
 tokens, 1 at a time (on battery)
@@ -121,3 +121,7 @@ Needs you:
   condense pairs at default and low effort (E072, `dev/evidence/E072/`); full re-runs
   of the webERP and streamlink evaluations with real models; the bcreg
   rebuild (Q3); one sync on a metered Anthropic key.
+
+2026-11-14 run approved (300k tokens): the workflow halted before any
+start (one epic is budgeted at 400k, more than is left). E079 waits in
+todo/; it needs about 150k plus 100k for the recheck.
