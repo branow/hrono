@@ -219,11 +219,13 @@ the top whether the registry is complete enough to build, and a delete or a
 reset shows what it would leave stale before you confirm it. Deleting a tree
 says "Deletes tree <t>: N topics, M briefs, K runs of history." and deleting a
 source says "Deletes source <s>: N sections from trees <a, b>."; a source a
-tree lists is not deleted, the page names the tree and offers no button. On an
-existing tree's form the Name field renames it: the topics, runs, activity and
-health follow, and the page says what outside the server still uses the old
-name (`~/.hrono/agent.json`, export folders). A taken name or a running job
-shows as an error on the field.
+tree lists is not deleted, the page names each such tree as a link to its
+settings and offers no button. On an existing tree's form the Name field
+renames it: the topics, runs, activity and health follow, and the page says
+what outside the server still uses the old name (`~/.hrono/agent.json`, export
+folders). The rest of the form is checked first, so a rename sent with an
+invalid field changes nothing. A taken name, a name that is not one or a
+running job shows as an error on the field, in the page's language.
 
 The sources table has a Trees column: each tree that lists the source, as a
 link to that tree's settings; "all trees: <name>" for an unscoped tree, which

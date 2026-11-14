@@ -49,6 +49,7 @@ from urllib.parse import parse_qs, urlencode
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from markupsafe import Markup, escape
 from starlette.concurrency import run_in_threadpool
 
 from hrono.auth.users import User
@@ -255,6 +256,25 @@ async def item_from_the_page(
         and not preview
     ):
         # the Name field of an existing tree's form renames it, with its data
+        # (an invalid body is refused whole: the name moves only after the
+        # rest of the form passes, validated under the name it still has)
+        try:
+            await run_in_threadpool(
+                engine.replace_item,
+                descriptor,
+                name,
+                {**kept_secrets(descriptor, row, body, request), "name": name},
+                request,
+                dry_run=True,
+            )
+        except AppError as exc:
+            return _render(
+                request,
+                user,
+                tree,
+                **spot,
+                draft=_refused(collection, field_errors(exc)),
+            )
         try:
             await run_in_threadpool(_rename_tree, request, name, new_name)
         except AppError as exc:
@@ -263,9 +283,7 @@ async def item_from_the_page(
                 user,
                 tree,
                 **spot,
-                draft=_refused(
-                    collection, [problem(exc.message, field="name")]
-                ),
+                draft=_refused(collection, [_rename_refusal(exc)]),
             )
         renamed, name = name, new_name
         tree = new_name if tree == renamed else tree
@@ -329,6 +347,24 @@ async def item_from_the_page(
             name=sent.get("name", name),
         ),
     )
+
+
+def _rename_refusal(exc: AppError) -> dict[str, str]:
+    """A refused rename as a field error in the reader's language."""
+    found = exc.details or {}
+    reason = found.get("reason")
+    if reason == "name-taken":
+        said = _("a tree called {name} already exists", name=found["name"])
+    elif reason == "not-a-name":
+        said = _("not a name: it needs 1-200 characters, no spaces or /")
+    elif reason == "busy":
+        said = _(
+            "a run is working on tree {tree}; wait for it or cancel it before you rename the tree",  # noqa: E501
+            tree=found["tree"],
+        )
+    else:
+        said = exc.message
+    return problem(said, field="name")
 
 
 def _rename_tree(request: Request, old: str, new: str) -> None:
@@ -873,8 +909,44 @@ def _delete_note(
     try:
         removal = descriptor.before_delete(name, engine.context(request))
     except AppError as exc:
-        return exc.message, True
+        return _refusal_said(exc), True
     return (_removal_said(removal) if removal else ""), False
+
+
+def _settings_of(tree: str) -> str:
+    """The query of the page that edits one tree's settings."""
+    return urlencode(
+        {"tree": tree, "section": "trees", "edit": f"trees:{tree}"}
+    )
+
+
+def _refusal_said(exc: AppError) -> str:
+    """A refused delete, built from what the refusal carries and linked to
+    where it is fixed: the settings of each tree that reads the source."""
+    found = exc.details or {}
+    name = str(found.get("source", ""))
+    trees = found.get("trees")
+    if isinstance(trees, list) and trees:
+        links = ", ".join(
+            f'<a href="/ui/config?{escape(_settings_of(str(t)))}">'
+            f"{escape(str(t))}</a>"
+            for t in trees
+        )
+        return Markup(
+            n_(
+                len(trees),
+                "Tree {trees} reads source {name}. Take the source out of that tree's sources, or delete the tree, first.",  # noqa: E501
+                "Trees {trees} read source {name}. Take the source out of their sources, or delete the trees, first.",  # noqa: E501
+                trees=Markup(links),
+                name=Markup(f"<code>{escape(name)}</code>"),
+            )
+        )
+    if found.get("reason") == "busy":
+        return _(
+            "a run is working on tree {tree}; wait for it or cancel it before you remove the tree",  # noqa: E501
+            tree=found["tree"],
+        )
+    return exc.message
 
 
 def _counts(removal: Removal) -> str:
@@ -1029,7 +1101,7 @@ def field_errors(error: AppError) -> list[dict[str, str]]:
     details = error.details or {}
     reported = details.get("errors")
     if not isinstance(reported, list):
-        return [problem(error.message)]
+        return [problem(_refusal_said(error))]
     return [
         problem(
             str(item.get("msg", "")).removeprefix(VALUE_ERROR),

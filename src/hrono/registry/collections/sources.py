@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, RootModel, field_validator
 
 from hrono.errors import Conflict
 from hrono.ingest import store as sections
+from hrono.ingest.identity import content_hash
 from hrono.recall import fts
 from hrono.registry import store
 from hrono.registry.descriptor import (
@@ -521,7 +522,7 @@ def _before_delete(name: str, context: ValidationContext) -> Removal | None:
                 "out of that tree's sources (hrono tree config set "
                 f"{naming[0]}) or remove the tree (hrono tree config rm "
                 f"{naming[0]}) first",
-                details={"trees": naming},
+                details={"trees": naming, "source": name},
             )
         held = int(
             conn.execute(
@@ -547,11 +548,28 @@ def _on_delete(conn: sqlite3.Connection, name: str) -> None:
     Sections take their passages, topic memberships, pins and notes by
     cascade; the text index is cleared by hand. Bodies, vectors and
     condensations are shared by content hash, so only those of the source's
-    own sections and passages that no remaining one uses go: the caches also
-    hold bytes no section holds (a condensation's text, which other sources
-    cluster on, a path), and those stay. Topics left short of members are
-    repaired by the next sync, as when a file leaves a repository.
+    own sections and passages that no remaining one uses go, and so do the
+    vectors of their condensation texts and paths that no remaining section
+    uses: the caches also hold bytes no section holds, which other sources
+    cluster on, and those stay. Topics left short of members are repaired by
+    the next sync, as when a file leaves a repository.
     """
+    texts = {
+        str(row[0])
+        for row in conn.execute(
+            "SELECT d.text FROM condensations d JOIN sections s "
+            "ON s.content_hash = d.content_hash WHERE s.source = ?",
+            (name,),
+        )
+    }
+    paths = {
+        str(row[0])
+        for row in conn.execute(
+            "SELECT path FROM sections WHERE source = ? "
+            "UNION SELECT path FROM passages WHERE source = ?",
+            (name, name),
+        )
+    }
     conn.execute(
         "CREATE TEMP TABLE gone AS SELECT content_hash FROM sections "
         "WHERE source = ? UNION SELECT content_hash FROM passages "
@@ -562,6 +580,7 @@ def _on_delete(conn: sqlite3.Connection, name: str) -> None:
         sections.clear_source(conn, name)
         fts.clear_source(conn, name)
         conn.execute("DELETE FROM source_state WHERE source = ?", (name,))
+        _add_unused_derived(conn, texts, paths)
         conn.execute(
             "DELETE FROM temp.gone WHERE "
             "content_hash IN (SELECT content_hash FROM sections) "
@@ -579,6 +598,33 @@ def _on_delete(conn: sqlite3.Connection, name: str) -> None:
             )
     finally:
         conn.execute("DROP TABLE temp.gone")
+
+
+def _add_unused_derived(
+    conn: sqlite3.Connection, texts: set[str], paths: set[str]
+) -> None:
+    """Add to ``temp.gone`` the hashes of the removed source's condensation
+    texts and paths that no remaining section or passage still has."""
+    still_texts = {
+        str(row[0])
+        for row in conn.execute(
+            "SELECT DISTINCT d.text FROM condensations d JOIN sections s "
+            "ON s.content_hash = d.content_hash"
+        )
+    } & texts
+    still_paths = {
+        str(row[0])
+        for row in conn.execute(
+            "SELECT path FROM sections UNION SELECT path FROM passages"
+        )
+    } & paths
+
+    def hashes(strings: set[str]) -> set[str]:
+        return {content_hash(text.encode("utf-8")) for text in strings}
+
+    # a text and a path of the same bytes share one hash: used by either, kept
+    unused = hashes(texts | paths) - hashes(still_texts | still_paths)
+    conn.executemany("INSERT INTO temp.gone VALUES (?)", [(h,) for h in unused])
 
 
 SOURCES = Descriptor(

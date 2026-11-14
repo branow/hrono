@@ -49,7 +49,9 @@ the tree's topics, briefs, runs, activity, recall log, health and export, in
 every table that holds the tree's name, and is refused while a job is waiting
 or running on the tree. `DELETE /sources/{name}` is refused (409) while a tree
 that lists the source names it; otherwise it deletes the source's sections,
-passages, text index rows and the vectors and bodies nothing else uses. The
+passages, text index rows and the vectors and bodies nothing else uses,
+including the vectors of its condensation texts and paths that no remaining
+section has. The
 topics that held those sections are repaired by the next sync of the tree, as
 when a file leaves a repository. `?dry_run=true` runs the same refusals and
 returns `{"would_delete": name, "note": "tree smoke: 3 topics, 3 briefs, 4 runs
@@ -60,7 +62,9 @@ carries its name in one transaction, with no model call, so nothing goes
 stale. It is refused (409) when the new name is taken or a job is waiting or
 running on the tree. The answer lists what still says the old name outside the
 server (`outside`): the project entries in `~/.hrono/agent.json` and export
-folders. hrono does not edit those.
+folders. hrono does not edit those. `hrono tree config rename` also names the
+current profile's `default_tree` when it holds the old name; that file is on the
+client, so the server cannot change it.
 
 Writes are validated before they are stored: a source must be reachable with
 its credentials, and a connection must authenticate. A write that fails

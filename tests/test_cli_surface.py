@@ -574,6 +574,27 @@ def test_tree_config_rename_posts_and_names_what_it_leaves(
     )
 
 
+def test_tree_config_rename_names_a_default_tree_holding_the_old_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from hrono.profile.store import Profile, Store, config_path
+
+    monkeypatch.setenv("HRONO_HOME", str(tmp_path))
+    Store(config_path()).add(Profile("lab", "http://x", "t", "smoke"))
+    _patch(
+        monkeypatch,
+        "hrono.tree.commands",
+        FakeClient({"renamed": "smoke", "to": "trial", "outside": ["x"]}),
+    )
+
+    result = runner.invoke(app, ["tree", "config", "rename", "smoke", "trial"])
+    other = runner.invoke(app, ["tree", "config", "rename", "elsewhere", "t2"])
+
+    assert "Profile 'lab' still has default_tree smoke" in result.stdout
+    assert "change it to trial" in result.stdout
+    assert "default_tree" not in other.stdout
+
+
 def test_a_dry_run_set_writes_nothing_and_says_the_insights_passes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

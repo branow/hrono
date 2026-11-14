@@ -214,7 +214,8 @@ def refuse_while_working(
     if busy:
         raise Conflict(
             f"a job is running on tree {tree}; wait for it or cancel it "
-            f"before you {verb} the tree"
+            f"before you {verb} the tree",
+            details={"reason": "busy", "tree": tree, "verb": verb},
         )
 
 
@@ -239,7 +240,8 @@ def rename(conn: sqlite3.Connection, old: str, new: str) -> None:
         new = TypeAdapter(RegistryName).validate_python(new)
     except PydanticError as exc:
         raise ValidationFailed(
-            f"not a name: {new!r} needs 1-200 characters, no spaces or /"
+            f"not a name: {new!r} needs 1-200 characters, no spaces or /",
+            details={"reason": "not-a-name", "name": new},
         ) from exc
     if new == old:
         raise Conflict(f"tree {old} already has that name")
@@ -249,7 +251,10 @@ def rename(conn: sqlite3.Connection, old: str, new: str) -> None:
         ).fetchone()  # noqa: S608
         for table in tree_tables(conn)
     ):
-        raise Conflict(f"name taken: a tree called {new} already exists")
+        raise Conflict(
+            f"name taken: a tree called {new} already exists",
+            details={"reason": "name-taken", "name": new},
+        )
     refuse_while_working(conn, old, "rename")
     config = json.loads(row["config"])
     config["name"] = new

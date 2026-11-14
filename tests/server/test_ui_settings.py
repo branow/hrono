@@ -581,7 +581,7 @@ def test_dropping_a_source_a_tree_reads_from_the_document_is_refused(
 
     answer = browser.replace("sources", [])
 
-    assert "is read by tree beta" in answer.text
+    assert "reads source <code>gh</code>" in answer.text
     assert browser.stored("sources", "gh") is not None
 
 
@@ -798,9 +798,10 @@ def test_a_source_a_tree_reads_is_refused_on_the_page_with_the_tree_named(
     page = browser.config(delete="sources:gh")
     posted = browser.remove("sources", "gh", confirm="1", tree="default")
 
-    assert "is read by tree beta" in page
+    assert "reads source <code>gh</code>" in page
+    assert "hrono tree config" not in page  # the page links, not a command
     assert "/ui/config/sources/gh/delete" not in page  # no button to press
-    assert "is read by tree beta" in posted.text
+    assert "reads source <code>gh</code>" in posted.text
     assert browser.stored("sources", "gh") is not None
 
 
@@ -861,10 +862,77 @@ def test_a_taken_name_or_a_running_job_refuses_the_rename_on_the_field(
         "trees", name="beta", **{"f.name": "gamma", "f.sources": ["gh"]}
     )
 
-    assert "<code>name</code> name taken" in taken.text
-    assert "<code>name</code> a job is running on tree beta" in busy.text
+    assert "<code>name</code> a tree called other already exists" in taken.text
+    assert "<code>name</code> a run is working on tree beta" in busy.text
     assert browser.stored("trees", "beta") is not None
     assert browser.stored("trees", "gamma") is None
+
+
+def test_the_refusals_of_a_source_delete_and_a_rename_speak_ukrainian(
+    browser: Browser,
+) -> None:
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+    browser.item(
+        "sources",
+        variant="git",
+        **{
+            "f.name": "docs",
+            "f.url": str(browser.repos["docs"]),
+            "f.auth.method": "none",
+        },
+    )
+    browser.item("trees", **{"f.name": "other", "f.sources": ["docs"]})
+    browser.client.cookies.set("hrono_lang", "uk")
+
+    page = browser.config(delete="sources:gh")
+    taken = browser.item(
+        "trees", name="beta", **{"f.name": "other", "f.sources": ["gh"]}
+    )
+    spaced = browser.item(
+        "trees", name="beta", **{"f.name": "two words", "f.sources": ["gh"]}
+    )
+    with browser.conn:  # type: ignore[attr-defined]
+        browser.conn.execute(  # type: ignore[attr-defined]
+            "INSERT INTO jobs(id, tree, op, scope, status, created_at, "
+            "updated_at, heartbeat) VALUES ('j', 'beta', "
+            "'sync', '{}', 'running', 't', 't', '9999')"
+        )
+    busy = browser.item(
+        "trees", name="beta", **{"f.name": "gamma", "f.sources": ["gh"]}
+    )
+
+    assert "Дерево <a" in page and ">beta</a> читає джерело" in page
+    assert (
+        "section=trees&amp;edit=trees%3Abeta" in page
+    )  # links to its settings
+    assert "hrono tree config" not in page
+    assert "дерево з назвою other уже існує" in taken.text
+    assert "це не назва" in spaced.text
+    assert "на дереві beta працює запуск" in busy.text
+    assert "name taken" not in taken.text + spaced.text + busy.text
+
+
+def test_a_rename_with_an_invalid_form_leaves_the_name_alone(
+    browser: Browser,
+) -> None:
+    browser.sign_in()
+    browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
+    _a_topic_in(browser, "beta")
+
+    refused = browser.item(
+        "trees", name="beta", tree="beta", **{"f.name": "gamma"}
+    )  # no source ticked
+
+    assert "gamma" in refused.text  # what was typed comes back
+    assert browser.stored("trees", "beta") is not None
+    assert browser.stored("trees", "gamma") is None
+    assert (
+        browser.conn.execute(  # type: ignore[attr-defined]
+            "SELECT COUNT(*) FROM nodes WHERE tree = 'beta'"
+        ).fetchone()[0]
+        == 1
+    )
 
 
 def test_a_rename_to_a_name_no_route_could_reach_is_refused(

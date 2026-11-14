@@ -23,8 +23,10 @@ from hrono.errors import BadRequest
 class ValidationFailed(BadRequest):
     """A write was rejected by a collection's validation hook (maps to 400)."""
 
-    def __init__(self, reason: str) -> None:
-        super().__init__(reason)
+    def __init__(
+        self, reason: str, *, details: dict[str, object] | None = None
+    ) -> None:
+        super().__init__(reason, details=details)
         self.reason = reason
 
 

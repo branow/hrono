@@ -399,3 +399,36 @@ def test_removing_a_source_keeps_the_vectors_other_sources_cluster_on(
     }
     assert rig.count("embeddings", content_hash=content_hash(condensed)) == 1
     assert rig.count("condensations") == 1
+
+
+def test_removing_a_source_drops_the_vectors_only_it_used(rig: Rig) -> None:
+    _register(rig.conn, "sources", name="a", type="git", url="x", auth={})
+    _register(rig.conn, "sources", name="b", type="git", url="y", auth={})
+    _section_bytes(rig, "a", "same.md", b"alpha body\n")
+    _section_bytes(rig, "b", "same.md", b"beta body\n")
+    _section_bytes(rig, "b", "only-b.md", b"gamma body\n")
+    condensed = {"a": b"alpha, condensed", "b": b"beta, condensed"}
+    with rig.conn:
+        for source, body in (("a", b"alpha body\n"), ("b", b"beta body\n")):
+            rig.conn.execute(
+                "INSERT INTO condensations(content_hash, model_name, text, "
+                "input_tokens, output_tokens, created_at) "
+                "VALUES (?, 'c', ?, 1, 1, 't')",
+                (content_hash(body), condensed[source].decode()),
+            )
+        # the condensation texts and the paths, as the blend stores them
+        for body in (*condensed.values(), b"same.md", b"only-b.md"):
+            istore.upsert_content(rig.conn, content_hash(body), body)
+            embed_store.upsert_vector(
+                rig.conn, content_hash(body), "emb", [0.3, 0.4]
+            )
+
+    rig.call("DELETE", "/sources/b")
+
+    def held(body: bytes) -> int:
+        return rig.count("embeddings", content_hash=content_hash(body))
+
+    assert held(condensed["b"]) == 0  # its condensation text: nothing uses it
+    assert held(b"only-b.md") == 0  # its own path
+    assert held(condensed["a"]) == 1  # another source's text stays
+    assert held(b"same.md") == 1  # a path a remaining section has stays

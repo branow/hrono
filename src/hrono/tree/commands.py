@@ -401,3 +401,12 @@ def rename(
     typer.echo(
         f"Still named {old} outside the server: " + "; ".join(outside) + "."
     )
+    # the profile this call used is a file on this machine, not the server's
+    from hrono.profile.store import Store, config_path
+
+    active = Store(config_path()).current()
+    if active is not None and active.default_tree == old:
+        typer.echo(
+            f"Profile '{active.name}' still has default_tree {old}: change "
+            f"it to {new} in {config_path()}."
+        )
