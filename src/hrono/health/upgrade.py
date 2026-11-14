@@ -120,6 +120,9 @@ def plan(conn: sqlite3.Connection, tree: str) -> Plan:
         # topic whose misfit rate or forced members say so, and the topic is
         # briefed again (25 calls said, 28 made, on the flask bench copy)
         leaves += _migrating(conn, tree, {one.node_id for one in older})
+        owed = _owed(conn, tree)
+        if owed is not None and owed.sections:
+            return _owed_plan(conn, tree, owed, older, leaves, upper)
     else:
         owed = _owed(conn, tree)
         if owed is not None and owed.sections:
@@ -336,27 +339,46 @@ def _priced(
     return Plan(older, moving, leaves + upper + reviews, tokens, usd, billing)
 
 
-def _owed_plan(conn: sqlite3.Connection, tree: str, owed: repair.Owed) -> Plan:
-    """What judging, and at most rewriting, the topics the moves touch costs."""
+def _owed_plan(
+    conn: sqlite3.Connection,
+    tree: str,
+    owed: repair.Owed,
+    older: tuple[Older, ...] = (),
+    leaves: int = 0,
+    upper: int = 0,
+) -> Plan:
+    """What judging, and at most rewriting, the topics the moves touch costs,
+    on top of the ``leaves`` and ``upper`` briefs already counted as older.
+
+    The older briefs are written whatever the judge says, so they are in the
+    low end too; a topic that is both older and touched is written once.
+    """
     touched = len(owed.topics)
+    counted = {one.node_id for one in older}
     above = _ancestors(conn, owed.topics)
     most = {
         "judge": JUDGE_MOST * touched,
-        "brief": BRIEF_TRIES * touched,
-        "brief-upper": BRIEF_TRIES * len(above),
+        "brief": leaves + BRIEF_TRIES * len(owed.topics - counted),
+        "brief-upper": upper + BRIEF_TRIES * len(above - counted),
     }
-    reviews = _reviews(conn, tree, set(owed.topics) | above)
-    _, usd_low, _ = _cost(conn, tree, {"judge": JUDGE_LEAST * touched})
+    least = {
+        "judge": JUDGE_LEAST * touched,
+        "brief": leaves,
+        "brief-upper": upper,
+    }
+    rewritten = counted | owed.topics | above
+    reviews = _reviews(conn, tree, rewritten | _ancestors(conn, rewritten))
+    _, usd_low, _ = _cost(conn, tree, least)
     tokens, usd, billing = _cost(conn, tree, most, reviews)
     return Plan(
-        (),
+        older,
         0,
         sum(most.values()) + reviews,
         tokens,
         usd,
         billing,
         owed=owed.sections,
-        calls_low=JUDGE_LEAST * touched,
+        calls_low=sum(least.values()),
         usd_low=usd_low if usd is not None else None,
     )
 

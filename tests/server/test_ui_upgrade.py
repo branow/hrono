@@ -839,3 +839,76 @@ def test_an_older_brief_on_an_insights_tree_counts_the_passes_too(
 
     assert plan.older and top
     assert plan.calls == without.calls + upgrade.INSIGHTS_CALLS
+
+
+def test_an_older_brief_and_an_owed_move_are_one_notice(tree: Tree) -> None:
+    node_a, node_b = _stored_tree_with_strays(tree)
+    only_moves = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "UPDATE briefs SET prompt_hash = 'an-older-prompt' "
+            "WHERE node_id = ?",
+            (tree.nodes[0],),
+        )
+
+    both = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+    home = tree.home()
+
+    assert len(both.older) == 1 and both.owed == 2
+    assert home.count('id="rewrite"') == 1
+    assert "1 brief was written by an older prompt" in home
+    assert "2 sections move to a topic that fits them better" in home
+    # the older brief is one call at both ends; the moves keep their range
+    assert both.calls_low == (only_moves.calls_low or 0) + 1
+    assert both.calls == only_moves.calls + 1
+    assert home.count("model calls") == 1
+    assert "/triage?tree=default#rewrite" in home
+
+
+def test_a_topic_both_older_and_touched_by_a_move_is_written_once(
+    tree: Tree,
+) -> None:
+    node_a, node_b = _stored_tree_with_strays(tree)
+    only_moves = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "UPDATE briefs SET prompt_hash = 'an-older-prompt' "
+            "WHERE node_id = ?",
+            (node_a,),
+        )
+
+    both = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+
+    assert len(both.older) == 1
+    # topic A is older and touched: its brief is one call certain, and the
+    # three tries the moves allow it are not counted on top
+    assert both.calls == only_moves.calls - 3 + 1
+    assert both.calls_low == (only_moves.calls_low or 0) + 1
+
+
+def test_a_notice_of_moves_alone_links_nowhere(tree: Tree) -> None:
+    _stored_tree_with_strays(tree)
+
+    home = tree.home()
+    health = tree.health()
+
+    assert "2 sections move to a topic that fits them better" in home
+    assert "See which briefs" not in home
+    assert "/triage?tree=default#rewrite" not in home
+    assert 'id="rewrite"' in health  # Health still says it
+
+
+def test_a_freshly_built_tree_announces_nothing(tree: Tree) -> None:
+    node_a, _ = _stored_tree_with_strays(tree)
+    with tree.conn:  # type: ignore[attr-defined]
+        repair.migrate(tree.conn, TREE, node_a, "emb")  # type: ignore[arg-type]
+        monitor.refresh(
+            tree.conn,  # type: ignore[arg-type]
+            TREE,
+            "emb",
+            repair.leaves(tree.conn, TREE),  # type: ignore[arg-type]
+        )
+        monitor.capture_baseline(tree.conn, TREE, 0.0)  # type: ignore[arg-type]
+
+    assert 'id="rewrite"' not in tree.home()
+    assert 'id="rewrite"' not in tree.health()

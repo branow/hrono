@@ -39,7 +39,7 @@
   <div class="body">
     <div class="title">{{ _("The next sync rewrites part of this tree") }}</div>
     {{ rewrite_says(rewrite) }}
-    <a class="small" href="/ui/trees/{{ tree }}/triage?tree={{ tree }}#rewrite">{{ _("See which briefs") }}</a>
+    {% if rewrite.older %}<a class="small" href="/ui/trees/{{ tree }}/triage?tree={{ tree }}#rewrite">{{ _("See which briefs") }}</a>{% endif %}
   </div>
 </div>
 {% endif %}
