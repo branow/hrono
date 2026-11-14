@@ -196,8 +196,14 @@ def _scratch(conn: sqlite3.Connection) -> Iterator[None]:
 
     SQLite reads an unqualified table name from the connection's temp schema
     first, so the real functions run unchanged against the copies. The
-    copies carry no journal triggers either.
+    copies carry no journal triggers either. Outside a caller's transaction
+    the copies are written statement by statement: the connection's implicit
+    ``BEGIN IMMEDIATE`` would take the database's write lock for the whole
+    pass, so a page asking this would wait on, and then block, a sync.
     """
+    previous = conn.isolation_level
+    if not conn.in_transaction:
+        conn.isolation_level = None
     for table in _WRITTEN:
         conn.execute(f"DROP TABLE IF EXISTS temp.{table}")  # noqa: S608
         conn.execute(
@@ -219,6 +225,7 @@ def _scratch(conn: sqlite3.Connection) -> Iterator[None]:
     finally:
         for table in _WRITTEN:
             conn.execute(f"DROP TABLE IF EXISTS temp.{table}")  # noqa: S608
+        conn.isolation_level = previous
 
 
 def owed_moves(

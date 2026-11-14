@@ -1,5 +1,6 @@
 """Local cluster repairs — split, migrate, dissolve."""
 
+import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -677,3 +678,25 @@ def test_a_tree_nothing_measured_owes_what_the_first_measure_finds(
     with db.connect() as conn, conn:
         monitor.refresh(conn, TREE, MODEL, repair.leaves(conn, TREE))
     assert repair.repair(_job(), job_context(db, Path(".")))["migrated"] == 2
+
+
+def test_owed_moves_never_take_the_write_lock(
+    db: Database, tmp_path: Path
+) -> None:
+    # Home asks this on a reader's connection: a sync holding the write lock
+    # must not make the page wait or fail, and the page must not hold it
+    _chain(db)
+    writer = sqlite3.connect(tmp_path / "hrono.db", timeout=0.1)
+    writer.execute("BEGIN IMMEDIATE")
+    try:
+        with db.connect() as conn:
+            owed = repair.owed_moves(conn, TREE, MODEL, measure=True)
+            assert owed.sections == 3
+            assert not conn.in_transaction
+    finally:
+        writer.rollback()
+    with db.connect() as conn:
+        repair.owed_moves(conn, TREE, MODEL, measure=True)
+        writer.execute("BEGIN IMMEDIATE")  # the page left the lock free
+        writer.rollback()
+    writer.close()
