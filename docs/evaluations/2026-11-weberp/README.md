@@ -906,21 +906,22 @@ what a split keeps, so the repeat sync reports no changed file. See
 
 ### A repeat sync (E072)
 
-A copy of `snap-842d073` synced six times in a row at its own commit, real
-embedder, fake text models (`harness/sync_replay.py --syncs 6`; the mirror's
+A copy of `snap-842d073` synced four times in a row at its own commit, real
+embedder, fake text models (`harness/sync_replay.py --syncs 4`; the mirror's
 branch is pinned to the commit so each sync fetches it again).
 
-| sync | files changed | sections migrated | judge, brief, brief-upper, insights calls |
-|---|---|---|---|
-| 1 | 0 | 10 | 22, 25, 11, 5 |
-| 2 | 0 | 3 | 4, 4, 3, 2 |
-| 3 | 0 | 2 | 4, 4, 3, 2 |
-| 4 to 6 | 0 | 0 | none |
+| sync | files changed | judge, brief, brief-upper, insights calls |
+|---|---|---|
+| 1 | 0 | 22, 25, 11, 5 |
+| 2 to 4 | 0 | none |
 
 No file is reported changed: the three that were (`sql/demo.sql`,
 `sql/mysql/upgrade2.9-2.9a.sql`, `companies/weberpdemo/reportwriter/labels.xml`)
 each hold a section of encoded data, which a split leaves out. The model calls
-of the first three syncs are not the source: a section that fits another
-topic better moves on each pass of the repair, and each move changes the member
-set of two topics. The moves come in waves (10, 3, 2) until none is left; the
-tree is quiet from the fourth sync.
+of the first sync are the moves a stored tree still owes: a section that fits
+another topic better moves, and each move changes the member set of two
+topics. Before E072 the repair made one pass on the rates measured before it,
+so the moves came in waves over three syncs (10, 3, 2 sections; 4, 4, 3, 2
+calls on syncs 2 and 3). It now measures the moved topics again and repeats
+the section pass, at most five times, so the first sync finishes them and the
+tree is quiet from the second.

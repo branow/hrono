@@ -153,7 +153,10 @@ sets the flag, and moves no topic for the rule change alone (below).
 A sync runs these in two halves (`repair` takes `scope.part`): split, migrate
 and dissolve first, before any brief is written, so the briefs see the final
 topics; a topic changing parent after the briefs, because it compares brief
-vectors.
+vectors. The section half repeats while sections still move (at most
+`MAX_PASSES` = 5 passes), measuring the topics again between passes: a move
+changes two centroids and with them the misfit rates beside it, and one pass
+on the rates measured before it left the rest to the next sync.
 
 ## Settle
 

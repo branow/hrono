@@ -566,3 +566,35 @@ def _store_unvectored(conn: object, body: bytes) -> str:
     digest = content_hash(body)
     upsert_content(conn, digest, body)  # type: ignore[arg-type]
     return digest
+
+
+def test_one_repair_finishes_the_moves_the_first_pass_leaves(
+    db: Database,
+) -> None:
+    """A topic that changed after the rates were measured is judged again.
+
+    The monitor measured every topic clean; a section then landed in B that
+    fits C. The first pass moves A's strays (A was measured dirty); B's rate
+    is stale and says clean. The pass over the moved topics measures B again
+    and moves its stray in the same repair, not in the next sync.
+    """
+    with db.connect() as conn, conn:
+        a = [add_section(conn, f"a{i}\n".encode(), unit(0)) for i in range(4)]
+        a += [add_section(conn, f"x{i}\n".encode(), unit(2)) for i in range(2)]
+        node_of(conn, a)
+        b = [add_section(conn, f"b{i}\n".encode(), unit(1)) for i in range(2)]
+        node_b = node_of(conn, b)
+        node_c = node_of(
+            conn,
+            [add_section(conn, f"c{i}\n".encode(), unit(2)) for i in range(5)],
+        )
+        monitor.refresh(conn, TREE, MODEL, repair.leaves(conn, TREE))
+        stray = add_section(conn, b"c-stray\n", unit(2))
+        cluster_store.add_member(
+            conn, node_b, stray, forced=False, similarity=0.0
+        )
+        assert monitor.cluster_rate(conn, TREE, node_b) == 0.0  # stale
+    outcome = repair.repair(_job(), job_context(db, Path(".")))
+    assert outcome["migrated"] == 3
+    with db.connect() as conn:
+        assert cluster_store.section_node(conn, TREE, stray) == node_c

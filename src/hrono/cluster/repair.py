@@ -49,6 +49,7 @@ from hrono.registry.collections.trees import DEFAULT_TREE
 
 MAX_CAP = 30  # summarization budget: a cluster larger than this splits
 MISFIT_THRESHOLD = 0.25  # per-cluster misfit fraction that triggers a migrate
+MAX_PASSES = 5  # section passes one repair runs while sections still move
 
 SECTIONS = "sections"  # repair's scope["part"]: split, migrate, dissolve
 TOPICS = "topics"  # ... or a topic changing parent
@@ -91,7 +92,7 @@ def repair(
     with context.database.write() as conn:
         model = str(resolve_embedding_model(conn, job.scope)["name"])
         if part != TOPICS:
-            _repair_sections(conn, tree, model, done, core_labeler)
+            _settle_sections(conn, tree, model, done, core_labeler)
         if part != SECTIONS:
             monitor.measure_upper_levels(conn, tree, model)
             done["reparented"] = _repair_upper_levels(conn, tree, model, dirty)
@@ -107,6 +108,30 @@ def _dirty_ids(dirty: object) -> set[int] | None:
     ):
         raise ClusterError("scope.dirty must be a list of topic ids (numbers)")
     return set(dirty)
+
+
+def _settle_sections(
+    conn: sqlite3.Connection,
+    tree: str,
+    model: str,
+    done: dict[str, int],
+    core_labeler: CoreLabeler | None,
+) -> None:
+    """Repeat the section pass until no section moves, at most MAX_PASSES.
+
+    A move changes two topics' centroids and so every misfit rate near them;
+    one pass on the rates measured before it left the next moves to the next
+    sync, and a repeat sync of an unchanged source kept calling the models
+    (webERP: 10, 3, 2 sections over three syncs). The moved topics are
+    measured again between passes. A bound, not a fixpoint: a section that
+    keeps changing sides stops at the last pass, as before.
+    """
+    for attempt in range(MAX_PASSES):
+        before = done["migrated"]
+        _repair_sections(conn, tree, model, done, core_labeler)
+        if done["migrated"] == before or attempt == MAX_PASSES - 1:
+            return
+        monitor.refresh(conn, tree, model, leaves(conn, tree))
 
 
 def _repair_sections(
