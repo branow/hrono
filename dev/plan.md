@@ -1,7 +1,8 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-14, E072 merged): 1 epic (E073), about 2.75 h and 570k (acceptance included)
+Left (2026-11-14, acceptance pass 1 gaps folded, D38): 3 epics (E073,
+E075, E076), about 4.9 h and 870k (acceptance included)
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -14,10 +15,14 @@ the sync rules nobody has changed before add a rework round where marked.
 | 3 | E070 | a format, lint or typing commit rewrites nothing; steps 6 and 16 measured; the gate never clears a class field change; the judge sees the hunk of a long section | O2 asked | 6 | merged 98fe278 | spent |
 | 4 | E071 | a sync briefs each topic once and moves no topic on a re-brief alone | O3 asked | 5 | merged 15f8676 | spent |
 | 5 | E072 | fewer second asks; estimates contain the real cost; condense at low effort checked; a quiet webERP sync calls nothing; a `none` verdict keeps the brief; adopt leaves a left topic | O4, O2, O5 asked | 6 | merged 591162b | spent |
-| 6 | E073 | Runs counts the whole reclaimed job and a sync's left topics; Home loads fast; E064/E066/E067 copy fixed | O4, O5, O6, O7 asked | 6 | 1.1 + 0.6 + 0.05 = 1.75 | 320k |
+| 6 | E073 | Runs counts the whole reclaimed job and a sync's left topics; Home loads fast; E064/E066/E067 copy fixed | O4, O5, O6, O7 asked | 6 | building, round 2: 0.4 + 0.4 + 0.05 = 0.85 | 150k left |
 | 7 | E074 | stopping the server ends claude processes; a timeout or cut reply leaves the item; reasoning models keep their verdict | O5 asked | 3 | merged 58acfeb | spent |
 | 8 | E067 | remove and rename trees and sources cleanly; Sources shows which tree reads what | O6, O7 asked | 5 | merged ad8bad0 | spent |
+| 9 | E075 | an upgrade's owed section moves are announced; the streamlink step 6/16 figures measure the right commits | O2, O4 asked | 3 | 0.9 + 0.5 + 0.05 + 0.4 rework = 1.85 | 280k |
+| 10 | E076 | rename CLI says words; Sources reads at 390; no SyntaxWarning; estimate CLI refuses -1, prints <$0.01 | O6, O7 asked | 4 | 0.8 + 0.4 + 0.05 = 1.25 | 190k |
 Then: acceptance as a new user on copies of the flask, webERP and streamlink trees (about 1 h, 250k).
+Hours left: E073 0.85, then E075 and E076 side by side 1.85, then
+acceptance 1.0 = about 3.7 h wall (4.9 h of agent time).
 
 Order (one at a time): E068, E067 (started beside it), E069, E070, E071,
 E072, E073, E074, then acceptance (D23, D24). E069 gained E068's frozen
@@ -50,13 +55,19 @@ gate) and E073 t4 (run page at 390): +0.25 h, +40k, inside the plan.
 E072 accepted (D37): its qa followups go to E073 t6 (quiet-sync
 estimate, gate annotation names, copy): +0.35 h, +60k, inside the plan.
 
+Acceptance pass 1 (early, D38-D40): five gaps. The replay harness and an
+upgrade's unannounced first sync go to E075; rename CLI copy, Sources at
+390, the SyntaxWarning and E073's qa round-1 followups go to E076. Both
+start after E073 (shared files): +3.1 h, +470k, inside the plan.
+
 Model calls: per epic at most 10 real brief, review or upper calls and 150
 real judge calls, on copies of stored trees, never a rebuild (D22, Q4).
 
 Not in this plan (proposals): none.
 Needs you:
 - Q4 in questions.md (the run goes on with a).
-- Human checks: the 6 + 2 sampled `mechanical` verdicts (E070); the three
+- Human checks: the sampled `mechanical` verdicts (E070, list redone
+  from the right commits in E075 t2); the three
   condense pairs at default and low effort (E072, `dev/evidence/E072/`); full re-runs
   of the webERP and streamlink evaluations with real models; the bcreg
   rebuild (Q3); one sync on a metered Anthropic key.

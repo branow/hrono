@@ -253,3 +253,33 @@ What the PO decided for you, why, and how to undo it. Newest last.
   threads, streamlink step 18) and the range contains every real cost;
   what is left is a misleading midpoint and rare gate cases, not a wrong
   range. Replaces: another round on E072. Undo: send E072 back with t6.
+- D38 2026-11-14 (acceptance pass 1): its five gaps become two epics
+  after E073, instead of reopening E073 in flight: E075 (the streamlink
+  replay harness and its README figures, an upgrade's owed section moves
+  announced on Home and Health) and E076 (rename CLI words and leftovers
+  path, Sources at 390, the SyntaxWarning, and E073's qa round-1
+  followups: estimate `--sections -1`, `<$0.01`, no fixed 40 s, the
+  restart hint, dark faint contrast). Both wait on E073 for shared files
+  (`health/upgrade.py`, the settings and run templates, the CLI
+  estimate). Why: each gap is a defect in an asked outcome or quality
+  bar; E073 is in flight and may not be edited. Cost: about 3.1 h and
+  470k, inside the budget. Undo: archive E075/E076, restore the backlog
+  files from `archive/acceptance-1-*`.
+- D39 2026-11-14 (E075): a stored tree's owed section moves are
+  announced, not suppressed: the upgrade notice and Health count the
+  sections repair would migrate, decided without a model call, and price
+  the judge, brief, upper and insights calls they cause. Why: the moves
+  are real misfits the tree carries from older code (webERP README, "A
+  repeat sync"); skipping them on quiet syncs would leave them forever,
+  while the quality bar asks that an upgrade's first-sync cost be
+  announced. If dev finds the moves come from the E071 placement rule
+  alone, that breaks O3 and is fixed instead. Replaces: a notice that
+  counts only older briefs and condensation moves. Undo: drop the owed
+  moves from `health/upgrade.py`.
+- D40 2026-11-14 (acceptance pass 1): D34's basis was wrong. The replays
+  behind it synced steps 5 and 15 to step 18's commit (the harness's
+  `GIT_CONFIG_GLOBAL` redirect is dropped by hrono's git env allowlist);
+  on the right commit the gate clears 25 of 32 topics on step 6, 14
+  judge calls, 4 + 4 briefs. The product built under D34 stands (more
+  replays were not needed); only the README figures and the hand-check
+  list change, in E075 t2. Undo: none needed.
