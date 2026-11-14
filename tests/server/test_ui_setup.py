@@ -811,6 +811,10 @@ def test_a_built_tree_is_estimated_by_the_sections_a_sync_places(
         "sections must be 0 or more, not -1"
     )
     assert quiet["subscription"]["usd"] == 0
+    # a quiet sync judges nothing again: one figure, and no high end said
+    assert quiet["subscription"]["high"] == quiet["subscription"]["low"] == 0
+    assert "high end" not in quiet["basis"]
+    assert "the high end counts" in got.json()["basis"]
     body = got.json()
     assert body["kind"] == "sync" and body["sections"] == 40
     assert "judge" in {s["role"] for s in body["stages"]}

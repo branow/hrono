@@ -248,9 +248,10 @@ def test_a_sync_of_nothing_new_is_expected_to_make_no_call(
     assert quiet.calls == 0
     assert quiet.subscription == 0
     low, high = quiet.subscription_range  # type: ignore[misc]
-    assert low == 0
-    assert high > 0  # the topics judged again stay the high end
-    assert placed.calls > 0
+    assert low == high == 0  # nothing is placed, so nothing is judged again
+    assert quiet.rewrites == 0
+    assert "high end" not in quiet.basis
+    assert placed.calls > 0 and "the high end counts" in placed.basis
 
 
 # ---------------------------------------------------------- real ledgers

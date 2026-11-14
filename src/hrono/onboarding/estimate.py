@@ -339,10 +339,12 @@ def sync(
     )
     shape = basis.shapes[1]
     plain = _stages(conn, found, width, shape, insights)
-    again = {
-        "brief": round(leaves * shape.calls["brief"]),
-        "judge": leaves,
-    }
+    # a sync told of nothing new places nothing and judges nothing again
+    again = (
+        {"brief": round(leaves * shape.calls["brief"]), "judge": leaves}
+        if sections
+        else {}
+    )
     worst = _stages(conn, found, width, shape, insights, extra=again)
     # a sync that is told of nothing new is a quiet one: it makes no call,
     # and that is the figure; the topics judged again are its high end only
@@ -353,12 +355,12 @@ def sync(
     return Estimate(
         found,
         stages,
-        _said(found, basis, leaves, uncounted),
+        _said(found, basis, leaves if sections else 0, uncounted),
         kind="sync",
         origin=basis.origin,
         per_topic=basis.per_topic,
         asks=basis.asks,
-        rewrites=leaves,
+        rewrites=leaves if sections else 0,
         lookups_uncounted=uncounted,
     )
 
