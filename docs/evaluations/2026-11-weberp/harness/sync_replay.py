@@ -13,8 +13,10 @@ it and runs ``sync`` in process, with every text model replaced by a
 deterministic fake (no network, no spend; the embedding model is the real
 one, so topics sit where real vectors put them). Originals are never opened.
 
-It prints, as JSON: model calls by role, topics that changed parent, the
-stages and the sync's outcome counts. Before E072, three files of the
+It prints, as JSON: what Home would announce before each sync (``announced``:
+the sections owed, the calls and the price range, from ``health.upgrade``),
+model calls by role, topics that changed parent, the stages and the sync's
+outcome counts. Before E072, three files of the
 snapshot (sql/demo.sql, sql/mysql/upgrade2.9-2.9a.sql,
 companies/weberpdemo/reportwriter/labels.xml) read as changed on every sync,
 because each holds a section of encoded data a split leaves out; ``diff``
@@ -42,6 +44,7 @@ from collections import Counter
 from pathlib import Path
 
 from hrono.db.database import Database
+from hrono.health import upgrade
 from hrono.jobs.model import Job
 from hrono.jobs.ops import JobContext
 from hrono.llm.client import CompletionRequest, CompletionResult, Usage
@@ -87,6 +90,8 @@ def parents(db: Database) -> dict[int, int]:
 def one(db: Database, work: Path, commit: str) -> dict[str, object]:
     """One sync of the copy, every text model a fake."""
     before = parents(db)
+    with db.connect() as conn:
+        plan = upgrade.plan(conn, TREE)
     fake = Fake()
     job = Job(
         id="replay",
@@ -106,6 +111,15 @@ def one(db: Database, work: Path, commit: str) -> dict[str, object]:
     moved = [c for c in before if c in after and before[c] != after[c]]
     return {
         "commit": commit,
+        "announced": {
+            "sections": plan.owed,
+            "older": len(plan.older),
+            "calls": [plan.calls_low, plan.calls],
+            "usd": [plan.usd_low, plan.usd],
+            "billing": plan.billing,
+        }
+        if plan
+        else None,
         "calls": dict(fake.calls),
         "parents_changed": len(moved),
         "moved_children": moved,

@@ -15,6 +15,10 @@ and the project adheres to
 
 ### Changed
 
+- Home and Health name the section moves a tree stored by older code owes
+  before its first sync, with the model calls and money as a range; the
+  misfit check that decides them runs in one matrix product, not a Python
+  loop per topic.
 - A change in form only (a formatter, import sorter, linter or type-checker
   upgrade) is the verdict `mechanical`: a check that makes no call proves a
   file's syntax is the same, or the judge says so. The leaf's brief stays, its

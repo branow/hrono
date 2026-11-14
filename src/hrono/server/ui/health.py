@@ -53,8 +53,11 @@ def rewrite(conn: sqlite3.Connection, tree: str) -> dict[str, object] | None:
         "prompt": sum(1 for one in made.older if one.why == upgrade.PROMPT),
         "model": sum(1 for one in made.older if one.why == upgrade.MODEL),
         "moving": made.moving,
+        "owed": made.owed,
         "calls": made.calls,
+        "calls_low": made.calls_low,
         "usd": made.usd,
+        "usd_low": made.usd_low,
         "billing": made.billing,
         "rows": [
             {
@@ -79,7 +82,8 @@ def triage_page(tree: str, request: Request, user: Reader) -> Response:
         kept = report.load(conn, tree)
         checking = _checking(conn, tree)
         coming = rewrite(conn, tree)
-    items = tuple(_shown(item) for item in kept.items) if kept else ()
+    owed = coming["owed"] if coming else 0
+    items = tuple(_shown(item, owed) for item in kept.items) if kept else ()
     context = {
         "checked_at": clock(kept.checked_at) if kept is not None else "",
         "checked": kept is not None,
@@ -228,11 +232,13 @@ class Shown:
     link: str
 
 
-def _shown(item: triage.Item) -> Shown:
+def _shown(item: triage.Item, owed: int = 0) -> Shown:
     """A stored check's sentence and detail, said in the page's language.
 
     The report stores the English (it is the API's too); the page picks the
     sentence again by the check's kind, so a count agrees with its noun.
+    ``owed`` is the sections the next sync still moves: a brief line that says
+    every brief holds says so too.
     """
     n, said, detail = item.count, item.said, item.detail
     if item.kind == "topics cut off from the root":
@@ -252,6 +258,12 @@ def _shown(item: triage.Item) -> Shown:
         )
         if not n:
             said = _("Every topic has a brief that holds")
+            if owed:
+                said = n_(
+                    owed,
+                    "Every topic has a brief that holds; the next sync moves {n} section",  # noqa: E501
+                    "Every topic has a brief that holds; the next sync moves {n} sections",  # noqa: E501
+                )
         people = re.search(r"; (\d+) needs? a person\.$", detail)
         detail = (
             n_(

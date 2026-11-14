@@ -598,3 +598,82 @@ def test_one_repair_finishes_the_moves_the_first_pass_leaves(
     assert outcome["migrated"] == 3
     with db.connect() as conn:
         assert cluster_store.section_node(conn, TREE, stray) == node_c
+
+
+def _chain(db: Database) -> tuple[int, int, int]:
+    """The tree of the test above, rates measured clean before B's stray."""
+    with db.connect() as conn, conn:
+        a = [add_section(conn, f"a{i}\n".encode(), unit(0)) for i in range(4)]
+        a += [add_section(conn, f"x{i}\n".encode(), unit(2)) for i in range(2)]
+        node_a = node_of(conn, a)
+        node_b = node_of(
+            conn,
+            [add_section(conn, f"b{i}\n".encode(), unit(1)) for i in range(2)],
+        )
+        node_c = node_of(
+            conn,
+            [add_section(conn, f"c{i}\n".encode(), unit(2)) for i in range(5)],
+        )
+        monitor.refresh(conn, TREE, MODEL, repair.leaves(conn, TREE))
+        stray = add_section(conn, b"c-stray\n", unit(2))
+        cluster_store.add_member(
+            conn, node_b, stray, forced=False, similarity=0.0
+        )
+    return node_a, node_b, node_c
+
+
+def _held(conn: object) -> list[tuple[int, int]]:
+    return [
+        (r[0], r[1])
+        for r in conn.execute(  # type: ignore[attr-defined]
+            "SELECT node_id, section_id FROM node_members ORDER BY 2"
+        )
+    ]
+
+
+def test_owed_moves_are_the_repairs_own_and_change_nothing(
+    db: Database,
+) -> None:
+    node_a, node_b, node_c = _chain(db)
+    with db.connect() as conn:
+        held = _held(conn)
+        rates = conn.execute("SELECT * FROM misfit ORDER BY node_id").fetchall()
+
+        owed = repair.owed_moves(conn, TREE, MODEL, measure=False)
+
+        # a second pass was needed (B's stray shows once A's moved), as in sync
+        assert owed.sections == 3
+        assert owed.topics == {node_a, node_b, node_c}
+        assert _held(conn) == held
+        assert (
+            conn.execute("SELECT * FROM misfit ORDER BY node_id").fetchall()
+            == rates
+        )
+        assert (
+            conn.execute("SELECT name FROM sqlite_temp_master").fetchall() == []
+        )
+    outcome = repair.repair(_job(), job_context(db, Path(".")))
+    assert outcome["migrated"] == owed.sections
+
+
+def test_a_tree_nothing_measured_owes_what_the_first_measure_finds(
+    db: Database,
+) -> None:
+    with db.connect() as conn, conn:
+        a = [add_section(conn, f"a{i}\n".encode(), unit(0)) for i in range(4)]
+        a += [add_section(conn, f"m{i}\n".encode(), unit(1)) for i in range(2)]
+        node_of(conn, a)
+        node_of(
+            conn,
+            [add_section(conn, f"b{i}\n".encode(), unit(1)) for i in range(4)],
+        )
+    with db.connect() as conn:
+        # no stored rate says a topic is off: only a measure finds the strays
+        assert repair.owed_moves(conn, TREE, MODEL, measure=False).sections == 0
+        owed = repair.owed_moves(conn, TREE, MODEL, measure=True)
+        assert owed.sections == 2
+        assert conn.execute("SELECT COUNT(*) FROM misfit").fetchone()[0] == 0
+    assert repair.repair(_job(), job_context(db, Path(".")))["migrated"] == 0
+    with db.connect() as conn, conn:
+        monitor.refresh(conn, TREE, MODEL, repair.leaves(conn, TREE))
+    assert repair.repair(_job(), job_context(db, Path(".")))["migrated"] == 2

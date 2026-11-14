@@ -18,7 +18,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from hrono import pins
-from hrono.cluster import repair
+from hrono.cluster import monitor, repair
 from hrono.cluster import store as cluster_store
 from hrono.cluster.blend import condense_model
 from hrono.cluster.repair import MAX_CAP
@@ -43,6 +43,15 @@ PROMPT = "prompt"
 MODEL = "model"
 # a topic that splits becomes at least two
 SPLIT_INTO = 2
+# the judge reads each changed topic with a panel of three that stops once two
+# agree (22 calls for 11 topics on the webERP copy); a brief is asked for up
+# to three times (25 calls for 11 topics there, fake text that failed its check)
+JUDGE_LEAST, JUDGE_MOST = 2, 3
+BRIEF_TRIES = 3
+# a verdict is one word (propagate._JUDGE_MAX_TOKENS)
+JUDGE_OUT = 16
+# what each stored tree's moves cost to decide, kept until the tree changes
+_OWED: dict[tuple[str, str], tuple[tuple[object, ...], repair.Owed]] = {}
 
 
 @dataclass(frozen=True)
@@ -65,9 +74,15 @@ class Plan:
     usd: float | None
     # "subscription" (an estimate, never spend), "metered", or "" with no price
     billing: str
+    # sections the section pass would move; ``calls`` and ``usd`` are then the
+    # most the verdicts can cost and ``calls_low``, ``usd_low`` the least (every
+    # verdict "none": the judge reads each topic and nothing is rewritten)
+    owed: int = 0
+    calls_low: int | None = None
+    usd_low: float | None = None
 
     def __bool__(self) -> bool:
-        return bool(self.older or self.moving)
+        return bool(self.older or self.moving or self.owed)
 
 
 def plan(conn: sqlite3.Connection, tree: str) -> Plan:
@@ -89,7 +104,56 @@ def plan(conn: sqlite3.Connection, tree: str) -> Plan:
         # topic whose misfit rate or forced members say so, and the topic is
         # briefed again (25 calls said, 28 made, on the flask bench copy)
         leaves += _migrating(conn, tree, {one.node_id for one in older})
+    else:
+        owed = _owed(conn, tree)
+        if owed is not None and owed.sections:
+            return _owed_plan(conn, tree, owed)
     return _priced(conn, tree, older, moving, leaves, upper)
+
+
+def _owed(conn: sqlite3.Connection, tree: str) -> repair.Owed | None:
+    """The section moves the next sync owes a tree with nothing else to write.
+
+    A tree stored by older code carries sections the section pass would move
+    (misfits no sync has measured, or measured before the code changed), and
+    the first sync moves them and judges, briefs and reviews the topics they
+    touch. Decided by the sync's own pass on copies (``repair.owed_moves``), no
+    model call; kept per tree until its members, rates or baseline change.
+    """
+    try:
+        resolve_text_model(conn, {}, "judge")
+        model = str(resolve_embedding_model(conn, {})["name"])
+    except (AppError, DomainError, LLMError):
+        return None  # nothing could be written, so nothing is owed
+    baseline = monitor.baseline(conn, tree)
+    measure = baseline is None or not monitor.in_topic_space(conn, tree)
+    key = (_database(conn), tree)
+    state = (model, measure, *_state(conn, tree))
+    kept = _OWED.get(key)
+    if kept is not None and kept[0] == state:
+        return kept[1]
+    found = repair.owed_moves(conn, tree, model, measure=measure)
+    _OWED[key] = (state, found)
+    return found
+
+
+def _database(conn: sqlite3.Connection) -> str:
+    return str(conn.execute("PRAGMA database_list").fetchone()[2] or id(conn))
+
+
+def _state(conn: sqlite3.Connection, tree: str) -> tuple[object, ...]:
+    """What the decision reads, as a few cheap numbers."""
+    held = conn.execute(
+        "SELECT COUNT(*) AS n, TOTAL(m.node_id * 100003 + m.section_id) AS h "
+        "FROM node_members m JOIN nodes n ON n.id = m.node_id "
+        "WHERE n.tree = ?",
+        (tree,),
+    ).fetchone()
+    rated = conn.execute(
+        "SELECT COUNT(*) AS n, TOTAL(misfits) AS m FROM misfit WHERE tree = ?",
+        (tree,),
+    ).fetchone()
+    return (held["n"], held["h"], rated["n"], rated["m"])
 
 
 def _migrating(conn: sqlite3.Connection, tree: str, counted: set[int]) -> int:
@@ -198,37 +262,85 @@ def _priced(
     upper: int,
 ) -> Plan:
     """Tokens from what briefs here measured, money from the price table."""
-    calls = leaves + upper
+    tokens, usd, billing = _cost(
+        conn, tree, {"brief": leaves, "brief-upper": upper}
+    )
+    return Plan(older, moving, leaves + upper, tokens, usd, billing)
+
+
+def _owed_plan(conn: sqlite3.Connection, tree: str, owed: repair.Owed) -> Plan:
+    """What judging, and at most rewriting, the topics the moves touch costs."""
+    touched = len(owed.topics)
+    above: set[int] = set()
+    for node in owed.topics:
+        parent = cluster_store.parent_of(conn, node)
+        while parent is not None:
+            above.add(parent)
+            parent = cluster_store.parent_of(conn, parent)
+    most = {
+        "judge": JUDGE_MOST * touched,
+        "brief": BRIEF_TRIES * touched,
+        "brief-upper": BRIEF_TRIES * len(above),
+    }
+    _, usd_low, _ = _cost(conn, tree, {"judge": JUDGE_LEAST * touched})
+    tokens, usd, billing = _cost(conn, tree, most)
+    return Plan(
+        (),
+        0,
+        sum(most.values()),
+        tokens,
+        usd,
+        billing,
+        owed=owed.sections,
+        calls_low=JUDGE_LEAST * touched,
+        usd_low=usd_low if usd is not None else None,
+    )
+
+
+def _cost(
+    conn: sqlite3.Connection, tree: str, calls: dict[str, int]
+) -> tuple[dict[str, int] | None, float | None, str]:
+    """Tokens, money and who bills them, for ``calls`` by role."""
     tokens: dict[str, int] | None = {"input": 0, "output": 0}
     usd: float | None = 0.0
     billing = ""
-    levels = _levels(conn, tree)
-    for role, count, wanted in (
-        ("brief", leaves, levels[:1]),
-        ("brief-upper", upper, levels[1:]),
-    ):
+    for role, count in calls.items():
         if not count:
             continue
-        made = impact.estimate(conn, tree, wanted, count)
-        if made.tokens is None or tokens is None:
+        made = _tokens(conn, tree, role, count)
+        if made is None or tokens is None:
             tokens = None
         else:
-            tokens = {k: tokens[k] + made.tokens[k] for k in tokens}
+            tokens = {k: tokens[k] + made[k] for k in tokens}
         try:
             model = resolve_text_model(conn, {}, role)
         except LLMError:
             usd = None
             continue
         price = price_for(upstream_of(conn, model), from_config(model))
-        if price is None or made.tokens is None or usd is None:
+        if price is None or made is None or usd is None:
             usd = None
         else:
             read, wrote = _cached(conn, tree, role, count)
-            usd += price.cost(
-                made.tokens["input"], made.tokens["output"], read, wrote
-            )
+            usd += price.cost(made["input"], made["output"], read, wrote)
             billing = _billing(billing, provider_of(conn, model))
-    return Plan(older, moving, calls, tokens, usd, billing if usd else "")
+    return tokens, usd, billing if usd else ""
+
+
+def _tokens(
+    conn: sqlite3.Connection, tree: str, role: str, count: int
+) -> dict[str, int] | None:
+    """What ``count`` calls of ``role`` read and write, from this tree."""
+    levels = _levels(conn, tree)
+    if role == "judge":
+        # a judge reads the change and the stored brief: no more than the
+        # brief's own input, so a bound
+        one = impact.estimate(conn, tree, levels[:1], 1).tokens
+        if one is None:
+            return None
+        return {"input": one["input"] * count, "output": JUDGE_OUT * count}
+    wanted = levels[:1] if role == "brief" else levels[1:]
+    return impact.estimate(conn, tree, wanted, count).tokens
 
 
 def _cached(

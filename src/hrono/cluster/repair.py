@@ -36,7 +36,9 @@ from __future__ import annotations
 import math
 import sqlite3
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
 
 from hrono import pins
 from hrono.cluster import ClusterError, monitor, placement, store
@@ -116,6 +118,8 @@ def _settle_sections(
     model: str,
     done: dict[str, int],
     core_labeler: CoreLabeler | None,
+    *,
+    dry: bool = False,
 ) -> None:
     """Repeat the section pass until no section moves, at most MAX_PASSES.
 
@@ -124,11 +128,12 @@ def _settle_sections(
     sync, and a repeat sync of an unchanged source kept calling the models
     (webERP: 10, 3, 2 sections over three syncs). Every leaf is measured
     again between passes. A bound, not a fixpoint: a section that
-    keeps changing sides stops at the last pass, as before.
+    keeps changing sides stops at the last pass, as before. ``dry`` runs only
+    the moves, for ``owed_moves``.
     """
     for attempt in range(MAX_PASSES):
         before = done["migrated"]
-        _repair_sections(conn, tree, model, done, core_labeler)
+        _repair_sections(conn, tree, model, done, core_labeler, dry=dry)
         if done["migrated"] == before or attempt == MAX_PASSES - 1:
             return
         monitor.refresh(conn, tree, model, leaves(conn, tree))
@@ -140,6 +145,8 @@ def _repair_sections(
     model: str,
     done: dict[str, int],
     core_labeler: CoreLabeler | None,
+    *,
+    dry: bool = False,
 ) -> None:
     # what a pin HELD is part of this run's outcome
     held = pins.pinned(conn, pins.MEMBERSHIP)
@@ -151,6 +158,8 @@ def _repair_sections(
     for node_id in leaves(conn, tree):
         size = store.member_count(conn, node_id)
         forced = len(store.forced_members(conn, node_id))
+        if dry and not 2 <= size <= MAX_CAP:
+            continue  # a dissolve or a split is not a move
         if size < 2:
             if _holds_pin(conn, node_id, held):
                 continue  # a human holds a member here
@@ -167,6 +176,89 @@ def _repair_sections(
             # a forced member that MOVED is a pioneer freed: the
             # decision an operator most wants to see the system revisit.
             done["freed"] += min(moved, forced)
+
+
+@dataclass(frozen=True)
+class Owed:
+    """The section moves the next sync's repair would make."""
+
+    sections: int
+    topics: frozenset[int]  # bottom topics that lose or gain a member
+
+
+# the tables a section pass writes; the temp copies shadow them by name
+_WRITTEN = ("nodes", "node_members", "misfit")
+
+
+@contextmanager
+def _scratch(conn: sqlite3.Connection) -> Iterator[None]:
+    """Copies of what the section pass writes, so it can run and change nothing.
+
+    SQLite reads an unqualified table name from the connection's temp schema
+    first, so the real functions run unchanged against the copies. The
+    copies carry no journal triggers either.
+    """
+    for table in _WRITTEN:
+        conn.execute(f"DROP TABLE IF EXISTS temp.{table}")  # noqa: S608
+        conn.execute(
+            f"CREATE TEMP TABLE {table} AS SELECT * FROM main.{table}"  # noqa: S608
+        )
+    conn.execute(
+        "CREATE UNIQUE INDEX temp.misfit_key ON misfit (tree, node_id)"
+    )
+    conn.execute("CREATE UNIQUE INDEX temp.nodes_key ON nodes (id)")
+    conn.execute(
+        "CREATE UNIQUE INDEX temp.members_key ON node_members "
+        "(node_id, section_id)"
+    )
+    conn.execute(
+        "CREATE INDEX temp.members_section ON node_members (section_id)"
+    )
+    try:
+        yield
+    finally:
+        for table in _WRITTEN:
+            conn.execute(f"DROP TABLE IF EXISTS temp.{table}")  # noqa: S608
+
+
+def owed_moves(
+    conn: sqlite3.Connection, tree: str, model: str, *, measure: bool
+) -> Owed:
+    """The sections the next sync's section pass would move, none moved here.
+
+    ``measure`` says the sync measures every topic first (a tree whose
+    baseline is gone, so no stored rate is trusted); without it the stored
+    rates decide, as they do in the sync. It is the sync's own code, repeated
+    up to MAX_PASSES as there, on copies of the tables it writes.
+    """
+    done = dict.fromkeys(
+        ("dissolved", "split", "migrated", "freed", "pinned"), 0
+    )
+    with _scratch(conn):
+        if measure:
+            monitor.refresh(conn, tree, model, leaves(conn, tree))
+        before = _homes(conn, tree)
+        _settle_sections(conn, tree, model, done, None, dry=True)
+        after = _homes(conn, tree)
+    moved = [s for s, node in before.items() if after.get(s, node) != node]
+    return Owed(
+        len(moved),
+        frozenset(
+            {before[s] for s in moved} | {after[s] for s in moved if s in after}
+        ),
+    )
+
+
+def _homes(conn: sqlite3.Connection, tree: str) -> dict[int, int]:
+    """Which bottom topic holds each section."""
+    return {
+        int(row["section_id"]): int(row["node_id"])
+        for row in conn.execute(
+            "SELECT m.section_id, m.node_id FROM node_members m "
+            "JOIN nodes n ON n.id = m.node_id WHERE n.tree = ? AND n.level = 0",
+            (tree,),
+        )
+    }
 
 
 def leaves(conn: sqlite3.Connection, tree: str) -> tuple[int, ...]:

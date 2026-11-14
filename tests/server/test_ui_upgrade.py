@@ -17,10 +17,12 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from hrono.auth.users import create_user
+from hrono.cluster import monitor, repair
 from hrono.cluster import store as cluster_store
 from hrono.crypto.masterkey import reconcile
 from hrono.db.database import open_database
-from hrono.health import upgrade
+from hrono.embed.store import upsert_vector
+from hrono.health import report, upgrade
 from hrono.ingest import store as istore
 from hrono.ingest.identity import Address, content_hash
 from hrono.registry import store as registry_store
@@ -417,3 +419,164 @@ def test_a_topic_already_counted_is_not_counted_for_its_migration(
     _misfit(tree, tree.nodes[0], 2, 2)  # older AND shedding: one brief
 
     assert "about 1 model call" in tree.home()
+
+
+def _vectored(tree: Tree, vector: list[float], name: str) -> int:
+    section = _section(tree.conn, name)
+    digest = tree.conn.execute(  # type: ignore[attr-defined]
+        "SELECT content_hash FROM sections WHERE id = ?", (section,)
+    ).fetchone()[0]
+    with tree.conn:  # type: ignore[attr-defined]
+        upsert_vector(tree.conn, digest, "emb", vector)  # type: ignore[arg-type]
+    return section
+
+
+def _stored_tree_with_strays(tree: Tree) -> tuple[int, int]:
+    """A tree stored by older code: briefs current, nothing ever measured.
+
+    Topic A holds four sections of one subject and two that belong to B; no
+    baseline and no misfit row exist, as in a tree built before they did.
+    """
+    with tree.conn:  # type: ignore[attr-defined]
+        for name, kind, role in (
+            ("emb", "embedding", None),
+            ("judge", "text", "judge"),
+        ):
+            registry_store.insert(
+                tree.conn,  # type: ignore[arg-type]
+                "models",
+                name,
+                json.dumps(
+                    {
+                        "name": name,
+                        "kind": kind,
+                        "connection": None if role is None else "local",
+                        "model": "m",
+                        "role": role,
+                        "params": {} if role else {"dims": 4},
+                        "price": {"input": 3.0, "output": 15.0}
+                        if role
+                        else None,
+                    }
+                ),
+                None,
+                "t",
+            )
+    a = [_vectored(tree, [1.0, 0, 0, 0], f"a{i}.md") for i in range(4)]
+    a += [_vectored(tree, [0, 1.0, 0, 0], f"m{i}.md") for i in range(2)]
+    b = [_vectored(tree, [0, 1.0, 0, 0], f"b{i}.md") for i in range(4)]
+    with tree.conn:  # type: ignore[attr-defined]
+        node_a = cluster_store.add_leaf_node(
+            tree.conn,  # type: ignore[arg-type]
+            TREE,
+            [(s, False, None) for s in a],
+        )
+        node_b = cluster_store.add_leaf_node(
+            tree.conn,  # type: ignore[arg-type]
+            TREE,
+            [(s, False, None) for s in b],
+        )
+    tree.nodes += [node_a, node_b]
+    _, template = resolve_prompt(tree.conn, "brief")  # type: ignore[arg-type]
+    tree.write_briefs(template_hash(template))
+    return node_a, node_b
+
+
+def test_a_stored_trees_owed_section_moves_are_announced(tree: Tree) -> None:
+    _stored_tree_with_strays(tree)
+
+    home = tree.home()
+
+    assert "2 sections move to a topic that fits them better" in home
+    # the judge reads each of the 2 topics (4 calls at least, as every verdict
+    # may be none); at most a full panel, and a leaf brief tried three times
+    assert "between 4 and 12 model calls" in home
+    # tokens this small price alike at both ends: one figure, not a range
+    assert "billed about &lt;$0.01." in home
+
+
+def test_health_names_the_owed_moves_in_the_brief_line(tree: Tree) -> None:
+    _stored_tree_with_strays(tree)
+    report.refresh(tree.client.app.state.db, TREE)  # type: ignore[attr-defined]
+
+    health = tree.health()
+
+    assert "2 sections move to a topic that fits them better" in health
+    assert (
+        "Every topic has a brief that holds; the next sync moves 2 sections"
+        in health
+    )
+
+
+def test_the_owed_moves_read_in_ukrainian(tree: Tree) -> None:
+    _stored_tree_with_strays(tree)
+    report.refresh(tree.client.app.state.db, TREE)  # type: ignore[attr-defined]
+
+    home = tree.home("uk")
+    health = tree.health()
+
+    assert "2 фрагменти переходять до теми, яка їм краще підходить" in home
+    assert "від 4 до 12 викликів моделі" in home
+    assert (
+        "Кожна тема має чинний опис; наступне оновлення перенесе 2 фрагменти"
+        in health
+    )
+
+
+def test_once_the_moves_are_made_and_measured_nothing_is_announced(
+    tree: Tree,
+) -> None:
+    node_a, _ = _stored_tree_with_strays(tree)
+    assert upgrade.plan(tree.conn, TREE).owed == 2  # type: ignore[arg-type]
+    with tree.conn:  # type: ignore[attr-defined]
+        repair.migrate(tree.conn, TREE, node_a, "emb")  # type: ignore[arg-type]
+        monitor.refresh(
+            tree.conn,  # type: ignore[arg-type]
+            TREE,
+            "emb",
+            repair.leaves(tree.conn, TREE),  # type: ignore[arg-type]
+        )
+        monitor.capture_baseline(tree.conn, TREE, 0.0)  # type: ignore[arg-type]
+
+    assert 'id="rewrite"' not in tree.home()
+    assert not upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+
+
+def test_the_decision_is_kept_until_the_tree_changes(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    node_a, node_b = _stored_tree_with_strays(tree)
+    asked = []
+    real = repair.owed_moves
+
+    def counted(*args: object, **kwargs: object) -> repair.Owed:
+        asked.append(1)
+        return real(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(repair, "owed_moves", counted)
+    upgrade._OWED.clear()
+
+    tree.home()
+    tree.health()
+    assert len(asked) == 1
+    with tree.conn:  # type: ignore[attr-defined]
+        repair.migrate(tree.conn, TREE, node_a, "emb")  # type: ignore[arg-type]
+    tree.home()
+    assert len(asked) == 2
+    assert upgrade.plan(tree.conn, TREE).owed == 0  # type: ignore[arg-type]
+
+
+def test_a_price_range_shows_both_ends_when_they_differ(tree: Tree) -> None:
+    _stored_tree_with_strays(tree)
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "UPDATE briefs SET input_tokens = 2000000, output_tokens = 100000"
+        )
+
+    plan = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+    home = tree.home()
+
+    assert plan.usd_low is not None and plan.usd is not None
+    assert plan.usd_low < plan.usd
+    low, high = f"${plan.usd_low:,.2f}", f"${plan.usd:,.2f}"
+    assert f"billed about {low}\u2013{high}" in home

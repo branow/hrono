@@ -342,5 +342,10 @@
   ],
   "the cheaper brief": "дешевший опис",
   "medium-high": "середньо-висока",
-  "low-medium": "низько-середня"
+  "low-medium": "низько-середня",
+  "Every topic has a brief that holds; the next sync moves {n} section|Every topic has a brief that holds; the next sync moves {n} sections": [
+    "Кожна тема має чинний опис; наступне оновлення перенесе {n} фрагмент",
+    "Кожна тема має чинний опис; наступне оновлення перенесе {n} фрагменти",
+    "Кожна тема має чинний опис; наступне оновлення перенесе {n} фрагментів"
+  ]
 }

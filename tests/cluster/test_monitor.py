@@ -286,3 +286,20 @@ def test_a_small_preferred_pool_is_taken_whole() -> None:
     for seed in range(3):
         picked = monitor.sample(nodes, [], k=32, seed=seed, prefer=[5, 9])
         assert set(picked) >= {5, 9}
+
+
+def test_the_nearest_other_topic_skips_its_own_and_the_first_wins_a_tie() -> (
+    None
+):
+    import numpy as np
+
+    names = [7, 3, 9]
+    matrix = np.array([[0.0, 1.0], [1.0, 0.0], [1.0, 0.0]])
+
+    # topic 3 is the vector's own: the tie between 3 and 9 goes to 9, not 7
+    assert monitor._nearest_other([1.0, 0.0], names, matrix, 3) == (9, 1.0)
+    assert monitor._nearest_other([1.0, 0.0], names, matrix, 99) == (3, 1.0)
+    assert monitor._nearest_other([1.0, 0.0], [3], matrix[:1], 3) == (
+        None,
+        -1.0,
+    )

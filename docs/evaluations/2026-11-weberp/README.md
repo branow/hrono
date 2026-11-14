@@ -925,3 +925,10 @@ so the moves came in waves over three syncs (10, 3, 2 sections; 4, 4, 3, 2
 calls on syncs 2 and 3). It now measures the moved topics again and repeats
 the section pass, at most five times, so the first sync finishes them and the
 tree is quiet from the second.
+
+Home announces them before the first sync (E075): `harness/sync_replay.py`
+prints `announced` for each sync. On this copy it says 10 sections and 22 to
+81 model calls, $0.01 to $15.97 at the API's prices (the judge reads the 11
+topics the moves touch, 2 to 3 calls each, and each brief may be written up
+to three times); the first sync made 63 calls (22, 25, 11, 5), and syncs 2 and
+3 make none and announce nothing.

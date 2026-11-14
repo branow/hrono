@@ -35,6 +35,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+import numpy as np
+
 from hrono.cluster import store
 from hrono.cluster.blend import combined_vector
 from hrono.cluster.levels import upper_misfits
@@ -154,6 +156,10 @@ def verdicts(
     caller's.
     """
     judged: list[Verdict] = []
+    # one matrix for the candidates, so a member costs one product, not one
+    # Python loop per candidate (2,000 sections over 132 topics took a minute)
+    names = list(centroids)
+    matrix = np.array([centroids[name] for name in names], dtype=float)
     for node_id in node_ids:
         own_centroid = centroids.get(node_id)
         forced = store.forced_members(conn, node_id)
@@ -162,7 +168,7 @@ def verdicts(
             if vector is None:
                 continue
             own = _dot(vector, own_centroid) if own_centroid else -1.0
-            nearest, best_other = _nearest_other(vector, centroids, node_id)
+            nearest, best_other = _nearest_other(vector, names, matrix, node_id)
             # ONE comparison, read twice: the edge the graph draws and the
             # count the health signal stores cannot disagree about it.
             pulled = best_other > own
@@ -180,18 +186,20 @@ def verdicts(
 
 def _nearest_other(
     vector: Sequence[float],
-    centroids: Mapping[int, Sequence[float]],
+    names: list[int],
+    matrix: np.ndarray,
     node_id: int,
 ) -> tuple[int | None, float]:
-    best: int | None = None
-    score = -1.0
-    for other, centroid in centroids.items():
-        if other == node_id:
-            continue
-        dot = _dot(vector, centroid)
-        if dot > score:
-            best, score = other, dot
-    return best, score
+    """The nearest candidate to ``vector`` but ``node_id``; first wins a tie."""
+    if not len(names):
+        return None, -1.0
+    scores = matrix @ np.asarray(vector, dtype=float)
+    if node_id in names:
+        scores[names.index(node_id)] = -np.inf
+    best = int(np.argmax(scores))
+    if scores[best] <= -1.0:  # nothing else, or nothing nearer than "opposite"
+        return None, -1.0
+    return names[best], float(scores[best])
 
 
 def _misfits(
