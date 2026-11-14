@@ -48,7 +48,7 @@ def test_a_cut_judge_stage_cannot_be_added_up_and_says_so(
     with db.connect() as conn:
         whole = earlier.whole_job(conn, "none", result)
     assert whole["since_restart"] == NOW
-    assert any("since the restart" in line for line in outcome.read(whole).did)
+    assert "since the restart" in (outcome.read(whole).since or "")
     db.close()
 
 
@@ -60,13 +60,36 @@ def test_a_fresh_job_carries_nothing(tmp_path: Path) -> None:
     db.close()
 
 
-def test_upper_briefs_a_cut_run_wrote_count_from_the_ledger(
+def _wrote_briefs(db: Database, nodes: list[int], times: list[str]) -> None:
+    """Journal rows of briefs written for ``nodes`` (one row per entry of
+    ``times``: a gate that sends a brief back and has it written again)."""
+    with db.write() as conn:
+        for node in nodes:
+            conn.execute(
+                "INSERT OR IGNORE INTO nodes(id, tree, level, label, "
+                "created_at) VALUES (?, 't', 1, ?, ?)",
+                (node, node, NOW),
+            )
+            for at in times:
+                conn.execute(
+                    "INSERT INTO changes (run, tbl, op, row, created_at) "
+                    "VALUES ('job_a', 'briefs', 'insert', ?, ?)",
+                    (node, at),
+                )
+
+
+def test_a_brief_the_gate_retried_counts_once_not_per_call(
     tmp_path: Path,
 ) -> None:
     db = Database.at(tmp_path / "hrono.db")
     _job_with(db, {"stages": [], "current": {"op": "brief-upper"}})
+    # 3 topics briefed before the restart, each written twice (a retry), and
+    # 7 ledger rows: 3 briefs written, not 7
+    _wrote_briefs(
+        db, [1, 2, 3], ["2026-11-14T09:00:00.100Z", "2026-11-14T09:01:00.100Z"]
+    )
     with db.write() as conn:
-        for _ in range(3):
+        for _ in range(7):
             conn.execute(
                 "INSERT INTO llm_calls (job_id, model, role, provider, "
                 "duration_ms, ok, created_at) VALUES "
@@ -75,11 +98,51 @@ def test_upper_briefs_a_cut_run_wrote_count_from_the_ledger(
             )
     result = {
         "stages": [
+            {"op": "brief-upper", "seconds": 1, "result": {"briefed": 0}}
+        ],
+        "earlier": {"at": NOW, "stages": [], "cut": "brief-upper"},
+    }
+    with db.connect() as conn:
+        whole = earlier.whole_job(conn, "job_a", result)
+    assert whole["stages"][0]["result"]["briefed"] == 3
+    db.close()
+
+
+def test_a_topic_briefed_before_and_after_the_restart_counts_once(
+    tmp_path: Path,
+) -> None:
+    db = Database.at(tmp_path / "hrono.db")
+    _job_with(db, {"stages": [], "current": {"op": "brief-upper"}})
+    _wrote_briefs(db, [1, 2], ["2026-11-14T09:00:00.100Z"])
+    _wrote_briefs(db, [2], ["2026-11-14T10:00:05.000Z"])
+    result = {
+        "stages": [
             {"op": "brief-upper", "seconds": 1, "result": {"briefed": 1}}
         ],
         "earlier": {"at": NOW, "stages": [], "cut": "brief-upper"},
     }
     with db.connect() as conn:
         whole = earlier.whole_job(conn, "job_a", result)
-    assert whole["stages"][0]["result"]["briefed"] == 4
+    assert whole["stages"][0]["result"]["briefed"] == 2  # topics 1 and 2
+    db.close()
+
+
+def test_sections_measured_are_not_added_across_runs(tmp_path: Path) -> None:
+    db = Database.at(tmp_path / "hrono.db")
+    _job_with(db, {"stages": []})
+    result = {
+        "stages": [{"op": "monitor", "seconds": 1, "result": {"measured": 21}}],
+        "measured": 21,
+        "earlier": {
+            "at": NOW,
+            "stages": [
+                {"op": "monitor", "seconds": 1, "result": {"measured": 19}}
+            ],
+            "cut": None,
+        },
+    }
+    with db.connect() as conn:
+        whole = earlier.whole_job(conn, "job_a", result)
+    assert whole["measured"] == 21
+    assert whole["stages"][0]["result"]["measured"] == 21
     db.close()

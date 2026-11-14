@@ -16,7 +16,6 @@ still there to diff against.
 from __future__ import annotations
 
 import difflib
-import json
 import re
 import sqlite3
 from collections import defaultdict
@@ -26,6 +25,7 @@ from hrono.db import journal
 from hrono.naming import names
 from hrono.server.i18n import gettext as _
 from hrono.summarize import briefs
+from hrono.tree import changes
 
 # What a topic went through, strongest first: a topic both made and
 # rewritten in one run is shown as new.
@@ -118,6 +118,12 @@ class Changed:
     reverted: str | None
     blocker: str | None
     names: dict[int, str]
+
+    @property
+    def touched(self) -> int:
+        """Topics the run touched that the tree still has, to set over
+        ``total`` (a retired topic is not one of the tree's topics now)."""
+        return len(self.topics) - self.count("retired")
 
     def count(self, what: str) -> int:
         return sum(1 for t in self.topics.values() if t.what == what)
@@ -435,26 +441,7 @@ def _outline(
 
 def _old(entry: sqlite3.Row) -> dict[str, object]:
     """The row's old values, as plain values (``quote()`` literals undone)."""
-    if not entry["before"]:
-        return {}
-    return {
-        column: _plain(literal)
-        for column, literal in json.loads(entry["before"]).items()
-    }
-
-
-def _plain(literal: str) -> object:
-    if literal == "NULL":
-        return None
-    if literal.startswith("'"):
-        return literal[1:-1].replace("''", "'")
-    try:
-        return int(literal)
-    except ValueError:
-        try:
-            return float(literal)
-        except ValueError:
-            return literal
+    return changes.old_row(entry["before"])
 
 
 def _why(reason: str | None) -> str | None:

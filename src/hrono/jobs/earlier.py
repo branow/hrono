@@ -9,11 +9,13 @@ The run keeps what the runs before it did: ``carried`` reads the stages the
 previous run had finished (and the one it was in) off the job row, the new run
 stores them in its own result under ``earlier``, and ``whole_job`` adds them
 to the counts when the run ends. A stage the ledger counts one call per item
-for (a brief, a condensation) is added from the ledger, which also holds the
-part of the stage that was cut. The tree's diff is read from the change
-journal, which holds the writes of every run of the job. What cannot be added
-up (a cut judge stage: a panel of calls per topic) is said so: "counts since
-the restart".
+for (a condensation) is added from the ledger, which also holds the part of
+the stage that was cut. A brief is counted by the topic, from the change
+journal: the ledger counts a call the gate sent back as a brief too. The
+tree's diff is read from the
+change journal, which holds the writes of every run of the job. What cannot be
+added up (a cut judge stage: a panel of calls per topic) is said so: "counts
+since the restart".
 """
 
 from __future__ import annotations
@@ -27,10 +29,10 @@ from hrono.tree import changes
 
 # ledger role -> (stage op, the count it reports, the key it nests under)
 _ONE_CALL_EACH: dict[str, tuple[str, str, str | None]] = {
-    "brief": ("brief", "briefed", None),
-    "brief-upper": ("brief-upper", "briefed", None),
     "condense": ("update", "condensed", "condense"),
 }
+# the stage that writes the briefs of the topics at a level (0 is the bottom)
+_BRIEF_STAGES = (("brief", "level = 0"), ("brief-upper", "level > 0"))
 # a stage cut in the middle whose finished part nothing else records
 _UNCOUNTED_WHEN_CUT = frozenset({"propagate", "brief-upper", "repair"})
 # a count of the tree, taken between the start and end of ONE run
@@ -43,6 +45,7 @@ _NOT_SUMMED = frozenset(
         "insights",
         "pinned",
         "skipped_pinned",
+        "measured",
     }
 )
 
@@ -83,9 +86,12 @@ def whole_job(
     before = [s for s in earlier.get("stages", []) if isinstance(s, dict)]
     stages = [dict(s) for s in out.get("stages", []) if isinstance(s, dict)]
     ledger = _calls_before(conn, job_id, str(earlier["at"]))
-    # the ledger counts a brief or a condensation once, finished stage or cut
-    # stage alike: for these it is read instead of the stages' own counts
-    counted = frozenset(key for _, key, _ in _ONE_CALL_EACH.values())
+    # the ledger counts a condensation once, finished stage or cut stage
+    # alike, and the journal a brief: these are read instead of the stages'
+    # own counts
+    counted = frozenset(
+        [key for _, key, _ in _ONE_CALL_EACH.values()] + ["briefed"]
+    )
     seen: dict[str, int] = {}
     for old in before:
         op = str(old.get("op"))
@@ -104,6 +110,9 @@ def whole_job(
     for role, (op, key, nested) in _ONE_CALL_EACH.items():
         if ledger.get(role):
             _add_calls(stages, op, key, nested, ledger[role])
+    for op, written in _briefs_before(conn, job_id, str(earlier["at"])).items():
+        if written:
+            _add_calls(stages, op, "briefed", None, written)
     for key, value in list(out.items()):
         if key == "tree":
             out[key] = _tree_whole(conn, job_id, value)
@@ -149,6 +158,27 @@ def _calls_before(
         (job_id, started),
     ).fetchall()
     return {str(r["role"]): int(r["n"]) for r in rows}
+
+
+def _briefs_before(
+    conn: sqlite3.Connection, job_id: str, started: str
+) -> dict[str, int]:
+    """The topics whose brief a run before this one wrote and this one did not
+    write again, per stage, counted once however often the gate retried."""
+    return {
+        op: int(
+            conn.execute(
+                "SELECT COUNT(DISTINCT c.row) FROM changes c "
+                "JOIN nodes n ON n.id = c.row "
+                f"WHERE c.run = ? AND c.tbl = 'briefs' AND n.{level} "
+                "AND julianday(c.created_at) < julianday(?) AND c.row NOT IN ("
+                "SELECT row FROM changes WHERE run = ? AND tbl = 'briefs' "
+                "AND julianday(created_at) >= julianday(?))",
+                (job_id, started, job_id, started),
+            ).fetchone()[0]
+        )
+        for op, level in _BRIEF_STAGES
+    }
 
 
 def _add_calls(

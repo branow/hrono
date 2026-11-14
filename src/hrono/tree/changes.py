@@ -96,7 +96,7 @@ def during(conn: sqlite3.Connection, tree: str, run: str) -> dict[str, int]:
         "AND tbl IN ('nodes', 'node_members', 'briefs') ORDER BY id",
         (run,),
     ):
-        table, op, old = entry["tbl"], entry["op"], _plain_row(entry["before"])
+        table, op, old = entry["tbl"], entry["op"], old_row(entry["before"])
         key: object = entry["row"]
         if table == "node_members":
             if op == "insert":
@@ -144,19 +144,25 @@ def during(conn: sqlite3.Connection, tree: str, run: str) -> dict[str, int]:
     }
 
 
-def _plain_row(before: object) -> dict[str, object]:
+def old_row(before: object) -> dict[str, object]:
     """A journaled row's old values, ``quote()`` literals undone."""
     if not before:
         return {}
-    out: dict[str, object] = {}
-    for column, literal in json.loads(str(before)).items():
-        if literal == "NULL":
-            out[column] = None
-        elif literal.startswith("'"):
-            out[column] = literal[1:-1].replace("''", "'")
-        else:
-            try:
-                out[column] = int(literal)
-            except ValueError:
-                out[column] = float(literal)
-    return out
+    return {
+        column: _plain(literal)
+        for column, literal in json.loads(str(before)).items()
+    }
+
+
+def _plain(literal: str) -> object:
+    if literal == "NULL":
+        return None
+    if literal.startswith("'"):
+        return literal[1:-1].replace("''", "'")
+    try:
+        return int(literal)
+    except ValueError:
+        try:
+            return float(literal)
+        except ValueError:
+            return literal

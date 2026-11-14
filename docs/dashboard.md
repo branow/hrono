@@ -174,14 +174,16 @@ stage. A failed run says what stopped it and what to do next, and can be
 retried with one click.
 
 A job that ran again after a server restart or a crash shows the whole job's
-counts, not the second run's: briefs and condensations from the usage ledger,
-the tree's diff from the change journal, finished stages added up. When a
-judge, propagate, upper or repair stage was cut by the restart, its counts
-start there and the page says "Counts since the restart at <time>"; `hrono
-jobs get` prints the same line.
+counts, not the second run's: condensations from the usage ledger, briefs by
+the topic (a brief the gate sent back and had written again counts once) and
+the tree's diff from the change journal, finished stages added up; a count of
+the tree (sections measured) is the last run's, not a sum. When a judge,
+propagate, upper or repair stage was cut by the restart, its counts start
+there and the page says, as a faint hint under What it did, "Counts since the
+restart at <time>"; `hrono jobs get` prints the same line.
 
 A run that changed the tree says what it changed: how many of the tree's
-topics it touched, which ones (new, rewritten, regrouped or retired, lit in
+topics it touched (retired ones left out, the total is the topics it has now), which ones (new, rewritten, regrouped or retired, lit in
 the tree), and the sections added and removed. An admin can revert it, which
 puts the tree back exactly as it was before the run; syncing again replays
 the same change, so a sync can be shown as often as needed. Only the newest
