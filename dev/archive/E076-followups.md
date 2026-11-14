@@ -1,0 +1,4 @@
+- Sources card at 390: the location is still cut to about 60 characters by `_short` (`src/hrono/server/config_view.py:52`); on a phone, where the line now wraps, show the whole path (or a title with it).
+- A reclaimed run's brief count reads every journal row on `briefs`, stale marks and judged_signature updates included (`src/hrono/jobs/earlier.py` `_briefs_before`); a brief write is a delete + insert, so count `op = 'insert'` only. Not seen to differ on the flask drives (verdicts none and major), but a topic judged and kept would count as a brief written.
+- `tests/client/test_error_detail.py:104` imports TestClient unused with a noqa; drop it.
+- Home Spent card at 390 (uk): the no-price note "немає ціни для fake…" is clipped at the card edge (E073 area).

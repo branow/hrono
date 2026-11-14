@@ -292,3 +292,14 @@ What the PO decided for you, why, and how to undo it. Newest last.
   evidence a curator reads, cheap to fix beside E076's run page hint.
   Cost: about +0.35 h, +60k, inside the plan. Undo: drop t5 and the t4
   line from E076, restore `backlog/E073-followups.md` from `archive/`.
+- D42 2026-11-14 (E075 review): accepted at cef92a3. Its qa followups,
+  E076 qa r1's four small gaps and the flaky manual-split test become
+  E077 (after E076): Home's owed-moves answer stored per tree state and
+  filled off the request path (first Home view was 5.9 s on webERP, 12.6 s
+  on threads, after every restart), insights counted and owed moves shown
+  beside older briefs, Sources' whole path and uk Spent note at 390, a
+  judged-and-kept brief not counted as written, the flake fixed. Why: O4
+  asks that Home loads fast and the estimate tells the truth; a 6-13 s Home
+  on the upgrade it announces breaks both. Cost: about 1.6 h, 190k, inside
+  the plan and the 609k tokens left with acceptance. Undo: archive E077,
+  restore the three backlog files from `archive/`.
