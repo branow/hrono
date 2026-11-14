@@ -316,3 +316,15 @@ What the PO decided for you, why, and how to undo it. Newest last.
   minors (`E072-followups.md`, `E077-followups.md`) stay for a later run;
   `bcreg-rebuild-checks.md` stays a non-goal (Q3). Undo: author an epic
   from either followups file.
+- D45 2026-11-14 (acceptance pass 2): its two gaps become E078, one epic
+  of two tickets after E077. Home's moving line says "N sections are placed
+  again by their condensation" instead of "move to their condensation's
+  topic" (287 said, 64 moved on the flask copy), and a price whose low end
+  is under a cent reads "up to $X" (webERP's "about <$0.01–$19.07"); a sync
+  estimate of 0 sections is $0.00 at both ends. Why: O4 says every estimate
+  tells the truth. Rejected: measuring the moves on a copy before the sync
+  (it embeds every condensation; too costly for one line, and the count it
+  replaces is not wrong, only its words). Cost: about 0.75 h and 110k,
+  plus a scoped acceptance recheck of about 0.5 h and 100k, inside the
+  312k left. Undo: archive E078, restore the two
+  `archive/acceptance-2-*.md` files to `backlog/`.
