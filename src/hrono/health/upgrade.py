@@ -15,6 +15,7 @@ only exists after a sync has run and this question is asked before one.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from hrono import pins
@@ -244,13 +245,18 @@ def _splits(conn: sqlite3.Connection, tree: str) -> tuple[list[int], set[int]]:
             (tree, MAX_CAP),
         )
     ]
+    return over, _ancestors(conn, over)
+
+
+def _ancestors(conn: sqlite3.Connection, nodes: Iterable[int]) -> set[int]:
+    """Every topic above any of ``nodes``."""
     above: set[int] = set()
-    for node in over:
+    for node in nodes:
         parent = cluster_store.parent_of(conn, node)
         while parent is not None:
             above.add(parent)
             parent = cluster_store.parent_of(conn, parent)
-    return over, above
+    return above
 
 
 def _priced(
@@ -271,12 +277,7 @@ def _priced(
 def _owed_plan(conn: sqlite3.Connection, tree: str, owed: repair.Owed) -> Plan:
     """What judging, and at most rewriting, the topics the moves touch costs."""
     touched = len(owed.topics)
-    above: set[int] = set()
-    for node in owed.topics:
-        parent = cluster_store.parent_of(conn, node)
-        while parent is not None:
-            above.add(parent)
-            parent = cluster_store.parent_of(conn, parent)
+    above = _ancestors(conn, owed.topics)
     most = {
         "judge": JUDGE_MOST * touched,
         "brief": BRIEF_TRIES * touched,
