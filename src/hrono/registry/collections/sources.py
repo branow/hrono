@@ -605,19 +605,26 @@ def _add_unused_derived(
 ) -> None:
     """Add to ``temp.gone`` the hashes of the removed source's condensation
     texts and paths that no remaining section or passage still has."""
+    # only the removed source's own candidates are looked up, not every row
     still_texts = {
         str(row[0])
         for row in conn.execute(
             "SELECT DISTINCT d.text FROM condensations d JOIN sections s "
-            "ON s.content_hash = d.content_hash"
+            "ON s.content_hash = d.content_hash "
+            "WHERE d.text IN (SELECT value FROM json_each(?))",
+            (json.dumps(sorted(texts)),),
         )
-    } & texts
+    }
     still_paths = {
         str(row[0])
         for row in conn.execute(
-            "SELECT path FROM sections UNION SELECT path FROM passages"
+            "SELECT path FROM sections "
+            "WHERE path IN (SELECT value FROM json_each(?)) "
+            "UNION SELECT path FROM passages "
+            "WHERE path IN (SELECT value FROM json_each(?))",
+            (json.dumps(sorted(paths)),) * 2,
         )
-    } & paths
+    }
 
     def hashes(strings: set[str]) -> set[str]:
         return {content_hash(text.encode("utf-8")) for text in strings}
