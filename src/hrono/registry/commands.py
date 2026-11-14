@@ -26,6 +26,7 @@ from typing import Annotated
 import typer
 
 from hrono.client.http import from_profile
+from hrono.usage.present import dollars
 
 # ``set`` is not a CRUD write: the server validates what it is given before
 # storing it — a connection against its provider, a local embedding model by
@@ -83,7 +84,7 @@ def _insights_text(reviews: dict[str, object]) -> list[str]:
         return ["Insights are off: no passes, $0."]
     lines = [
         f"Insights: {reviews['count']} pass(es) at {reviews['threshold']} "
-        f"characters, about ${cost['usd']:.2f} ({cost['basis']})."
+        f"characters, about {dollars(cost['usd'])} ({cost['basis']})."
     ]
     lines.extend(
         f"  topic {one['topic']} {one['name']!r}, level {one['level']}, "

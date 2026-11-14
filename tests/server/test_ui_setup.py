@@ -797,10 +797,19 @@ def test_a_built_tree_is_estimated_by_the_sections_a_sync_places(
     quiet = setup.client.get(
         f"/trees/{TREE}/estimate?sections=0", headers=reader
     ).json()
+    negative = setup.client.get(
+        f"/trees/{TREE}/estimate?sections=-1", headers=reader
+    )
 
     assert refused.status_code == 400 and "?sections=N" in refused.text
     assert refused.json()["error"]["code"] == "sections-needed"
     assert quiet["calls"] == 0  # nothing new: no leaf brief, no call
+    assert quiet["seconds"] == 0  # and nothing fetched: no fixed 40 s
+    assert got.json()["seconds"] > 40
+    assert negative.status_code == 400
+    assert negative.json()["error"]["message"] == (
+        "sections must be 0 or more, not -1"
+    )
     assert quiet["subscription"]["usd"] == 0
     body = got.json()
     assert body["kind"] == "sync" and body["sections"] == 40

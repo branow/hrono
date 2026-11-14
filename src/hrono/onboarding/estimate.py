@@ -123,11 +123,12 @@ class Estimate:
     @property
     def seconds(self) -> float:
         """Model time plus the work that calls no model."""
-        return (
-            sum(stage.seconds for stage in self.stages)
-            + FIXED_SECONDS
-            + SECONDS_PER_SECTION * self.cut.sections
-        )
+        model = sum(stage.seconds for stage in self.stages)
+        if self.kind == "sync" and not self.cut.sections:
+            return (
+                model  # a sync told of nothing new fetches and embeds nothing
+            )
+        return model + FIXED_SECONDS + SECONDS_PER_SECTION * self.cut.sections
 
     @property
     def metered(self) -> float | None:

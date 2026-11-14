@@ -115,6 +115,21 @@ def test_estimate_prints_the_range_and_what_was_left_out(
     assert "not fetched yet: docs" in result.output
 
 
+def test_estimate_money_reads_as_every_other_page_prints_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cheap = {**ESTIMATE, "metered": {"low": 0.0, "high": 0.003}}
+    cheap["subscription"] = {"low": 0.001, "high": 0.002}
+    fake = FakeEstimateClient(cheap)
+    monkeypatch.setattr("hrono.tree.commands.from_profile", lambda: fake)
+
+    result = runner.invoke(cli.app, ["tree", "estimate", "acme"])
+
+    assert "Billed: $0.00 to <$0.01." in result.output
+    assert "not spend: <$0.01." in result.output
+    assert "0.003" not in result.output
+
+
 def test_estimate_of_a_sync_asks_for_the_sections(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

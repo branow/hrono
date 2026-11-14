@@ -281,6 +281,8 @@ def estimate_tree(
     Money is a range, and a subscription's is an estimate, never spend.
     """
     require_tree(request, name)
+    if sections is not None and sections < 0:
+        raise BadRequest(f"sections must be 0 or more, not {sections}")
     with request.app.state.db.connect() as conn:
         built = bool(
             conn.execute(
@@ -289,7 +291,7 @@ def estimate_tree(
         )
         try:
             if built:
-                if sections is None or sections < 0:
+                if sections is None:
                     raise BadRequest(
                         f"tree {name} is built: say how many new sections "
                         "to place, as ?sections=N",

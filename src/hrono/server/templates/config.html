@@ -189,7 +189,7 @@
 {% macro insights_line(est) %}
 {% if est.on %}
 <p class="hint" id="insights-line" aria-live="polite">
-  {% set amount %}<strong class="num" data-spend="{{ "estimate" if est.estimated_cost.subscription else "metered" }}">${{ "{:,.2f}".format(est.estimated_cost.usd) }}</strong>{% endset %}
+  {% set amount %}<strong class="num" data-spend="{{ "estimate" if est.estimated_cost.subscription else "metered" }}">{{ est.estimated_cost.usd|dollars }}</strong>{% endset %}
   {% if not est.count %}{{ _("Every topic over the threshold has been reviewed; a sync reviews a topic again when it rewrites its brief.") }}{% if est.note %} {{ _(est.note)|capitalize }}.{% endif %}
   {% else %}{{ n_(est.count, "Would review {n} topic, about {amount} (estimate)", "Would review {n} topics, about {amount} (estimate)", amount=amount)|safe }}{% if est.estimated_cost.subscription or est.note or est.runnable %}.{% endif %}
   {% if est.estimated_cost.subscription %}{{ _("A subscription is not billed per call.") }}{% endif %}

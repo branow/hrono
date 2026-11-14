@@ -38,6 +38,7 @@ from hrono.registry import store as registry_store
 from hrono.server import i18n, prose
 from hrono.server.auth import allows, require_role
 from hrono.server.words import compact, counted, size, weight
+from hrono.usage.present import dollars
 
 router = APIRouter()
 templates = Jinja2Templates(
@@ -114,6 +115,7 @@ templates.env.filters["counted"] = counted
 templates.env.filters["size"] = size
 templates.env.filters["weight"] = weight
 templates.env.filters["compact"] = compact
+templates.env.filters["dollars"] = dollars
 templates.env.filters["fromjson"] = json.loads
 # the two leaf budgets, quoted on several pages: one source for the number
 templates.env.globals["limits"] = {

@@ -30,6 +30,7 @@ import typer
 from hrono.client.http import RequestFailed, from_profile
 from hrono.jobs.commands import watch_job
 from hrono.registry.collections.trees import agent_file
+from hrono.usage.present import dollars
 
 _WHY = {
     "escapes": "write outside",
@@ -148,7 +149,8 @@ def _estimate_text(name: str, body: dict[str, object]) -> list[str]:
 def _span_text(money: dict[str, object]) -> str:
     if money["low"] is None:
         return "unknown"
-    return f"${money['low']:,.2f} to ${money['high']:,.2f}"
+    low, high = dollars(money["low"]), dollars(money["high"])  # type: ignore[arg-type]
+    return low if low == high else f"{low} to {high}"
 
 
 @app.command("review")

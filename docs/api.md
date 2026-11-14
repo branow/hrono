@@ -153,8 +153,10 @@ lookups). Every stage the tree runs is counted: condense, brief with its second
 asks, brief-upper and, when on, insights. A sync's high end adds every topic
 judged and its brief written again: the cost when no verdict is `none` or
 `mechanical`, which keep the brief and cost the judge call only. A sync told of
-0 new sections is expected to make no call (its figure is 0, and the topics
-judged again stay the high end). A metered lookups tree's briefs are priced as
+0 new sections is expected to make no call and to take no time (its figure is
+0, and the topics judged again stay the high end); a negative count is
+refused (400). The CLI prints money as every page does: cents, and "<$0.01"
+under half a cent. A metered lookups tree's briefs are priced as
 one call each: the lookup turns, which re-send the conversation, are not
 counted, and the basis says so. A subscription's figure is the API-equivalent,
 an estimate and never spend.
