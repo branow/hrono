@@ -1064,3 +1064,39 @@ def test_a_run_that_changed_long_paths_fits_a_phone(
         "[...document.querySelectorAll('.changed-files li')]"
         ".every(li => li.getBoundingClientRect().right <= innerWidth)"
     )
+
+
+def test_a_run_of_unpriced_models_fits_a_phone(
+    solo_page: object, solo: Live
+) -> None:
+    # the Spent card's cost names every model it has no price for; E073 qa
+    # saw a sync on four unpriced models 636 px wide at 390
+    conn = sqlite3.connect(solo.db_path, timeout=10)
+    try:
+        with conn:
+            conn.execute(
+                "INSERT INTO jobs (id, tree, op, scope, status, created_at, "
+                "updated_at) VALUES ('unpriced', 'default', 'sync-tree', "
+                "'{}', 'succeeded', 't', 't')"
+            )
+            for role in ("brief", "brief-upper", "condense", "judge"):
+                conn.execute(
+                    "INSERT INTO llm_calls (job_id, run_id, started_by, "
+                    "model, role, provider, upstream_model, input_tokens, "
+                    "output_tokens, cache_read_tokens, cache_creation_tokens, "
+                    "duration_ms, ok, created_at) VALUES ('unpriced', "
+                    "'unpriced', NULL, ?, ?, 'openai-compatible', ?, 10, 5, "
+                    "0, 0, 100, 1, 't')",
+                    (role, role, f"local-{role}-model-instruct"),
+                )
+    finally:
+        conn.close()
+    solo_page.set_viewport_size({"width": 390, "height": 800})  # type: ignore[attr-defined]
+    solo_page.goto(f"{solo.base}/ui/jobs/unpriced?tree=default")  # type: ignore[attr-defined]
+    solo_page.wait_for_load_state("load")  # type: ignore[attr-defined]
+
+    assert solo_page.locator(".totals .price-note").count() == 1  # type: ignore[attr-defined]
+    assert (
+        solo_page.evaluate("document.documentElement.scrollWidth - innerWidth")  # type: ignore[attr-defined]
+        <= 0
+    )
