@@ -160,6 +160,8 @@ class Outcome:
     found: list[str] = field(default_factory=list)
     next: list[dict[str, str]] = field(default_factory=list)
     quiet: bool = False
+    # a run cut and run again: the counts above are from the restart on
+    since: str | None = None
 
     @property
     def anything(self) -> bool:
@@ -192,7 +194,8 @@ def read(result: Mapping[str, object] | None) -> Outcome:
         and int(value) > 0
     ]
     return Outcome(
-        did=[*sorted(did), *_since_restart(result)],
+        did=sorted(did),
+        since=_since_restart(result),
         found=found,
         next=[
             {"says": i18n.gettext(NEXT[key][0]), "op": NEXT[key][1]}
@@ -205,16 +208,16 @@ def read(result: Mapping[str, object] | None) -> Outcome:
     )
 
 
-def _since_restart(result: Mapping[str, object]) -> list[str]:
-    """The second line of a run that was cut and run again, when the counts
-    above cannot add up the part before the restart."""
+def _since_restart(result: Mapping[str, object]) -> str | None:
+    """The hint of a run that was cut and run again, when the counts above
+    cannot add up the part before the restart."""
     try:
         at = datetime.fromisoformat(str(result["since_restart"]))
     except (KeyError, ValueError):
-        return []
-    return [
-        i18n.gettext("counts since the restart at {time}", time=i18n.moment(at))
-    ]
+        return None
+    return i18n.gettext(
+        "Counts since the restart at {time}", time=i18n.moment(at)
+    )
 
 
 def _flat(result: Mapping[str, object]) -> dict[str, object]:

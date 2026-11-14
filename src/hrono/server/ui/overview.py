@@ -25,7 +25,7 @@ from hrono.server import freshness
 from hrono.server.i18n import gettext as _
 from hrono.server.trees import require_tree
 from hrono.server.ui import Reader, Writer, _shape, _trees, router, templates
-from hrono.server.ui.health import rewrite
+from hrono.server.ui.health import rewrite, shown
 from hrono.server.ui.jobs import clock, render_job
 from hrono.server.ui.setup import progress
 from hrono.server.ui.spend import describe
@@ -95,7 +95,7 @@ def overview(request: Request, user: Reader, tree: str = "") -> Response:
             "rewrite": coming,
             "spent": spent,
             "setup_started": started,
-            "attention": [item for item in attention if item.count],
+            "attention": [shown(item) for item in attention if item.count],
             "clean": kept is not None and triage.clean(attention),
             "checked": kept is not None,
             "running": [run for run in runs if run["live"]],

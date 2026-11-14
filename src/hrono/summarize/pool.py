@@ -118,8 +118,8 @@ def leaving[Item, Made](
 ) -> Callable[[Item], Made | None]:
     """``compute``, but a call that timed out gives None: the item is left as
     it was for the next run, not failed. A call the server's stop cut off (the
-    job no longer ``proceed``\ s) still raises, so the op, and a composite op
-    around it, ends with the server instead of going on with the rest."""
+    job no longer has ``proceed`` true) still raises, so the op, and a composite
+    op around it, ends with the server instead of going on with the rest."""
 
     def attempt(item: Item) -> Made | None:
         try:

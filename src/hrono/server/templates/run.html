@@ -171,7 +171,7 @@
       <p class="hint">{{ _("Reverted {when}. The tree is back as it was before this run; sync again to replay it.", when=changes.reverted[:16]|replace("T", " ")) }}</p>
       {% else %}
       <dl class="totals">
-        {% if changes.total %}<div><dt>{{ _("Topics touched") }}</dt><dd><span class="num">{{ changes.topics|length }}</span> <span class="faint of">{{ _("of {total}", total=changes.total) }}</span></dd></div>{% endif %}
+        {% if changes.total %}<div><dt>{{ _("Topics touched") }}</dt><dd><span class="num">{{ changes.touched }}</span> <span class="faint of">{{ _("of {total}", total=changes.total) }}</span></dd></div>{% endif %}
         {% for what in ("new", "rewritten", "regrouped", "retired") %}{% set n = changes.count(what) %}{% if n %}<div class="touched-{{ what }}"><dt>{{ topics_word[what] }}</dt><dd class="num">{{ n }}</dd></div>{% endif %}{% endfor %}
         <div><dt>{{ _("Files changed") }}</dt><dd class="num">{{ changes.files|length }}</dd></div>
       </dl>
@@ -277,6 +277,7 @@
         {% for line in job.outcome.did %}<li>{{ line }}</li>{% endfor %}
         {% for line in job.outcome.found %}<li class="measured">{{ line }}</li>{% endfor %}
       </ul>
+      {% if job.outcome.since %}<p class="hint">{{ job.outcome.since }}</p>{% endif %}
       {% elif job.status in ("failed", "canceled") %}
       <div class="empty">
         <div class="title">{{ _("It stopped before it finished") }}</div>

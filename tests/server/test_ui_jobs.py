@@ -8,6 +8,7 @@ operator actually receives.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -371,3 +372,31 @@ def test_a_page_door_refuses_an_unregistered_tree_and_queues_nothing(
     assert "tree not registered: ghost" in sent.text
     count = browser.conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]  # type: ignore[attr-defined]
     assert count == 0
+
+
+def test_the_restart_hint_is_a_hint_not_a_list_item(browser: Browser) -> None:
+    browser.sign_in()
+    job_store.insert(
+        browser.conn,  # type: ignore[arg-type]
+        "job_cut",
+        None,
+        "default",
+        "sync-tree",
+        "{}",
+        "t",
+    )
+    job_store.set_status(
+        browser.conn,  # type: ignore[arg-type]
+        "job_cut",
+        "succeeded",
+        None,
+        "t",
+        result=json.dumps(
+            {"since_restart": "2026-11-14T10:00:00+00:00", "sections": 3}
+        ),
+    )
+
+    page = browser.client.get("/ui/jobs/job_cut?tree=default").text
+
+    assert re.search(r'</ul>\s*<p class="hint">Counts since the restart', page)
+    assert "<li>Counts since" not in page

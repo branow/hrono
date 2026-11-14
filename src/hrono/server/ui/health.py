@@ -83,7 +83,7 @@ def triage_page(tree: str, request: Request, user: Reader) -> Response:
         checking = _checking(conn, tree)
         coming = rewrite(conn, tree)
     owed = coming["owed"] if coming else 0
-    items = tuple(_shown(item, owed) for item in kept.items) if kept else ()
+    items = tuple(shown(item, owed) for item in kept.items) if kept else ()
     context = {
         "checked_at": clock(kept.checked_at) if kept is not None else "",
         "checked": kept is not None,
@@ -230,9 +230,10 @@ class Shown:
     said: str
     detail: str
     link: str
+    label: str  # the noun phrase the Home list names the check by
 
 
-def _shown(item: triage.Item, owed: int = 0) -> Shown:
+def shown(item: triage.Item, owed: int = 0) -> Shown:
     """A stored check's sentence and detail, said in the page's language.
 
     The report stores the English (it is the API's too); the page picks the
@@ -241,7 +242,9 @@ def _shown(item: triage.Item, owed: int = 0) -> Shown:
     every brief holds says so too.
     """
     n, said, detail = item.count, item.said, item.detail
+    label = item.kind
     if item.kind == "topics cut off from the root":
+        label = _("topics cut off from the root")
         said = n_(
             n,
             "{n} topic is cut off from the root",
@@ -251,6 +254,7 @@ def _shown(item: triage.Item, owed: int = 0) -> Shown:
             said = _("Every topic can be reached from the root")
         detail = _("Everything beneath them is missing from the export.")
     elif item.kind == "topics with no usable brief, or a stale one":
+        label = _("topics with no usable brief, or a stale one")
         said = n_(
             n,
             "{n} topic has no usable brief, or a stale one",
@@ -275,6 +279,7 @@ def _shown(item: triage.Item, owed: int = 0) -> Shown:
             else _("Recall cannot answer from them until a sync rewrites them.")
         )
     elif item.kind == "sections waiting for a topic":
+        label = _("sections waiting for a topic")
         said = n_(
             n,
             "{n} section is waiting for a topic",
@@ -284,6 +289,7 @@ def _shown(item: triage.Item, owed: int = 0) -> Shown:
             said = _("No sections are waiting for a topic")
         detail = _("Read and embedded, but not on the map yet.")
     elif item.kind == "sections placed without a score":
+        label = _("sections placed without a score")
         said = n_(
             n,
             "{n} section was placed without a score",
@@ -293,11 +299,12 @@ def _shown(item: triage.Item, owed: int = 0) -> Shown:
             said = _("Every section was placed by a score")
         detail = _("Filed by rule rather than matched to a topic.")
     elif item.kind == "runs that failed":
+        label = _("runs that failed")
         said = n_(n, "{n} run has failed", "{n} runs have failed")
         if not n:
             said = _("No run has failed")
         detail = _("Open Runs for the code and message each one failed with.")
-    return Shown(count=n, said=said, detail=detail, link=item.link)
+    return Shown(count=n, said=said, detail=detail, link=item.link, label=label)
 
 
 def _why(why: str) -> str:

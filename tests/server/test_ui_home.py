@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from hrono.auth.users import create_user
 from hrono.crypto.masterkey import reconcile
 from hrono.db.database import open_database
+from hrono.health import report, triage
 from hrono.ingest.git_syncer import git_sync
 from hrono.jobs import store as job_store
 from hrono.registry import store as registry_store
@@ -245,6 +246,38 @@ def test_the_last_run_says_what_it_did(browser: Browser) -> None:
     said = outcome.read(result).did
     assert said, "the fixture must be a result that says something"
     assert all(line in last for line in said)
+
+
+def test_home_names_what_needs_attention_in_ukrainian(
+    browser: Browser,
+) -> None:
+    kinds = [
+        "topics cut off from the root",
+        "topics with no usable brief, or a stale one",
+        "sections waiting for a topic",
+        "sections placed without a score",
+        "runs that failed",
+    ]
+    items = tuple(
+        triage.Item(kind=kind, count=2, detail="", link="/x", many="{n}")
+        for kind in kinds
+    )
+    with browser.conn:
+        report.save(
+            browser.conn,  # type: ignore[arg-type]
+            TREE,
+            report.Report(
+                "2026-10-03T10:00:00", items, 0, (), 0, (), (), (), ()
+            ),
+        )
+    browser.sign_in()
+    browser.client.cookies.set("hrono_lang", "uk")
+
+    page = browser.home()
+    listed = page[page.index("Потребує уваги") :]
+
+    assert "запуски, що завершились помилкою" in listed
+    assert all(kind not in listed for kind in kinds)
 
 
 def test_the_last_run_counts_mechanical_changes_as_their_own_word(

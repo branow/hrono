@@ -214,7 +214,7 @@
   "major": "суттєва",
   "mark the summaries a change has invalidated": "позначити описи, які зміна зробила застарілими",
   "minor": "незначна",
-  "counts since the restart at {time}": "Лічильники від перезапуску о {time}",
+  "Counts since the restart at {time}": "Лічильники від перезапуску о {time}",
   "misfit rate {rate}": "не на своєму місці: {rate}",
   "nearest": "найближча",
   "never": "ніколи",

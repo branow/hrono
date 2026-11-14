@@ -108,7 +108,8 @@ def _say_outcome(result: object) -> None:
     from hrono.server import outcome
 
     if isinstance(result, dict):
-        for line in outcome.read(result).did:
+        said = outcome.read(result)
+        for line in [*said.did, *([said.since] if said.since else [])]:
             typer.echo(f"  {line}")
         # a composite run's own counts are the tree's; what a stage left
         # (a topic its call did not finish) is in the stage, as on the run page
