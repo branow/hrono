@@ -283,3 +283,12 @@ What the PO decided for you, why, and how to undo it. Newest last.
   judge calls, 4 + 4 briefs. The product built under D34 stands (more
   replays were not needed); only the README figures and the hand-check
   list change, in E075 t2. Undo: none needed.
+- D41 2026-11-14 (E073 review): accepted at be4d7a9; its qa round-2
+  followups become E076 t5 (a reclaimed run's brief-upper and monitor stage
+  lines count what was written once, not ledger rows or both runs; "Topics
+  touched 26 of 24"; one `_plain` helper), and uk Home's "Needs attention"
+  items, English today, join E076 t4. Why: the run's headline counts are
+  right, so the outcome holds; the stage lines are a defect in O4's
+  evidence a curator reads, cheap to fix beside E076's run page hint.
+  Cost: about +0.35 h, +60k, inside the plan. Undo: drop t5 and the t4
+  line from E076, restore `backlog/E073-followups.md` from `archive/`.

@@ -1,6 +1,4 @@
-# E073 followups (qa round 1)
-- `hrono tree estimate flask --sections -1` answers "tree flask is built: say how many new sections a sync would place, as --sections N" as if no number was given; refuse a negative count by name (`src/hrono/tree/commands.py`, estimate option).
-- The estimate range is formatted by hand, not through `usage.present.dollars`: a high end under half a cent prints "$0.00" not "<$0.01" (`src/hrono/tree/commands.py:150`).
-- `--sections 0` says "about 0 model calls ... roughly 40 s": a quiet sync's time should not carry a fixed 40 s (`onboarding/estimate.py`).
-- "Counts since the restart at <time>" is a list item in What it did with the same weight as the counts; show it as a hint under the list (`server/outcome.py:208`, `run.html:277`).
-- Dark theme faint text #6b747f on #191e25 is 3.5:1 (detector, pre-existing on main, `base.html`).
+- qa r2: a reclaimed job's brief and brief-upper stage lines add the earlier run's ledger rows, so a gate retry counts as a brief: flask cut in brief-upper with fake upper (every answer retried) shows "brief-upper: 7 briefs written" where 3 were written (src/hrono/jobs/earlier.py:28); count distinct nodes briefed, or the stage's own progress, not ok rows.
+- qa r2: `changes._plain_row` repeats `server/changed.py:_plain` (src/hrono/tree/changes.py:147); share one helper.
+- qa r2: What it changed says "Topics touched 26 of 24" after a sync that retired 2 topics: retired topics count over the live total (pre-existing, run page); say "of 24 now" or leave retired out of the numerator.
+- qa r2: a reclaimed run's monitor line sums both runs ("40 sections measured" = 19 + 21), counting sections twice (src/hrono/jobs/earlier.py:36); keep `measured` with the not-summed counts.

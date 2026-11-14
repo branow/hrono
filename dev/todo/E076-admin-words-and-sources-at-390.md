@@ -14,7 +14,7 @@ An admin renaming a tree or reading Sources on a phone gets words, not a
 regex, and a table they can read; a fresh install's first command prints
 no Python warning; the CLI estimate refuses nonsense and prints money the
 way every other page does. From acceptance pass 1 gaps 3-5 and E073's qa
-round-1 followups.
+round-1 followups, and E073's qa round-2 followups (t5).
 
 ## Build on
 - Server field errors: the rename refusal words E073 t5 gives the
@@ -69,6 +69,22 @@ Done when:
 - [ ] dark theme faint text is at least 4.5:1 on its background
       (`base.html`), light unchanged
 - [ ] the restart hint on the run page reads as a hint (Design), en and uk
+- [ ] uk Home's "Needs attention" list names its items in Ukrainian ("topics
+      with no usable brief, or a stale one", "runs that failed" are English
+      today, `health/triage.py:127,176`); en unchanged; uk Home at 390
+
+### 5 a reclaimed run's stage lines count what was written, once
+Change: `archive/E073-followups.md` (qa r2).
+Done when:
+- [ ] a flask-copy sync SIGKILLed in brief-upper with a fake upper the gate
+      retries, reclaimed: the brief-upper line says the briefs written (3),
+      not ledger rows (7) (`jobs/earlier.py:28`: distinct nodes briefed)
+- [ ] the same run's monitor line counts each section once, not both runs
+      summed (`jobs/earlier.py:36`)
+- [ ] What it changed after a sync that retired topics never reads "26 of
+      24": retired topics are left out of the numerator or the total says
+      "now"; en and uk
+- [ ] `changes._plain_row` and `server/changed.py:_plain` are one helper
 
 ## Out of scope
 - New CLI commands.
@@ -77,3 +93,4 @@ Done when:
 
 ## Log
 - 2026-11-14 po: created from acceptance pass 1 gaps 3-5 and backlog/E073-followups.md (D38).
+- 2026-11-14 po: t5 from E073's qa r2 followups; t4 gains the uk Home attention items seen on E073's screenshots (D41).
