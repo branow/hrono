@@ -548,7 +548,7 @@ def test_a_form_opens_as_its_own_view_and_leaves_the_list_alone(
     assert '<table class="settings-table' not in page
     assert 'href="/ui/config?tree=default&amp;section=sources">Cancel' in page
     assert '<table class="settings-table' in listing
-    assert "<td>git</td>" in listing
+    assert ">git</td>" in listing
 
 
 # --------------------------------------------------------------- JSON view
