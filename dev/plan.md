@@ -1,8 +1,9 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-14, E075 accepted cef92a3): 2 epics (E076 in qa r2, then
-E077), about 2.9 h wall and 500k (acceptance included); 609k tokens left
+Left (2026-11-14, E075 merged c128105, E076 accepted f567d80): 2 epics
+(E076 merging, then E077), about 2.6 h wall and 440k (acceptance
+included); 585k tokens left
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -18,12 +19,12 @@ the sync rules nobody has changed before add a rework round where marked.
 | 6 | E073 | Runs counts the whole reclaimed job and a sync's left topics; Home loads fast; E064/E066/E067 copy fixed | O4, O5, O6, O7 asked | 6 | merged 73ea757 | spent |
 | 7 | E074 | stopping the server ends claude processes; a timeout or cut reply leaves the item; reasoning models keep their verdict | O5 asked | 3 | merged 58acfeb | spent |
 | 8 | E067 | remove and rename trees and sources cleanly; Sources shows which tree reads what | O6, O7 asked | 5 | merged ad8bad0 | spent |
-| 9 | E075 | an upgrade's owed section moves are announced; the streamlink step 6/16 figures measure the right commits | O2, O4 asked | 3 | accepted cef92a3, merging | spent |
-| 10 | E076 | rename CLI says words; Sources reads at 390; no SyntaxWarning; estimate CLI refuses -1, prints <$0.01; a reclaimed run's stage lines count once | O4, O6, O7 asked | 5 | in qa r2: 0.3 + 0.05 left | 60k left |
+| 9 | E075 | an upgrade's owed section moves are announced; the streamlink step 6/16 figures measure the right commits | O2, O4 asked | 3 | merged c128105 | spent |
+| 10 | E076 | rename CLI says words; Sources reads at 390; no SyntaxWarning; estimate CLI refuses -1, prints <$0.01; a reclaimed run's stage lines count once | O4, O6, O7 asked | 5 | accepted f567d80, merging: 0.05 | spent |
 | 11 | E077 | Home announces an upgrade at once and whole; Sources path and uk Spent fit 390; a kept brief is not counted; the manual-split flake fixed | O4, O6, O7 asked | 4 | 0.8 + 0.4 + 0.05 + 0.3 rework = 1.55 | 190k |
 Then: acceptance as a new user on copies of the flask, webERP and streamlink trees (about 1 h, 250k).
-Hours left: E076 qa 0.35, then E077 1.55, then acceptance 1.0 = about
-2.9 h wall, 500k.
+Hours left: E076 merge 0.05, then E077 1.55, then acceptance 1.0 = about
+2.6 h wall, 440k.
 
 Order (one at a time): E068, E067 (started beside it), E069, E070, E071,
 E072, E073, E074, then acceptance (D23, D24). E069 gained E068's frozen
@@ -67,6 +68,9 @@ attention items to E076 t4: +0.35 h, +60k, inside the plan.
 E075 accepted (D42): its qa followups, E076 qa r1's four small gaps and
 the manual-split flake become E077, after E076 (shared files): +1.55 h,
 +190k, inside the plan.
+
+E076 accepted at f567d80: its one open followup (op='insert') is already
+E077 t4; nothing added.
 
 Model calls: per epic at most 10 real brief, review or upper calls and 150
 real judge calls, on copies of stored trees, never a rebuild (D22, Q4).
