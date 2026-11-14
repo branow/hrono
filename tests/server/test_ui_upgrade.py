@@ -159,14 +159,15 @@ def _tree(tmp_path: Path, *, kept: bool) -> Iterator[Tree]:
         ]
     app = create_app(connection=conn, master_key=KEY, key_id=1)
     with TestClient(app) as client:
-        client.post("/ui/login", data={"token": token})  # lands on Home
+        client.post("/ui/login", data={"token": token})
         client.app.state.worker.stop()  # type: ignore[attr-defined]
         client.app.state.worker.join(timeout=5)  # type: ignore[attr-defined]
+        # a borrowed connection starts no keeper of its own: these tests
+        # start one, stopped (it only keeps the ask) unless they want it to run
+        db = client.app.state.db  # type: ignore[attr-defined]
+        upgrade.serve(db)
         if not kept:
-            # the start and Home asked for the tree's answer; the tests ask
-            upgrade.keeper(client.app.state.db).stop()  # type: ignore[attr-defined,union-attr]
-            with conn:
-                conn.execute("DELETE FROM tree_upgrade")
+            upgrade.keeper(db).stop()  # type: ignore[union-attr]
         yield Tree(client, conn, nodes)
     conn.close()
 

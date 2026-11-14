@@ -220,8 +220,11 @@ def create_app(
             app.state.cache_root = anchored_cache
             _import_torch()
             worker.start()
-            upgrade.serve(database)
-            upgrade.ensure_all(database)
+            if owned:
+                # a borrowed connection is one thread's at a time and the
+                # keeper's scratch tables would fight its owner for it
+                upgrade.serve(database)
+                upgrade.ensure_all(database)
             _warm_query_encoder(database)
             yield
         finally:

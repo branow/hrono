@@ -60,9 +60,12 @@ def test_a_fresh_job_carries_nothing(tmp_path: Path) -> None:
     db.close()
 
 
-def _wrote_briefs(db: Database, nodes: list[int], times: list[str]) -> None:
+def _wrote_briefs(
+    db: Database, nodes: list[int], times: list[str], op: str = "insert"
+) -> None:
     """Journal rows of briefs written for ``nodes`` (one row per entry of
-    ``times``: a gate that sends a brief back and has it written again)."""
+    ``times``: a gate that sends a brief back and has it written again).
+    ``op`` 'update' is a brief the judge kept: its judged signature moved."""
     with db.write() as conn:
         for node in nodes:
             conn.execute(
@@ -73,8 +76,8 @@ def _wrote_briefs(db: Database, nodes: list[int], times: list[str]) -> None:
             for at in times:
                 conn.execute(
                     "INSERT INTO changes (run, tbl, op, row, created_at) "
-                    "VALUES ('job_a', 'briefs', 'insert', ?, ?)",
-                    (node, at),
+                    "VALUES ('job_a', 'briefs', ?, ?, ?)",
+                    (op, node, at),
                 )
 
 
@@ -218,4 +221,90 @@ def test_a_topic_adopt_rewrote_after_the_restart_stays_counted_in_the_cut_stage(
         whole = earlier.whole_job(conn, "job_a", result)
     said = [outcome.read(s["result"]).did for s in whole["stages"]]
     assert said == [["3 briefs written"], ["2 briefs written"]]
+    db.close()
+
+
+def test_a_topic_the_judge_kept_is_not_counted_as_a_brief_written(
+    tmp_path: Path,
+) -> None:
+    # cut inside brief-upper: topics 1 and 2 were written before the restart;
+    # topic 3 was only judged and kept (a journal update, no insert), before
+    # the restart and again inside this run's own stage
+    db = Database.at(tmp_path / "hrono.db")
+    _job_with(db, {"stages": [], "current": {"op": "brief-upper"}})
+    _wrote_briefs(db, [1, 2], ["2026-11-14T09:00:00.100Z"])
+    _wrote_briefs(db, [3], ["2026-11-14T09:00:30.000Z"], op="update")
+    _wrote_briefs(db, [1], ["2026-11-14T10:00:05.000Z"], op="update")
+    result = {
+        "stages": [
+            {
+                "op": "brief-upper",
+                "seconds": 1,
+                "started": "2026-11-14T10:00:01+00:00",
+                "ended": "2026-11-14T10:00:09+00:00",
+                "result": {"briefed": 0},
+            }
+        ],
+        "earlier": {"at": NOW, "stages": [], "cut": "brief-upper"},
+    }
+    with db.connect() as conn:
+        whole = earlier.whole_job(conn, "job_a", result)
+    said = [outcome.read(s["result"]).did for s in whole["stages"]]
+    # topics 1 and 2: topic 1's update in this run's window is no rewrite of it
+    assert said == [["2 briefs written"]]
+    db.close()
+
+
+def test_the_journal_tells_a_brief_written_from_one_the_judge_kept(
+    tmp_path: Path,
+) -> None:
+    # what the count above relies on, read off the real journal: a rewrite is
+    # an insert (REPLACE), a kept brief an update
+    from hrono.db import journal
+    from hrono.summarize import briefs
+
+    db = Database.at(tmp_path / "hrono.db")
+    with db.write() as conn:
+        nodes = [
+            int(
+                conn.execute(
+                    "INSERT INTO nodes(tree, level, label, created_at) "
+                    "VALUES ('t', 1, -1, 'x')"
+                ).lastrowid
+            )
+            for _ in range(2)
+        ]
+        for node in nodes:
+            briefs.upsert(
+                conn,
+                node,
+                "a brief",
+                model_name="m",
+                prompt_name="p",
+                prompt_hash="h",
+                member_signature="s",
+                input_tokens=1,
+                output_tokens=1,
+            )
+    with journal.recording("job_a"), db.write() as conn:
+        briefs.upsert(
+            conn,
+            nodes[0],
+            "a brief written again",
+            model_name="m",
+            prompt_name="p",
+            prompt_hash="h",
+            member_signature="s",
+            input_tokens=1,
+            output_tokens=1,
+        )
+        briefs.mark_judged(conn, nodes[1], "s")
+    with db.connect() as conn:
+        ops = {
+            int(r["row"]): r["op"]
+            for r in conn.execute(
+                "SELECT row, op FROM changes WHERE tbl = 'briefs'"
+            )
+        }
+    assert ops == {nodes[0]: "insert", nodes[1]: "update"}
     db.close()

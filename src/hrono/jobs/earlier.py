@@ -174,15 +174,19 @@ def _briefs_before(
 ) -> dict[str, int]:
     """The topics whose brief a run before this one wrote and this one's own
     stage did not write again, per stage, counted once however often the gate
-    retried. A topic another stage (adopt, repair) rewrote after the restart
-    was still this stage's before it: only a rewrite inside the stage's own
-    window under this run counts as this run's."""
+    retried. A brief written is an insert in the journal (a replace); a topic
+    the judge looked at and kept has an update (its judged signature) and no
+    insert, and was not written. A topic another stage (adopt, repair)
+    rewrote after the restart was still this stage's before it: only a
+    rewrite inside the stage's own window under this run counts as this
+    run's."""
     counts: dict[str, int] = {}
     for op, level in _BRIEF_STAGES:
         window = windows.get(op)
         again = (
             " AND c.row NOT IN (SELECT row FROM changes WHERE run = ? "
-            "AND tbl = 'briefs' AND julianday(created_at) >= julianday(?) "
+            "AND tbl = 'briefs' AND op = 'insert' "
+            "AND julianday(created_at) >= julianday(?) "
             "AND julianday(created_at) <= julianday(?))"
             if window
             else ""
@@ -192,7 +196,8 @@ def _briefs_before(
             conn.execute(
                 "SELECT COUNT(DISTINCT c.row) FROM changes c "
                 "JOIN nodes n ON n.id = c.row "
-                f"WHERE c.run = ? AND c.tbl = 'briefs' AND n.{level} "
+                f"WHERE c.run = ? AND c.tbl = 'briefs' AND c.op = 'insert' "
+                f"AND n.{level} "
                 f"AND julianday(c.created_at) < julianday(?){again}",
                 args,
             ).fetchone()[0]

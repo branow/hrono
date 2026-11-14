@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
+import numpy as np
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
@@ -131,11 +132,18 @@ def test_a_topic_that_does_not_divide_is_refused_and_left_intact(
     # doing nothing or inventing a division.
     h, _node, _sections = harness
     with h.conn:
-        # identical vectors: HDBSCAN finds no density core at all, which is
-        # what "one topic, not two" looks like to the recipe. A merely TIGHT
-        # group still splits — the recipe is better at finding structure than
-        # a hand-written fixture is at hiding it.
-        dense = [_section(h.conn, f"d{i}.md", [1.0, 0.0]) for i in range(14)]
+        # unit vectors in 384 dimensions with no density anywhere: the real
+        # recipe labels every point noise, which is what "one topic, not two"
+        # looks like to it. Not identical points: a reduction of fourteen
+        # equal vectors ties on every neighbour, so which threads finish
+        # first decided the labels, and under load it divided the topic once
+        # in about 300 runs (E017, E062, E076, E077). Not a merely tight
+        # group either: the recipe still splits that.
+        points = np.random.default_rng(0).normal(size=(14, 384))
+        points /= np.linalg.norm(points, axis=1, keepdims=True)
+        dense = [
+            _section(h.conn, f"d{i}.md", points[i].tolist()) for i in range(14)
+        ]
         node = cluster_store.add_leaf_node(
             h.conn, TREE, [(sid, False, None) for sid in dense]
         )
