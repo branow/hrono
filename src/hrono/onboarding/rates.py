@@ -94,30 +94,30 @@ def _mean(a: Rate, b: Rate) -> Rate:
 def _ledger(conn: sqlite3.Connection, tree: str) -> list[sqlite3.Row]:
     """The tree's calls, one row per role.
 
+    ``built`` counts the calls of the tree's builds (its ``maintain`` jobs)
+    only: a sync, an upgrade or a re-brief calls the models again for the
+    same sections, so counting them in made the calls per unit, and with it
+    every estimate, rise with each sync. The tokens a call bills are the mean
+    of every call, whichever job made it.
+
     A run is tied to its tree through its job, and a job is swept after 30
-    days. A tree whose calls lost that tie is still known by its ledger when
-    it is the only tree in the install; with several, nothing says whose they
-    are.
+    days. A call that lost that tie says neither whose it is nor which job
+    made it, so a swept tree has no ledger and the shipped ratios stand in.
     """
     marks = ", ".join("?" * len(ROLES))
-    sums = (
+    return conn.execute(
         "SELECT c.role AS role, COUNT(*) AS n, "  # noqa: S608
+        "SUM(j.op = 'maintain') AS built, "
         "SUM(c.input_tokens IS NOT NULL) AS told, "
         "COALESCE(SUM(c.input_tokens), 0) AS i, "
         "COALESCE(SUM(c.output_tokens), 0) AS o, "
         "COALESCE(SUM(c.cache_read_tokens), 0) AS r, "
         "COALESCE(SUM(c.cache_creation_tokens), 0) AS w, "
         "SUM(c.duration_ms) AS ms FROM llm_calls c "
-    )
-    ok = f"c.ok = 1 AND c.role IN ({marks}) GROUP BY c.role"
-    found = conn.execute(
-        sums + f"JOIN jobs j ON j.id = c.run_id WHERE j.tree = ? AND {ok}",
+        "JOIN jobs j ON j.id = c.run_id WHERE j.tree = ? AND c.ok = 1 "
+        f"AND c.role IN ({marks}) GROUP BY c.role",
         (tree, *ROLES),
     ).fetchall()
-    trees = conn.execute("SELECT COUNT(DISTINCT tree) FROM nodes").fetchone()[0]
-    if found or trees != 1:
-        return found
-    return conn.execute(sums + f"WHERE {ok}", ROLES).fetchall()
 
 
 def measured(conn: sqlite3.Connection, tree: str) -> Shape | None:
@@ -149,7 +149,8 @@ def measured(conn: sqlite3.Connection, tree: str) -> Shape | None:
     rates: dict[str, Rate] = {}
     for row in _ledger(conn, tree):
         role = str(row["role"])
-        calls[role] = row["n"] / units[UNIT[role]]
+        if row["built"]:
+            calls[role] = row["built"] / units[UNIT[role]]
         if row["told"]:
             told = row["told"]
             rates[role] = Rate(

@@ -137,7 +137,8 @@ one, `?sections=N` new sections placed by a sync (400 without it). It returns
 subscription, unpriced, stages: [{role, model, calls, input, output}],
 basis, unread, elsewhere}`; `metered` and `subscription` are `{usd, low,
 high}` or null. Money is a RANGE: the tree's own ledger prices it when it has
-one (calls per stage and tokens per call measured there, plus or minus 20%),
+one (calls per stage counted from its builds only, tokens per call from
+every call, plus or minus 20%; a tree whose jobs were swept has none),
 else the ratios measured on real builds (requests and streamlink for a plain
 tree, webERP for one with lookups). Every stage the tree runs is counted:
 condense, brief with its second asks, brief-upper and, when on, insights. A

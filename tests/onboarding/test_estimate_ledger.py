@@ -135,22 +135,47 @@ def test_a_tree_with_a_ledger_is_counted_from_it(
     assert high == pytest.approx(made.subscription * 1.2, rel=1e-3)  # type: ignore[operator]
 
 
-def test_a_swept_job_keeps_the_ledger_of_a_lone_tree_only(
+def test_a_swept_job_takes_its_ledger_with_it(
     conn: sqlite3.Connection,
 ) -> None:
     _tree(conn, "t")
     _ledger(conn, "t", BUILT)
-    conn.execute("DELETE FROM jobs")  # the 30-day sweep: calls lose their tree
+    conn.execute("DELETE FROM jobs")  # the 30-day sweep: calls lose their job
 
-    alone = estimate.estimate(conn, CUT, width=4, tree="t")
-    conn.execute(
-        "INSERT INTO nodes (tree, level, label, created_at) "
-        "VALUES ('other', 0, 0, 't')"
+    # which job made a call is gone, so the calls cannot be told from a sync's
+    assert estimate.estimate(conn, CUT, width=4, tree="t").origin == (
+        estimate.PLAIN
     )
-    shared = estimate.estimate(conn, CUT, width=4, tree="t")
 
-    assert alone.origin == estimate.LEDGER
-    assert shared.origin == estimate.PLAIN  # whose calls they are is unknown
+
+def test_syncs_in_the_ledger_do_not_raise_the_estimate(
+    conn: sqlite3.Connection,
+) -> None:
+    _tree(conn, "t")
+    _ledger(conn, "t", BUILT)
+    built = estimate.estimate(conn, CUT, width=4, tree="t")
+    for n in range(3):  # three syncs, each calling the same roles again
+        conn.execute(
+            "INSERT INTO jobs (id, tree, op, scope, status, created_at, "
+            "updated_at) VALUES (?, 't', 'sync', '{}', 'succeeded', 't', 't')",
+            (f"s{n}",),
+        )
+        for role, count in BUILT.items():
+            for _ in range(count):
+                conn.execute(
+                    "INSERT INTO llm_calls (job_id, run_id, model, role, "
+                    "provider, upstream_model, input_tokens, output_tokens, "
+                    "cache_read_tokens, cache_creation_tokens, duration_ms, "
+                    "ok, created_at) VALUES (?, ?, ?, ?, 'claude-code', 'm', "
+                    "10, 1000, 5000, 2000, 10000, 1, 't')",
+                    (f"s{n}", f"s{n}", role, role),
+                )
+
+    after = estimate.estimate(conn, CUT, width=4, tree="t")
+
+    assert after.origin == estimate.LEDGER
+    assert after.calls == built.calls
+    assert after.subscription == built.subscription
 
 
 def test_a_tree_without_one_uses_the_shipped_ratios(
