@@ -1,8 +1,8 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-13 (/autodev:run go)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-14, acceptance pass 2): E078 (0.75 h, 110k) and a scoped
-acceptance recheck (0.5 h, 100k): about 1.25 h and 210k; 312k tokens left
+Left (2026-11-14): every epic merged; only the scoped acceptance recheck
+(0.5 h, 100k) is left, and it waits on tokens (231k left, halted)
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -21,9 +21,9 @@ the sync rules nobody has changed before add a rework round where marked.
 | 9 | E075 | an upgrade's owed section moves are announced; the streamlink step 6/16 figures measure the right commits | O2, O4 asked | 3 | merged c128105 | spent |
 | 10 | E076 | rename CLI says words; Sources reads at 390; no SyntaxWarning; estimate CLI refuses -1, prints <$0.01; a reclaimed run's stage lines count once | O4, O6, O7 asked | 5 | merged 115b3e1 | spent |
 | 11 | E077 | Home announces an upgrade at once and whole; Sources path and uk Spent fit 390; a kept brief is not counted; the manual-split flake fixed | O4, O6, O7 asked | 4 | merged 44c80f6 | spent |
-| 12 | E078 | Home's moving line says "placed again", not "move"; a sub-cent price reads "up to"; a 0-section estimate is $0.00 | O4, O7 asked | 2 | accepted ddeea7e, merging | spent |
+| 12 | E078 | Home's moving line says "placed again", not "move"; a sub-cent price reads "up to"; a 0-section estimate is $0.00 | O4, O7 asked | 2 | merged 617a239 | spent |
 Then: acceptance as a new user on copies of the flask, webERP and streamlink trees (about 1 h, 250k).
-Hours left: E078 0.75 h, 110k; scoped acceptance recheck 0.5 h, 100k.
+Hours left: scoped acceptance recheck 0.5 h, 100k.
 
 Order (one at a time): E068, E067 (started beside it), E069, E070, E071,
 E072, E073, E074, then acceptance (D23, D24). E069 gained E068's frozen
@@ -89,6 +89,10 @@ acceptance recheck (0.5 h, 100k) waits on tokens (249k left, halted).
 E078 accepted at ddeea7e (2026-11-14): its four qa minors stay in
 backlog/E078-followups.md. Left: its merge (0.1 h, 10k) and the scoped
 acceptance recheck (0.5 h, 100k), which waits on tokens (236k left, halted).
+
+E078 merged at 617a239 (2026-11-14): every planned epic is in done/.
+Left: the scoped acceptance recheck (0.5 h, 100k); the run is halted on
+tokens (231k left), so it needs a new token budget to run.
 
 Not in this plan (proposals): none.
 Needs you:
