@@ -1,0 +1,5 @@
+# E077 followups (qa round 1)
+- The rewrite plan's state hash is install-wide (every brief/judge ledger row, vector and condensation count, every registry row): a run of another tree makes this tree's answer stale and it is worked out again after the run; `src/hrono/health/upgrade.py:211`; scope the ledger, vector and condensation parts to the tree's own sections and runs (as `_cached` scopes the ledger).
+- The checking card reloads the whole page every 3 s, losing scroll position on a long wait; `src/hrono/server/templates/base.html:2037`; fetch the card alone, or back off the interval.
+- dev's evidence `dev/evidence/E077/ui-checking-en` shows the first (job) design, with "upgrade-plan" as Last run; retake the checking shots on the keeper design.
+- po review: dev's flask copy (scratchpad `f/`) shows "287 sections move to their condensation's topic" of 290, about 21 calls; qa's bench copy gives main's 6 calls. Acceptance: on a flask copy that shows owed moves, replay one sync and check the moves it makes match the notice (else the notice overstates).

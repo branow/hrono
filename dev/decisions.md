@@ -303,3 +303,10 @@ What the PO decided for you, why, and how to undo it. Newest last.
   on the upgrade it announces breaks both. Cost: about 1.6 h, 190k, inside
   the plan and the 609k tokens left with acceptance. Undo: archive E077,
   restore the three backlog files from `archive/`.
+- D43 2026-11-14 (E077 review): accepted at aff15a8. Its three qa minors
+  (install-wide state hash recomputes after another tree's run, the
+  checking card reloads the page every 3 s, stale checking shots) stay in
+  `backlog/E077-followups.md`: none blocks a user and no epic is left in
+  their area. The plan's last step is acceptance, which also checks one
+  flask copy's owed-moves notice against a replayed sync. Undo: author an
+  epic from that backlog file.
