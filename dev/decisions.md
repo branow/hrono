@@ -242,3 +242,14 @@ What the PO decided for you, why, and how to undo it. Newest last.
   judged); a `TYPE_CHECKING` import removal is rare in a lint commit and
   costs one kept brief, not a lost change. Replaces: another round on
   E070. Undo: send E070 back with the gate line.
+- D37 2026-11-14 (E072 review): E072 merges at 69910f2; qa's round-1
+  and round-2 followups ride with E073 as t6 instead of a third round:
+  a quiet sync's estimate says 0 calls (not "about 60"), `sections=0`
+  prices no leaf, the CLI names `--sections N`, a metered lookups basis
+  says what it leaves out, the gate keeps `Optional`/`Final` annotation
+  names used, and three copy and docs fixes. The prune basis flip (a tree
+  column on `llm_calls`, a schema change) and repair's re-measure cost
+  stay in backlog. Why: O4's Done whens hold on real ledgers (webERP,
+  threads, streamlink step 18) and the range contains every real cost;
+  what is left is a misleading midpoint and rare gate cases, not a wrong
+  range. Replaces: another round on E072. Undo: send E072 back with t6.

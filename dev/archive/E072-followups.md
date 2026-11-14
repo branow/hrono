@@ -1,0 +1,14 @@
+# E072 followups (qa round 1)
+
+- `hrono tree estimate <built tree>` without `--sections` prints the API hint "as ?sections=N" (`src/hrono/server/trees.py:296`); the CLI should say `--sections N` (lesson E063: a CLI refusal names the CLI's own option).
+- A metered lookups build is priced as one-shot briefs (`src/hrono/onboarding/estimate.py` `_stage`, WRITTEN branch): lookup tool turns re-send the conversation and are not counted, so the billed range of a lookups tree is likely low; measure one metered lookups brief or say it in the basis.
+- On the served bench copy the worker's 30-day prune drops every job at start, so flask's estimate basis flips from "this tree's own ledger" to the shipped ratios between two requests (`src/hrono/onboarding/rates.py:_ledger`); a tree column on `llm_calls` would keep the tie.
+- Mechanical gate false yeses (pre-existing since E070): removing `from typing import Optional` while `def f(x: Optional[int])` stays, or `from typing import Final` while module-level `X: Final = 1` stays, is called mechanical though the module raises NameError at import without `from __future__ import annotations` (`src/hrono/summarize/mechanical.py:157,181`); count annotation names as used unless the module has the future import.
+- `GET /trees/{name}/estimate?sections=0` still counts one leaf brief at the low end ($0.04 on flask) (`src/hrono/onboarding/estimate.py` `_plan`, `max(found.sections, 1)`).
+- uk ledger basis drops the word brief: "({asks} виклику на тему" (`src/hrono/server/locales/uk/settings.json`, last entries); "({asks} виклику опису на тему".
+- docs/summarization.md:102 and docs/architecture.md (`update` bullet) have lines over 80 columns; docs/api.md "(400 without it)" reads as a default of 400 sections, say "refused with 400".
+- `snap-842d073.db` and `step-05.db` under ~/hrono-weberp and ~/hrono-incremental have -shm/-wal files dated 2026-11-14 (originals opened in place, lesson E068); the local `.hrono/e072/bench_sync.py` opens the bench db with a plain `sqlite3.connect`.
+- r2: the sync estimate for 0 new sections still says "about 60 model calls" on streamlink step 17 (its midpoint counts every leaf judged and briefed again), while a quiet sync now makes 0; `src/hrono/onboarding/estimate.py:313` `sync`; say the low end as the expected figure, or drop the midpoint for a sync.
+- r2: each repair pass re-measures every leaf (`monitor.refresh(... leaves(...))`, `src/hrono/cluster/repair.py:134`), a full monitor pass up to 5 times on a large tree; measure only the leaves the pass touched and their neighbours.
+
+Triage 2026-11-14 (po, D37): quiet-sync midpoint, sections=0 low end, `--sections` hint, metered lookups basis, Optional/Final gate, uk word, docs columns and api.md wording -> E073 t6. The prune basis flip and repair re-measure stay in backlog/E072-followups.md. The -shm/-wal files on originals are a process lesson for the retro, not product work.

@@ -91,6 +91,26 @@ Done when:
 Look at: src/hrono/server/ui/settings.py:251,870,
 src/hrono/registry/collections/sources.py:546, registry/collections/trees.py:225
 
+### 6 the E072 followups: a sync estimate says the likely cost; the gate keeps annotation names
+Change: `archive/E072-followups.md`.
+Done when:
+- [ ] on a served copy of streamlink step 17, `hrono tree estimate
+      streamlink --sections 0` and the Set up page give 0 calls as the
+      expected figure of a quiet sync (no "about 60"), and
+      `?sections=0` prices no leaf brief at the low end; `hrono tree
+      estimate <built tree>` without sections names `--sections N`, not
+      `?sections=N`
+- [ ] a metered lookups build's basis says lookup turns are not counted
+      in its price (or counts them, measured on one metered-shaped ledger)
+- [ ] removing `from typing import Optional` while `def f(x:
+      Optional[int])` stays, or `Final` while `X: Final = 1` stays, is
+      judged, not `mechanical`, unless the module has `from __future__
+      import annotations` (`summarize/mechanical.py:157,181`, tests that
+      fail on 69910f2's gate)
+- [ ] the uk ledger basis says "виклику опису на тему"; docs/summarization.md
+      and docs/architecture.md lines fit 80 columns; docs/api.md says
+      "refused with 400"
+
 ## Out of scope
 - New Runs page features.
 
@@ -101,3 +121,4 @@ src/hrono/registry/collections/sources.py:546, registry/collections/trees.py:225
 - 2026-11-13 po: ticket 5 added from the E067 qa followups (same dashboard settings area, after E067 merges).
 - 2026-11-14 po: t1 and t4 gain E074's sync outcome totals and uk stage words (D35).
 - 2026-11-14 po: t4 gains E070's 390 px run page followup (D36).
+- 2026-11-14 po: t6 from E072's qa followups (D37).
