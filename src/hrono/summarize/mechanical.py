@@ -102,11 +102,21 @@ def _plain(tree: ast.Module) -> str:
 
     A typing import goes only when nothing in the plain tree still names it:
     dropping ``from typing import cast`` while ``cast(...)`` is called is a
-    NameError, not a typing change. The first pass finds the names in use.
+    NameError, not a typing change; so is dropping ``TYPE_CHECKING`` while an
+    ``if TYPE_CHECKING:`` stays. The first pass finds the names in use.
     """
+    # the names an ``if`` test reads are in use too: the normal form drops an
+    # ``if TYPE_CHECKING:`` block, but removing the import of ``TYPE_CHECKING``
+    # while that block stays leaves a NameError
+    tests = [node.test for node in ast.walk(tree) if isinstance(node, ast.If)]
     used = {
         node.id
         for node in ast.walk(_Plain(None).visit(copy.deepcopy(tree)))
+        if isinstance(node, ast.Name)
+    } | {
+        node.id
+        for test in tests
+        for node in ast.walk(test)
         if isinstance(node, ast.Name)
     }
     return ast.dump(_Plain(used).visit(tree))

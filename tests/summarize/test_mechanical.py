@@ -500,6 +500,29 @@ def test_the_upgrade_records_files_for_a_brief_that_still_matches(
             "",
             True,
         ),
+        # the names an `if` test reads are in use: the block is dropped from
+        # the normal form, the import it needs is not
+        (
+            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+            "    import x\n",
+            "if TYPE_CHECKING:\n    import x\n",
+            "",
+            False,
+        ),
+        (
+            "import typing\n\nif typing.TYPE_CHECKING:\n    import x\n",
+            "if typing.TYPE_CHECKING:\n    import x\n",
+            "",
+            False,
+        ),
+        (
+            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+            "    import x\n",
+            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
+            "    import y\n",
+            "",
+            True,  # both still bind it; the block is typing only
+        ),
         (
             "def f(a):\n    return a\n",
             "def f(a: int, b: str = 'x') -> int:\n    return a\n",

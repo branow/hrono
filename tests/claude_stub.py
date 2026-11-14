@@ -49,6 +49,9 @@ for line in sys.stdin:
         }}
         with open(here / "calls.jsonl", "a") as calls:
             calls.write(json.dumps(call) + "\\n")
+        marker = plan.get("hang_on")
+        if marker and marker in message["message"]["content"]:
+            time.sleep(plan["hang"])
         if plan["result"] is not None:
             print(json.dumps(plan["result"]), flush=True)
         sys.stderr.write(plan["stderr"])
@@ -82,17 +85,28 @@ def stub_claude(
     exit: int = 0,
     stderr: str = "",
     sleep: float = 0.0,
+    hang_on: str | None = None,
+    hang: float = 60.0,
 ) -> Path:
     """Write (or re-plan) the stub ``claude`` in ``directory``; return it.
 
     ``answer`` is the result frame to emit, or None for a CLI that dies
-    without one.
+    without one. ``sleep`` delays every call before it reads its prompt;
+    ``hang_on`` makes only a call whose prompt holds that text wait ``hang``
+    seconds after reading it, so one topic of a run can be the stuck one.
     """
     directory.mkdir(parents=True, exist_ok=True)
     binary = directory / "claude"
     binary.write_text(f"#!{sys.executable}\n" + _SCRIPT.format(version=VERSION))
     binary.chmod(binary.stat().st_mode | stat.S_IEXEC)
-    plan = {"result": answer, "exit": exit, "stderr": stderr, "sleep": sleep}
+    plan = {
+        "result": answer,
+        "exit": exit,
+        "stderr": stderr,
+        "sleep": sleep,
+        "hang_on": hang_on,
+        "hang": hang,
+    }
     (directory / "claude.json").write_text(json.dumps(plan))
     return binary
 

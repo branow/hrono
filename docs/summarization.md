@@ -322,7 +322,9 @@ annotation in a class body (it is a field: its type decides what a
 dataclass or model accepts, and adding one to a plain attribute adds a
 field), drops `TYPE_CHECKING` blocks, imports of `typing` only while
 nothing still names them (removing `from typing import cast` while
-`cast(...)` is called is a NameError, so it is judged) and `from __future__
+`cast(...)` is called is a NameError, so it is judged; the names an `if`
+test reads count, so removing `from typing import TYPE_CHECKING` while an
+`if TYPE_CHECKING:` stays is judged too) and `from __future__
 import annotations`, compares each run of imports as a sorted set and collapses
 docstring whitespace. Other source code uses tree-sitter node types and leaf
 text with comment nodes skipped. A file whose trees are equal is

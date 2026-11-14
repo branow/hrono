@@ -34,7 +34,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import NamedTuple
 
 from hrono import pins
@@ -84,8 +84,16 @@ def brief(
     context: JobContext,
     *,
     client: Completion | None = None,
+    skip: Collection[int] = (),
+    left: list[int] | None = None,
 ) -> Mapping[str, object]:
-    """Write a brief per stale-or-missing bottom-level node, with provenance."""
+    """Write a brief per stale-or-missing bottom-level node, with provenance.
+
+    A call that timed out leaves its topic for the next run. A sync, which
+    briefs again after its brief stage for what repair left loose, passes
+    the topics that stage left as ``skip`` and collects them in ``left``,
+    so one stuck topic costs one timeout and not two.
+    """
     tree = job.tree or DEFAULT_TREE
     with context.database.connect() as conn:
         held = len(pins.pinned(conn, pins.BRIEF))
@@ -118,7 +126,7 @@ def brief(
                 only=briefs.scoped_node(job.scope),
             )
         ]
-    pending = [(n, i, s) for (n, i, s) in pending if i.texts]
+    pending = [(n, i, s) for (n, i, s) in pending if i.texts and n not in skip]
     if not pending:
         return {"briefed": 0, "skipped_pinned": held}
     found = lookup.Files({})
@@ -239,16 +247,21 @@ def brief(
             )
 
     proceed = pool.running(context, job)
-    briefed, left = pool.finished(
-        pool.mapped(
-            pending,
-            pool.leaving(call, proceed),
-            keep,
-            workers=pool.width(),
-            proceed=proceed,
-            named=lambda entry: f"topic {entry[0]}",
-        )
+    made = pool.mapped(
+        pending,
+        pool.leaving(call, proceed),
+        keep,
+        workers=pool.width(),
+        proceed=proceed,
+        named=lambda entry: f"topic {entry[0]}",
     )
+    briefed, count = pool.finished(made)
+    if left is not None:
+        left.extend(
+            entry[0]
+            for entry, one in zip(pending, made, strict=True)
+            if one is None
+        )
     # what a pin HELD is as much the run's outcome as what it wrote: an
     # operator who sees "briefed 0" needs to know whether there was nothing to
     # do or whether they froze it themselves.
@@ -256,8 +269,8 @@ def brief(
         "briefed": len(briefed),
         "skipped_pinned": held,
     }
-    if left:
-        outcome["topics_left"] = left
+    if count:
+        outcome["topics_left"] = count
     tokens = spend.counts(
         [
             (w.result.usage.input_tokens, w.result.usage.output_tokens)

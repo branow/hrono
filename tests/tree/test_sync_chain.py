@@ -18,6 +18,7 @@ from hrono.jobs.stages import StageFailed
 from hrono.llm.client import (
     CompletionRequest,
     CompletionResult,
+    Interrupted,
     LLMError,
     Usage,
 )
@@ -1148,3 +1149,38 @@ def test_removing_the_source_leaves_a_sync_to_repair_the_topics(
     with db.connect() as conn:
         assert conn.execute(leaves, (TREE,)).fetchone()[0] == 0
     assert outcome["tree"]["topics_removed"] > 0  # type: ignore[index]
+
+
+class Hangs(Judge):
+    """A brief call over the marked file times out; every other call answers."""
+
+    def __init__(self, marker: str) -> None:
+        super().__init__("major")
+        self.marker = marker
+        self.hung = 0
+
+    def complete(self, request: CompletionRequest) -> CompletionResult:
+        judging = "S " in request.content and " M " in request.content
+        condensing = "rewritten now" in request.content  # reads the file
+        if not (judging or condensing) and self.marker in request.content:
+            self.hung += 1
+            raise Interrupted("claude-code call timed out after 300 s")
+        return super().complete(request)
+
+
+def test_a_topic_left_to_a_timeout_is_not_asked_again_by_adopt(
+    built: tuple[Database, Path], tmp_path: Path
+) -> None:
+    db, origin = built
+    edit(origin, "f0.txt", "module 0 has been completely rewritten now\n")
+    edit(origin, "f3.txt", "module 3 has been completely rewritten now\n")
+    stuck = Hangs("f0.txt")
+
+    outcome = _run(db, tmp_path, stuck)
+
+    assert stuck.hung == 1  # one timeout in the sync, not one per stage
+    stages = {
+        s["op"]: s["result"] for s in outcome["stages"] if s["op"] == "brief"
+    }
+    assert stages["brief"]["topics_left"] == 1  # the run still says it
+    assert stages["brief"]["briefed"] >= 1  # the other topic was written

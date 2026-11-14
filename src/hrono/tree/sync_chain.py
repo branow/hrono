@@ -100,8 +100,17 @@ def sync(
             core_labeler=core_labeler,
         )
 
+    # the topics the brief stage left to a timeout: adopt must not ask again
+    left: list[int] = []
+
     def adopt() -> tuple[int, dict[str, object]]:
-        return _adopt(tree, context, encoder_for=encoder_for, client=client)
+        return _adopt(
+            tree,
+            context,
+            encoder_for=encoder_for,
+            client=client,
+            left=left,
+        )
 
     run = Stages(report=recorder(context.database, job.id))
     ingested = run.run(
@@ -142,7 +151,8 @@ def sync(
         lambda: propagate(_stage(tree, "propagate"), context, client=client),
     )
     run.run(
-        "brief", lambda: brief(_stage(tree, "brief"), context, client=client)
+        "brief",
+        lambda: brief(_stage(tree, "brief"), context, client=client, left=left),
     )
     reviewed = [
         run.run(
@@ -191,6 +201,7 @@ def _adopt(
     *,
     encoder_for: object | None,
     client: object | None,
+    left: list[int],
 ) -> tuple[int, dict[str, object]]:
     """Brief, attach and re-brief whatever this run left loose. ALWAYS.
 
@@ -207,8 +218,12 @@ def _adopt(
     unconditionally: `brief` and `brief_upper` skip
     everything whose signature is fresh, and `attach_orphans` returns before
     its embed when a level has no orphans, so a steady tree pays three reads.
+
+    A topic the brief stage left to a timeout (``left``) is not asked again:
+    it would cost the same timeout a second time in one sync, and its stage
+    already said it was left.
     """
-    brief(_stage(tree, "brief"), context, client=client)
+    brief(_stage(tree, "brief"), context, client=client, skip=left)
     attached = 0
     for level in _levels(context, tree, floor=0):
         attached += len(
