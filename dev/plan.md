@@ -82,6 +82,10 @@ Acceptance pass 2 (D45): every outcome holds; two gaps (Home's moving
 line overstates, a 0-section estimate's $1.00 high end) and webERP's
 "<$0.01–" price wording become E078: +1.25 h, +210k, inside the plan.
 
+E078 qa r1 ruled (D46): the moving line may wrap at 390; nothing back to
+dev. Left: E078 review and merge (about 0.1 h, 10k); the scoped
+acceptance recheck (0.5 h, 100k) waits on tokens (249k left, halted).
+
 Not in this plan (proposals): none.
 Needs you:
 - Q4 in questions.md (the run goes on with a).
