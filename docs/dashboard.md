@@ -237,9 +237,9 @@ source says "Deletes source <s>: N sections from trees <a, b>."; a source a
 tree lists is not deleted, the page names each such tree as a link to its
 settings and offers no button. On an existing tree's form the Name field
 renames it: the topics, runs, activity and health follow, and the page says
-what outside the server still uses the old name (`~/.hrono/agent.json`, export
-folders). The rest of the form is checked first, so a rename sent with an
-invalid field changes nothing. A taken name, a name that is not one or a
+what outside the server still uses the old name (the `agent.json` of the
+home, only when a project uses the tree, and export folders). The rest of the
+form is checked first, so a rename sent with an invalid field changes nothing. A taken name, a name that is not one or a
 running job shows as an error on the field, in the page's language.
 
 The sources table has a Trees column: each tree that lists the source, as a

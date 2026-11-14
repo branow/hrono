@@ -497,7 +497,7 @@
   ],
   "Not deleted: {name} is in use": "Не видалено: {name} використовується",
   "Renamed {old} to {new}. Still named {old} outside hrono: {where}.": "Перейменовано {old} на {new}. Поза hrono все ще називається {old}: {where}.",
-  "project entries in ~/.hrono/agent.json": "записи проєктів у ~/.hrono/agent.json",
+  "project entries in {path}": "записи проєктів у {path}",
   "export folders made under the old name": "папки експорту, створені під старою назвою",
   "A new name moves the topics, runs, activity and health with it. Nothing is rebuilt.": "Нова назва переносить теми, запуски, активність і стан дерева. Нічого не перебудовується.",
   "Showing {n} source that {tree} reads.|Showing {n} sources that {tree} reads.": [
@@ -523,7 +523,8 @@
   "{sections} sections counted from {files} files; calls and tokens per stage from a measured build of a tree with lookups (webERP; about {per_topic} sections a topic); the number of topics, and so of briefs, is the loosest part": "фрагментів: {sections}, з файлів: {files}; виклики й токени на кожному етапі оцінено за виміряною побудовою дерева з пошуком по інших темах (webERP; близько {per_topic} фрагментів на тему); найменш точна частина — кількість тем, а отже й описів",
   "{sections} sections counted from {files} files; calls and tokens per stage from measured builds of two repositories (requests and streamlink; about {per_topic} sections a topic); the number of topics, and so of briefs, is the loosest part": "фрагментів: {sections}, з файлів: {files}; виклики й токени на кожному етапі оцінено за виміряними побудовами двох репозиторіїв (requests і streamlink; близько {per_topic} фрагментів на тему); найменш точна частина — кількість тем, а отже й описів",
   "a tree called {name} already exists": "дерево з назвою {name} уже існує",
-  "not a name: it needs 1-200 characters, no spaces or /": "це не назва: потрібно від 1 до 200 символів, без пробілів і /",
+  "A tree name has no spaces or slashes": "Назва дерева не має пробілів і скісних рисок",
+  "A tree name is at most 200 characters": "Назва дерева — не довша за 200 символів",
   "a run is working on tree {tree}; wait for it or cancel it before you rename the tree": "на дереві {tree} працює запуск: дочекайтеся його або скасуйте, перш ніж перейменовувати дерево",
   "a run is working on tree {tree}; wait for it or cancel it before you remove the tree": "на дереві {tree} працює запуск: дочекайтеся його або скасуйте, перш ніж видаляти дерево",
   "Tree {trees} reads source {name}. Take the source out of that tree's sources, or delete the tree, first.|Trees {trees} read source {name}. Take the source out of their sources, or delete the trees, first.": [

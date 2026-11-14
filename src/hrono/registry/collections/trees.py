@@ -18,11 +18,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from pathlib import Path
 
 from pydantic import BaseModel, Field, TypeAdapter, field_validator
 from pydantic import ValidationError as PydanticError
 
 from hrono.errors import Conflict, DomainError, NotFound
+from hrono.profile.store import config_path
 from hrono.registry import store
 from hrono.registry.descriptor import (
     Descriptor,
@@ -220,10 +222,25 @@ def refuse_while_working(
 
 
 # What a rename leaves alone: files of the user, outside the server (D26).
-OUTSIDE = (
-    "project entries in ~/.hrono/agent.json",
-    "export folders made under the old name",
-)
+EXPORT_FOLDERS = "export folders made under the old name"
+
+
+def agent_file(old: str, home: Path | None = None) -> Path | None:
+    """The plugin's settings file of this machine's hrono home, only when one
+    of its projects names tree ``old``; hrono does not edit it."""
+    path = (home or config_path().parent) / "agent.json"
+    try:
+        projects = json.loads(path.read_text(encoding="utf-8"))["projects"]
+        named = any(p.get("tree") == old for p in projects.values())
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        return None
+    return path if named else None
+
+
+def outside(old: str, home: Path | None = None) -> list[str]:
+    """What still says ``old`` after a rename, in English (the API's answer)."""
+    path = agent_file(old, home)
+    return ([f"project entries in {path}"] if path else []) + [EXPORT_FOLDERS]
 
 
 def rename(conn: sqlite3.Connection, old: str, new: str) -> None:
@@ -239,9 +256,15 @@ def rename(conn: sqlite3.Connection, old: str, new: str) -> None:
     try:  # the dashboard's Name field reaches here unchecked
         new = TypeAdapter(RegistryName).validate_python(new)
     except PydanticError as exc:
+        long = exc.errors()[0]["type"] == "string_too_long"
         raise ValidationFailed(
-            f"not a name: {new!r} needs 1-200 characters, no spaces or /",
-            details={"reason": "not-a-name", "name": new},
+            "A tree name is at most 200 characters"
+            if long
+            else "A tree name has no spaces or slashes",
+            details={
+                "reason": "name-too-long" if long else "not-a-name",
+                "name": new,
+            },
         ) from exc
     if new == old:
         raise Conflict(f"tree {old} already has that name")

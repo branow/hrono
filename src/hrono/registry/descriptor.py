@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic_core import PydanticCustomError
 
 from hrono.crypto.cipher import Cipher
 from hrono.db.database import Database
@@ -36,16 +37,22 @@ class ValidationFailed(BadRequest):
 # which route it lands on. Declared once — five models with `name: str` let an
 # EMPTY name into the trees list, where it rendered as a switcher entry nobody
 # could select or delete.
+def _plain_name(name: str) -> str:
+    """Words for the refusal, not pydantic's pattern text."""
+    if not name or any(c.isspace() or c == "/" for c in name):
+        raise PydanticCustomError(
+            "registry_name", "A name has no spaces or slashes"
+        )
+    return name
+
+
 RegistryName = Annotated[
     str,
-    # No `min_length`: the pattern already requires one non-space character,
-    # so a minimum could not fail on its own — a constraint nobody can break
-    # is a constraint nobody is checking.
-    StringConstraints(
-        max_length=200,
-        strip_whitespace=True,
-        pattern=r"^[^\s/]+$",
-    ),
+    # No `min_length`: the check above already refuses an empty name, so a
+    # minimum could not fail on its own -- a constraint nobody can break is a
+    # constraint nobody is checking.
+    StringConstraints(max_length=200, strip_whitespace=True),
+    AfterValidator(_plain_name),
 ]
 
 

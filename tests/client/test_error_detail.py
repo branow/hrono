@@ -98,3 +98,30 @@ def test_the_rendered_message_carries_the_fields_through(tmp_path) -> None:  # t
     )
 
     assert "git.auth: Field required" in rendered
+
+
+def test_a_refused_field_prints_its_words_not_a_pattern() -> None:
+    from fastapi.testclient import TestClient  # noqa: F401  (real envelope)
+    from pydantic import TypeAdapter, ValidationError
+
+    from hrono.registry.descriptor import RegistryName
+
+    try:
+        TypeAdapter(RegistryName).validate_python("bad name!")
+    except ValidationError as exc:
+        errors = [
+            {"loc": ["body", "name"], "msg": e["msg"]} for e in exc.errors()
+        ]
+    answer = _detail(
+        _response(
+            {
+                "error": {
+                    "message": "invalid request",
+                    "details": {"errors": errors},
+                }
+            }
+        )
+    )
+
+    assert "body.name: A name has no spaces or slashes" in answer
+    assert "pattern" not in answer

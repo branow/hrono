@@ -569,8 +569,26 @@ def test_tree_config_rename_posts_and_names_what_it_leaves(
     assert result.exit_code == 0
     assert client.calls == [("POST", "/trees/smoke/rename", {"name": "trial"})]
     assert "Renamed smoke to trial." in result.stdout
-    assert "Still named smoke outside the server: agent.json; exports." in (
-        result.stdout
+    # the settings file is read on THIS machine, never taken from the server
+    assert "Still named smoke outside the server: exports." in result.stdout
+
+
+def test_rename_names_this_homes_settings_file_only_when_it_holds_the_tree(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HRONO_HOME", str(tmp_path))
+    reply = {"renamed": "smoke", "to": "trial", "outside": ["exports"]}
+    _patch(monkeypatch, "hrono.tree.commands", FakeClient(reply))
+
+    bare = runner.invoke(app, ["tree", "config", "rename", "smoke", "trial"])
+    (tmp_path / "agent.json").write_text(
+        json.dumps({"projects": {"/p": {"tree": "smoke"}}})
+    )
+    named = runner.invoke(app, ["tree", "config", "rename", "smoke", "trial"])
+
+    assert "agent.json" not in bare.stdout
+    assert f"project entries in {tmp_path / 'agent.json'}; exports." in (
+        named.stdout
     )
 
 

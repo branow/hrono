@@ -307,14 +307,59 @@ def test_a_tree_is_renamed_with_everything_it_owns(two_trees: Rig) -> None:
     assert briefs.stale_or_missing(two_trees.conn, "trial", *fresh) == stale
 
     assert said["renamed"] == "smoke" and said["to"] == "trial"
-    assert any("agent.json" in line for line in said["outside"])
-    assert any("export folders" in line for line in said["outside"])
+    assert said["outside"] == ["export folders made under the old name"]
     assert _rows(two_trees, "smoke") == dict.fromkeys(before, 0)
     assert _rows(two_trees, "trial") == before
     assert _rows(two_trees, "keep") == kept
     assert two_trees.call("GET", "/trees/smoke").status_code == 404
     config = two_trees.call("GET", "/trees/trial").json()
     assert config["name"] == "trial" and config["sources"] == ["b"]
+
+
+def test_the_settings_file_is_named_only_when_a_project_uses_the_tree(
+    two_trees: Rig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HRONO_HOME", str(home))
+    (home / "agent.json").write_text(
+        json.dumps({"projects": {"/p": {"tree": "keep"}}})
+    )
+    other = two_trees.call(
+        "POST", "/trees/smoke/rename", json={"name": "trial"}
+    ).json()
+    (home / "agent.json").write_text(
+        json.dumps({"projects": {"/p": {"tree": "trial"}}})
+    )
+    named = two_trees.call(
+        "POST", "/trees/trial/rename", json={"name": "again"}
+    ).json()
+
+    assert not any("agent.json" in line for line in other["outside"])
+    assert f"project entries in {home / 'agent.json'}" in named["outside"]
+
+
+def test_a_name_that_is_not_one_is_refused_in_words(two_trees: Rig) -> None:
+    spaced = two_trees.call(
+        "POST", "/trees/smoke/rename", json={"name": "bad name!"}
+    )
+    long = two_trees.call(
+        "POST", "/trees/smoke/rename", json={"name": "a" * 201}
+    )
+    written = two_trees.call(
+        "PUT", "/sources/bad%20one", json={"name": "bad one", "type": "git"}
+    )
+
+    assert spaced.status_code == 400
+    assert spaced.json()["error"]["message"] == (
+        "A tree name has no spaces or slashes"
+    )
+    assert long.json()["error"]["message"] == (
+        "A tree name is at most 200 characters"
+    )
+    # every collection's name field says it in words, not pydantic's pattern
+    assert "pattern" not in written.text
+    assert "A name has no spaces or slashes" in written.text
 
 
 def test_a_taken_name_or_a_job_in_flight_refuses_a_rename(

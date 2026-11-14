@@ -30,8 +30,7 @@ from hrono.llm.client import LLMError
 from hrono.onboarding import estimate as sized
 from hrono.recall import log as recall_log
 from hrono.recall.ask import ask
-from hrono.registry.collections.trees import OUTSIDE, is_known, rename
-from hrono.registry.descriptor import RegistryName
+from hrono.registry.collections.trees import is_known, outside, rename
 from hrono.server.auth import require_role
 from hrono.summarize import briefs, pool
 from hrono.summarize import store as condensations
@@ -51,7 +50,7 @@ class RecallRequest(BaseModel):
 
 
 class RenameRequest(BaseModel):
-    name: RegistryName
+    name: str
 
 
 @router.post("/trees/{name}/rename")
@@ -65,7 +64,7 @@ def rename_tree(
     """
     with request.app.state.db.write() as conn:
         rename(conn, name, body.name)
-    return {"renamed": name, "to": body.name, "outside": list(OUTSIDE)}
+    return {"renamed": name, "to": body.name, "outside": outside(name)}
 
 
 @router.post("/trees/{name}/maintain")

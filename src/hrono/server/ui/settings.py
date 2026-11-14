@@ -57,7 +57,7 @@ from hrono.errors import AppError, NotFound
 from hrono.jobs.worker import enqueue
 from hrono.registry import completeness, engine, impact, store
 from hrono.registry.collections import COLLECTIONS
-from hrono.registry.collections.trees import OUTSIDE
+from hrono.registry.collections.trees import EXPORT_FOLDERS, agent_file
 from hrono.registry.collections.trees import rename as rename_tree_data
 from hrono.registry.descriptor import Descriptor, Removal
 from hrono.registry.write import decrypt, unmask
@@ -335,7 +335,7 @@ async def item_from_the_page(
                 "Renamed {old} to {new}. Still named {old} outside hrono: {where}.",  # noqa: E501
                 old=renamed,
                 new=name,
-                where="; ".join(_(line) for line in OUTSIDE),
+                where="; ".join(_outside_said(renamed)),
             ),
         )
     return _settled(
@@ -349,6 +349,13 @@ async def item_from_the_page(
     )
 
 
+def _outside_said(old: str) -> list[str]:
+    """What a rename leaves under the old name, in the reader's language."""
+    path = agent_file(old)
+    named = [_("project entries in {path}", path=path)] if path else []
+    return [*named, _(EXPORT_FOLDERS)]
+
+
 def _rename_refusal(exc: AppError) -> dict[str, str]:
     """A refused rename as a field error in the reader's language."""
     found = exc.details or {}
@@ -356,7 +363,9 @@ def _rename_refusal(exc: AppError) -> dict[str, str]:
     if reason == "name-taken":
         said = _("a tree called {name} already exists", name=found["name"])
     elif reason == "not-a-name":
-        said = _("not a name: it needs 1-200 characters, no spaces or /")
+        said = _("A tree name has no spaces or slashes")
+    elif reason == "name-too-long":
+        said = _("A tree name is at most 200 characters")
     elif reason == "busy":
         said = _(
             "a run is working on tree {tree}; wait for it or cancel it before you rename the tree",  # noqa: E501

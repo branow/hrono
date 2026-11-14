@@ -806,8 +806,12 @@ def test_a_source_a_tree_reads_is_refused_on_the_page_with_the_tree_named(
 
 
 def test_the_name_field_of_a_tree_renames_it_with_its_data(
-    browser: Browser,
+    browser: Browser, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    (tmp_path / "agent.json").write_text(
+        json.dumps({"projects": {"/p": {"tree": "beta"}}})
+    )
+    monkeypatch.setenv("HRONO_HOME", str(tmp_path))
     browser.sign_in()
     browser.item("trees", **{"f.name": "beta", "f.sources": ["gh"]})
     _a_topic_in(browser, "beta")
@@ -822,7 +826,8 @@ def test_the_name_field_of_a_tree_renames_it_with_its_data(
     assert (
         "Renamed beta to gamma. Still named beta outside hrono" in answer.text
     )
-    assert "agent.json" in answer.text and "export folders" in answer.text
+    assert str(tmp_path / "agent.json") in answer.text
+    assert "export folders" in answer.text
     assert browser.stored("trees", "beta") is None
     assert browser.stored("trees", "gamma")["sources"] == ["gh"]  # type: ignore[index]
     assert (
@@ -908,7 +913,7 @@ def test_the_refusals_of_a_source_delete_and_a_rename_speak_ukrainian(
     )  # links to its settings
     assert "hrono tree config" not in page
     assert "дерево з назвою other уже існує" in taken.text
-    assert "це не назва" in spaced.text
+    assert "Назва дерева не має пробілів і скісних рисок" in spaced.text
     assert "на дереві beta працює запуск" in busy.text
     assert "name taken" not in taken.text + spaced.text + busy.text
 

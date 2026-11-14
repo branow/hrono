@@ -61,9 +61,14 @@ of history"}`; the real delete returns the same `note` for what went.
 carries its name in one transaction, with no model call, so nothing goes
 stale. It is refused (409) when the new name is taken or a job is waiting or
 running on the tree. The answer lists what still says the old name outside the
-server (`outside`): the project entries in `~/.hrono/agent.json` and export
-folders. hrono does not edit those. `hrono tree config rename` also names the
-current profile's `default_tree` when it holds the old name; that file is on the
+server (`outside`): the project entries in the `agent.json` of the server's
+home (`HRONO_HOME`, default `~/.hrono`), named only when a project there uses
+the old tree, and the export folders. hrono does not edit those. A name with a
+space or a slash is refused in words ("A tree name has no spaces or slashes"),
+and so is every other collection's name field. `hrono tree config rename`
+reads `agent.json` in the profile's own home instead, so a client on another
+machine is told about its own file, and also names the current profile's
+`default_tree` when it holds the old name; those files are on the
 client, so the server cannot change it.
 
 Writes are validated before they are stored: a source must be reachable with

@@ -29,6 +29,7 @@ import typer
 
 from hrono.client.http import RequestFailed, from_profile
 from hrono.jobs.commands import watch_job
+from hrono.registry.collections.trees import agent_file
 
 _WHY = {
     "escapes": "write outside",
@@ -405,8 +406,14 @@ def rename(
     """Rename a tree: its topics, history and settings follow, no model call."""
 
     said = from_profile().post(f"/trees/{old}/rename", {"name": new})
-    outside = said.get("outside", []) if isinstance(said, dict) else []
     typer.echo(f"Renamed {old} to {new}.")
+    # the plugin's settings file is on this machine, like the profile: name
+    # the one of THIS profile's home, and only when a project names the tree
+    server = said.get("outside", []) if isinstance(said, dict) else []
+    outside = [line for line in server if "agent.json" not in line]
+    mine = agent_file(old)
+    if mine is not None:
+        outside.insert(0, f"project entries in {mine}")
     typer.echo(
         f"Still named {old} outside the server: " + "; ".join(outside) + "."
     )
