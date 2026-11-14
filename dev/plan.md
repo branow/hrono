@@ -21,7 +21,7 @@ the sync rules nobody has changed before add a rework round where marked.
 | 9 | E075 | an upgrade's owed section moves are announced; the streamlink step 6/16 figures measure the right commits | O2, O4 asked | 3 | merged c128105 | spent |
 | 10 | E076 | rename CLI says words; Sources reads at 390; no SyntaxWarning; estimate CLI refuses -1, prints <$0.01; a reclaimed run's stage lines count once | O4, O6, O7 asked | 5 | merged 115b3e1 | spent |
 | 11 | E077 | Home announces an upgrade at once and whole; Sources path and uk Spent fit 390; a kept brief is not counted; the manual-split flake fixed | O4, O6, O7 asked | 4 | merged 44c80f6 | spent |
-| 12 | E078 | Home's moving line says "placed again", not "move"; a sub-cent price reads "up to"; a 0-section estimate is $0.00 | O4, O7 asked | 2 | 0.4 + 0.25 + 0.1 | 110k |
+| 12 | E078 | Home's moving line says "placed again", not "move"; a sub-cent price reads "up to"; a 0-section estimate is $0.00 | O4, O7 asked | 2 | accepted ddeea7e, merging | spent |
 Then: acceptance as a new user on copies of the flask, webERP and streamlink trees (about 1 h, 250k).
 Hours left: E078 0.75 h, 110k; scoped acceptance recheck 0.5 h, 100k.
 
@@ -85,6 +85,10 @@ line overstates, a 0-section estimate's $1.00 high end) and webERP's
 E078 qa r1 ruled (D46): the moving line may wrap at 390; nothing back to
 dev. Left: E078 review and merge (about 0.1 h, 10k); the scoped
 acceptance recheck (0.5 h, 100k) waits on tokens (249k left, halted).
+
+E078 accepted at ddeea7e (2026-11-14): its four qa minors stay in
+backlog/E078-followups.md. Left: its merge (0.1 h, 10k) and the scoped
+acceptance recheck (0.5 h, 100k), which waits on tokens (236k left, halted).
 
 Not in this plan (proposals): none.
 Needs you:
