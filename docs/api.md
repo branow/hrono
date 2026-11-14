@@ -219,7 +219,7 @@ module) are `maintain`, `sync-tree`, `sync`, `split`, `embed`, `cluster`,
 `build-tree`, `update`, `propagate`, `monitor`, `repair`, `settle` and `noop`.
 `repair` takes two scope keys beside `type`: `part` (`sections`: split,
 migrate, dissolve; `topics`: a topic changing parent; without it both run,
-sections first) and `dirty` (a list of topic ids a sync rewrote: only those,
+sections first; any other `part` fails the job with a named error) and `dirty` (a list of topic ids a sync rewrote: only those,
 and any edge attached by proximity after the topic rule, may change parent;
 anything but a list of numbers fails the job with a named error).
 `settle` also runs the insights reviews that are due when nothing drifted (see

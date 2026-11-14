@@ -1036,6 +1036,18 @@ def test_a_dirty_list_with_a_non_number_is_refused_by_name(
         )
 
 
+def test_a_part_that_is_not_a_part_is_refused_by_name(db: Database) -> None:
+    for part in ("topic", "", 1):
+        with pytest.raises(ClusterError, match=r"scope\.part"):
+            repair.repair(_repair_job({"part": part}), JobContext(db))
+
+
+def test_a_bad_dirty_list_is_refused_whatever_part_runs(db: Database) -> None:
+    for scope in ({"part": "sections", "dirty": ["x"]}, {"dirty": "x"}):
+        with pytest.raises(ClusterError, match=r"scope\.dirty"):
+            repair.repair(_repair_job(scope), JobContext(db))
+
+
 def test_an_edge_attached_after_the_switch_is_reviewed_and_moves(
     db: Database,
 ) -> None:

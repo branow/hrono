@@ -875,15 +875,15 @@ A copy of `snap-842d073` synced to `2d8fa77` in process, real embedder,
 fake text models (`harness/sync_replay.py`; main run through `PYTHONPATH`
 to a main checkout). Same copy, same models, one sync each.
 
-| | main (e488e35) | E071 (bcc4be2) |
+| | main (e488e35) | E071 (final head) |
 |---|---|---|
-| topics that changed parent | 78 | 31 |
+| topics that changed parent | 78 | 21 |
 | sections migrated | 10 | 10 |
-| brief calls (leaf + upper) | 152 + 15 = 167 | 145 + 14 = 159 |
-| judge calls | 153 | 177 |
+| brief calls (leaf + upper) | 152 + 15 = 167 | 145 + 12 = 157 |
+| judge calls | 102 | 118 |
 
-E071 changes 47 fewer parents. Briefs fall by 8: a topic that splits is
-briefed once. Judge calls rise by 24 (153 to 177). The cause: the section repair now runs
+E071 changes 57 fewer parents. Briefs fall by 10: a topic that splits is
+briefed once. Judge calls rise by 16 (102 to 118). The cause: the section repair now runs
 before propagate, so the leaves of the 10 migrated sections have a changed
 member set when the judge looks and are judged (2 calls each; the judge stops
 at a majority), where on main they were migrated after propagate and never
@@ -898,6 +898,29 @@ stored as attached by proximity unforced in place; `snap-842d073` has no
 `tree_batch` row, so migration 0056 now marks such a tree stored too):
 parents changed 21 (not 31), brief calls 145 + 12, judge calls 118 over 59
 topics. The 21 that still move are topics whose brief the sync rewrote. A
-stored tree synced at its own commit is not quiet on either
-branch (3 files re-diff every sync; backlog
-`sync-never-quiet-on-weberp-copy`).
+stored tree synced at its own commit was not quiet on either
+branch: 3 files re-diffed every sync, because a split leaves out a section of
+encoded data and the stored sections then never tile the file. E072 compares
+what a split keeps, so the repeat sync reports no changed file. See
+"a repeat sync" below.
+
+### A repeat sync (E072)
+
+A copy of `snap-842d073` synced six times in a row at its own commit, real
+embedder, fake text models (`harness/sync_replay.py --syncs 6`; the mirror's
+branch is pinned to the commit so each sync fetches it again).
+
+| sync | files changed | sections migrated | judge, brief, brief-upper, insights calls |
+|---|---|---|---|
+| 1 | 0 | 10 | 22, 25, 11, 5 |
+| 2 | 0 | 3 | 4, 4, 3, 2 |
+| 3 | 0 | 2 | 4, 4, 3, 2 |
+| 4 to 6 | 0 | 0 | none |
+
+No file is reported changed: the three that were (`sql/demo.sql`,
+`sql/mysql/upgrade2.9-2.9a.sql`, `companies/weberpdemo/reportwriter/labels.xml`)
+each hold a section of encoded data, which a split leaves out. The model calls
+of the first three syncs are not the source: a section that fits another
+topic better moves on each pass of the repair, and each move changes the member
+set of two topics. The moves come in waves (10, 3, 2) until none is left; the
+tree is quiet from the fourth sync.

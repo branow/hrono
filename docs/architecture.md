@@ -255,8 +255,9 @@ Updates never re-run the build pipeline. Full rules:
   is load-bearing, so it is one op. A sync over an unchanged
   source moves nothing and makes no model call, on a tree built by this version
   or by an older one after its first sync.
-- **`update`** (`tree/update.py`) syncs, diffs files by content hash, re-splits
-  only changed files, condenses then embeds only new bytes, and places changed
+- **`update`** (`tree/update.py`) syncs, diffs files by content hash (a file
+  holding a dropped encoded section is compared by what a split keeps, so it
+  is not changed on every sync), re-splits only changed files, condenses then embeds only new bytes, and places changed
   sections by their condensation's vector, as a build clusters, against the
   pre-batch centroids. Untouched sections never move.
   Sections too novel for any topic are parked for the rest of the run; at its

@@ -74,6 +74,11 @@ def repair(
     """
     tree = job.tree or DEFAULT_TREE
     part = job.scope.get("part")
+    if part not in (None, SECTIONS, TOPICS):
+        raise ClusterError(
+            f"scope.part must be {SECTIONS!r} or {TOPICS!r}, not {part!r}"
+        )
+    dirty = _dirty_ids(job.scope.get("dirty"))  # refused whole, whatever part
     done = {
         "dissolved": 0,
         "split": 0,
@@ -89,13 +94,7 @@ def repair(
             _repair_sections(conn, tree, model, done, core_labeler)
         if part != SECTIONS:
             monitor.measure_upper_levels(conn, tree, model)
-            dirty = job.scope.get("dirty")
-            done["reparented"] = _repair_upper_levels(
-                conn,
-                tree,
-                model,
-                _dirty_ids(dirty),
-            )
+            done["reparented"] = _repair_upper_levels(conn, tree, model, dirty)
         done["removed"] = _drop_childless(conn, tree)
     return done
 

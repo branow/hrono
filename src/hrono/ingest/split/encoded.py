@@ -21,12 +21,14 @@ import re
 RUN = 400
 SHARE = 0.5
 
-_RUN = re.compile(rb"\S{%d,}" % RUN)
+RUN_PATTERN = re.compile(rb"\S{%d,}" % RUN)
 
 
 def encoded(body: bytes) -> bool:
     """True when ``body`` is mostly long whitespace-free runs."""
     if not body:
         return False
-    covered = sum(match.end() - match.start() for match in _RUN.finditer(body))
+    covered = sum(
+        match.end() - match.start() for match in RUN_PATTERN.finditer(body)
+    )
     return covered > SHARE * len(body)

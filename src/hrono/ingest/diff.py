@@ -24,6 +24,9 @@ from pathlib import Path
 
 from hrono.ingest.identity import content_hash
 from hrono.ingest.readers import Reader
+from hrono.ingest.split import structure
+from hrono.ingest.split.encoded import RUN_PATTERN
+from hrono.ingest.split_op import sections_of
 from hrono.ingest.store import get_content
 
 
@@ -114,7 +117,39 @@ def diff(
     config: dict[str, object],
     cache: Path,
 ) -> tuple[Change, ...]:
-    """Classify the source's diff from its stored version to its units now."""
-    return classify(
-        stored_files(conn, source), current_files(reader, config, cache)
+    """Classify the source's diff from its stored version to its units now.
+
+    A split leaves out a section that is encoded data, so a file that holds
+    one is stored as less than its bytes and its hash never equals the
+    file's: it would read as changed on every sync, and a file that is all
+    encoded data as new. Such a file is compared by what a split would keep.
+    """
+    old = stored_files(conn, source)
+    return tuple(
+        change
+        for change in classify(old, current_files(reader, config, cache))
+        if not _same_kept(change, old, reader, config, cache)
     )
+
+
+def _same_kept(
+    change: Change,
+    old: Mapping[str, str],
+    reader: Reader,
+    config: dict[str, object],
+    cache: Path,
+) -> bool:
+    """True when a split of the file now keeps exactly what is stored."""
+    if change.status not in ("new", "changed"):
+        return False
+    body = reader.unit(config, cache, change.path).body
+    if not RUN_PATTERN.search(body):  # no run long enough to be left out
+        return False
+    kept = b"".join(
+        body[section.start : section.end]
+        for section in sections_of(
+            structure(Path(change.path), body), change.path, body
+        )
+    )
+    stored = old.get(change.path)
+    return not kept if stored is None else stored == content_hash(kept)

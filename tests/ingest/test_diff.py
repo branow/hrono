@@ -15,7 +15,8 @@ from hrono.ingest.diff import (
     stored_files,
 )
 from hrono.ingest.identity import Address, content_hash
-from hrono.ingest.readers import READERS
+from hrono.ingest.readers import READERS, Unit
+from hrono.ingest.split_op import store_unit
 
 
 def test_new_changed_deleted_unchanged() -> None:
@@ -126,3 +127,47 @@ def test_current_files_honours_a_whitelist(cache: Path) -> None:
 
     assert set(files) == {"pkg/c.py"}
     assert files["pkg/c.py"] == content_hash(b"gamma bytes\n")
+
+
+def _blob() -> bytes:
+    return (b"QUJD" * 5000) + b"\n"  # a base64-looking run, no whitespace
+
+
+def _kept_less_than_file(db: Database, body: bytes) -> None:
+
+    with db.write() as conn:
+        store_unit(conn, Unit("page.txt", body), "repo", "git", "ex/repo", "v1")
+    with db.connect() as conn:
+        assert stored_files(conn, "repo")["page.txt"] != content_hash(body)
+
+
+def test_a_file_with_an_encoded_section_is_quiet_until_it_changes(
+    db: Database, tmp_path: Path
+) -> None:
+    # a split leaves the encoded section out, so the stored sections never
+    # tile the file; the diff compares what a split keeps, not the raw bytes
+    prose = b"A paragraph of prose that a person wrote.\n\n" * 40
+    body = prose + _blob() + prose
+    _kept_less_than_file(db, body)
+    root = tmp_path / "cache"
+    root.mkdir()
+    (root / "page.txt").write_bytes(body)
+    git = READERS["git"]
+    with db.connect() as conn:
+        assert diff(conn, "repo", git, {}, root) == ()
+        (root / "page.txt").write_bytes(prose + _blob() + prose + b"more\n")
+        assert diff(conn, "repo", git, {}, root) == (
+            Change("page.txt", "changed"),
+        )
+
+
+def test_a_file_of_only_encoded_data_is_never_new(
+    db: Database, tmp_path: Path
+) -> None:
+    root = tmp_path / "cache"
+    root.mkdir()
+    (root / "labels.xml").write_bytes(_blob())
+    (root / "other.txt").write_bytes(b"plain words\n")
+    with db.connect() as conn:
+        changes = diff(conn, "repo", READERS["git"], {}, root)
+    assert [c.path for c in changes] == ["other.txt"]

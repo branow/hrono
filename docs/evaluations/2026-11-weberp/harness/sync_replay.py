@@ -20,6 +20,12 @@ companies/weberpdemo/reportwriter/labels.xml) differ on every sync whatever
 the commit, so a sync is never quiet; ``--exclude`` them, and sync the copy
 once, to get a tree that is (the first run removes their sections).
 
+The mirror's branch (the one its HEAD names) is moved to COMMIT, so a
+repeat sync fetches COMMIT again, not the original tip.
+
+``--syncs 3`` repeats the sync on the same copy: after the first, a sync at
+the commit the tree is at reports no changed file and makes no model call.
+
 Run it with the snapshot's own commit
 (842d073) for "a stored tree synced with no source change", and with 2d8fa77
 for the webERP t2 sync.
@@ -77,6 +83,41 @@ def parents(db: Database) -> dict[int, int]:
         }
 
 
+def one(db: Database, work: Path, commit: str) -> dict[str, object]:
+    """One sync of the copy, every text model a fake."""
+    before = parents(db)
+    fake = Fake()
+    job = Job(
+        id="replay",
+        parent_id=None,
+        tree=TREE,
+        op="sync-tree",
+        scope={},
+        status="running",
+        error=None,
+        created_at="t",
+        updated_at="t",
+    )
+    outcome = sync(
+        job, JobContext(db, None, cache_root(work / "hrono.db")), client=fake
+    )
+    after = parents(db)
+    moved = [c for c in before if c in after and before[c] != after[c]]
+    return {
+        "commit": commit,
+        "calls": dict(fake.calls),
+        "parents_changed": len(moved),
+        "moved_children": moved,
+        "repaired": outcome["repaired"],
+        "adopted": outcome["adopted"],
+        "topics_judged": outcome["judged"],
+        "changed": outcome["changed"],
+        "stages": [
+            [s["op"], round(s["seconds"], 1)] for s in outcome["stages"]
+        ],
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("work", type=Path)
@@ -97,6 +138,12 @@ def main() -> None:
         default=[],
         help="a glob added to the source's exclude filter (repeatable)",
     )
+    ap.add_argument(
+        "--syncs",
+        type=int,
+        default=1,
+        help="sync this many times in a row; prints one result per sync",
+    )
     args = ap.parse_args()
     work: Path = args.work.resolve()
     work.mkdir(parents=True)
@@ -109,7 +156,6 @@ def main() -> None:
             "--git-dir",
             str(mirror),
             "update-ref",
-            "--no-deref",
             "HEAD",
             args.commit,
         ],
@@ -127,42 +173,8 @@ def main() -> None:
             "UPDATE registry SET config = ? WHERE collection = 'sources'",
             (json.dumps(config),),
         )
-    before = parents(db)
-    fake = Fake()
-    job = Job(
-        id="replay",
-        parent_id=None,
-        tree=TREE,
-        op="sync-tree",
-        scope={},
-        status="running",
-        error=None,
-        created_at="t",
-        updated_at="t",
-    )
-    outcome = sync(
-        job, JobContext(db, None, cache_root(work / "hrono.db")), client=fake
-    )
-    after = parents(db)
-    moved = [c for c in before if c in after and before[c] != after[c]]
-    print(
-        json.dumps(
-            {
-                "commit": args.commit,
-                "calls": dict(fake.calls),
-                "parents_changed": len(moved),
-                "moved_children": moved,
-                "repaired": outcome["repaired"],
-                "adopted": outcome["adopted"],
-                "topics_judged": outcome["judged"],
-                "changed": outcome["changed"],
-                "stages": [
-                    [s["op"], round(s["seconds"], 1)] for s in outcome["stages"]
-                ],
-            },
-            indent=1,
-        )
-    )
+    runs = [one(db, work, args.commit) for _ in range(args.syncs)]
+    print(json.dumps(runs[0] if args.syncs == 1 else runs, indent=1))
     db.close()
 
 
