@@ -35,6 +35,8 @@ from hrono.errors import Conflict
 # - content-addressed caches (contents, embeddings, condensations), which a
 #   revert leaves in place so syncing again reuses them; they are keyed by
 #   content, so a row nothing points at is harmless;
+# - what is worked out from tree state and kept (``tree_upgrade``), which a
+#   revert leaves: its state no longer matches, so it is worked out again;
 # - the full-text index, a virtual table, rebuilt for the passages a revert
 #   touches (``_reindex``).
 UNJOURNALED = frozenset(
@@ -52,6 +54,7 @@ UNJOURNALED = frozenset(
         "embeddings",
         "condensations",
         "condense_refusals",
+        "tree_upgrade",
     }
 )
 _PREFIX = "journal_"

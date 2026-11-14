@@ -8,29 +8,39 @@ facts that sync reads (the prompt and model it will write with, the vectors it
 will place by) and counts the briefs it will write again, so the Home page and
 Health can say so, and what it costs, before the button is pressed.
 
-It is live, a few queries over the briefs, because the stored health report
-only exists after a sync has run and this question is asked before one.
+The answer takes seconds on a big tree (the section pass runs on copies), so
+the worker works it out, when the server starts and when a tree changes, and
+keeps it in ``tree_upgrade`` under a hash of what it was worked out from
+(``fingerprint``). The pages read that copy and say "checking" until it is
+there; they never work it out themselves.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 
 from hrono import pins
 from hrono.cluster import monitor, repair
 from hrono.cluster import store as cluster_store
 from hrono.cluster.blend import condense_model
 from hrono.cluster.repair import MAX_CAP
+from hrono.db.database import Database
 from hrono.embed.model import resolve_embedding_model
 from hrono.errors import AppError, DomainError
 from hrono.ingest.identity import content_hash
+from hrono.jobs.model import Job
+from hrono.jobs.ops import OPS, JobContext
+from hrono.jobs.worker import enqueue
 from hrono.llm.client import LLMError
-from hrono.onboarding.estimate import provider_of, upstream_of
+from hrono.onboarding.estimate import insights_stage, provider_of, upstream_of
 from hrono.registry import impact
 from hrono.registry.collections.trees import looks_up
-from hrono.summarize import lookup
+from hrono.summarize import insights, lookup
 from hrono.summarize.resolve import (
     model_fingerprint,
     resolve_prompt,
@@ -49,10 +59,14 @@ SPLIT_INTO = 2
 # to three times (25 calls for 11 topics there, fake text that failed its check)
 JUDGE_LEAST, JUDGE_MOST = 2, 3
 BRIEF_TRIES = 3
+# a pass reviews a topic, then writes the findings into its brief
+INSIGHTS_CALLS = 2
 # a verdict is one word (propagate._JUDGE_MAX_TOKENS)
 JUDGE_OUT = 16
-# what each stored tree's moves cost to decide, kept until the tree changes
-_OWED: dict[tuple[str, str], tuple[tuple[object, ...], repair.Owed]] = {}
+OP = "upgrade-plan"
+# Part of the state a kept answer is worked out from: raise it when ``plan``
+# counts something it did not, so a stored answer from before is not shown.
+RULES = 1
 
 
 @dataclass(frozen=True)
@@ -92,6 +106,7 @@ def plan(conn: sqlite3.Connection, tree: str) -> Plan:
     moving = moving_sections(conn, tree)
     leaves = sum(1 for one in older if one.level == 0)
     upper = len(older) - leaves
+    above: set[int] = set()
     if moving:
         split, above = _splits(conn, tree)
         # a topic that splits is briefed as its halves, never as itself:
@@ -109,7 +124,10 @@ def plan(conn: sqlite3.Connection, tree: str) -> Plan:
         owed = _owed(conn, tree)
         if owed is not None and owed.sections:
             return _owed_plan(conn, tree, owed)
-    return _priced(conn, tree, older, moving, leaves, upper)
+    # the briefs the sync writes again, for the passes that may follow them
+    rewritten = {one.node_id for one in older} | above
+    rewritten |= _ancestors(conn, rewritten)
+    return _priced(conn, tree, older, moving, leaves, upper, rewritten)
 
 
 def _owed(conn: sqlite3.Connection, tree: str) -> repair.Owed | None:
@@ -119,7 +137,7 @@ def _owed(conn: sqlite3.Connection, tree: str) -> repair.Owed | None:
     (misfits no sync has measured, or measured before the code changed), and
     the first sync moves them and judges, briefs and reviews the topics they
     touch. Decided by the sync's own pass on copies (``repair.owed_moves``), no
-    model call; kept per tree until its members, rates or baseline change.
+    model call.
     """
     try:
         resolve_text_model(conn, {}, "judge")
@@ -128,33 +146,75 @@ def _owed(conn: sqlite3.Connection, tree: str) -> repair.Owed | None:
         return None  # nothing could be written, so nothing is owed
     baseline = monitor.baseline(conn, tree)
     measure = baseline is None or not monitor.in_topic_space(conn, tree)
-    key = (_database(conn), tree)
-    state = (model, measure, *_state(conn, tree))
-    kept = _OWED.get(key)
-    if kept is not None and kept[0] == state:
-        return kept[1]
-    found = repair.owed_moves(conn, tree, model, measure=measure)
-    _OWED[key] = (state, found)
-    return found
+    return repair.owed_moves(conn, tree, model, measure=measure)
 
 
-def _database(conn: sqlite3.Connection) -> str:
-    return str(conn.execute("PRAGMA database_list").fetchone()[2] or id(conn))
+def fingerprint(conn: sqlite3.Connection, tree: str) -> str:
+    """A hash of what ``plan`` reads, from a few cheap aggregates.
 
-
-def _state(conn: sqlite3.Connection, tree: str) -> tuple[object, ...]:
-    """What the decision reads, as a few cheap numbers."""
-    held = conn.execute(
+    The members, misfit rates and briefs of the tree, its batch and baseline
+    row, its pins, every registry row (prompts, models, prices, the tree's own
+    settings), and how many vectors, condensations and brief or judge calls
+    exist. A sync, an edit, a pin or a settings change moves one of them.
+    """
+    one = conn.execute
+    held = one(
         "SELECT COUNT(*) AS n, TOTAL(m.node_id * 100003 + m.section_id) AS h "
         "FROM node_members m JOIN nodes n ON n.id = m.node_id "
         "WHERE n.tree = ?",
         (tree,),
     ).fetchone()
-    rated = conn.execute(
-        "SELECT COUNT(*) AS n, TOTAL(misfits) AS m FROM misfit WHERE tree = ?",
-        (tree,),
-    ).fetchone()
-    return (held["n"], held["h"], rated["n"], rated["m"])
+    parts: list[object] = [
+        RULES,
+        tuple(held),
+        tuple(
+            one(
+                "SELECT COUNT(*), TOTAL(misfits) FROM misfit WHERE tree = ?",
+                (tree,),
+            ).fetchone()
+        ),
+        tuple(
+            tuple(row)
+            for row in one(
+                "SELECT n.id, n.level, b.prompt_hash, b.model_name, "
+                "b.model_fingerprint, b.input_tokens, b.output_tokens "
+                "FROM nodes n LEFT JOIN briefs b ON b.node_id = n.id "
+                "WHERE n.tree = ? ORDER BY n.id",
+                (tree,),
+            )
+        ),
+        tuple(
+            one(
+                "SELECT batch, drift, baseline, topic_space FROM tree_batch "
+                "WHERE tree = ?",
+                (tree,),
+            ).fetchone()
+            or ()
+        ),
+        tuple(
+            tuple(row)
+            for row in one(
+                "SELECT kind, target_id, anchor_id FROM pins ORDER BY 1, 2"
+            )
+        ),
+        tuple(
+            tuple(row)
+            for row in one(
+                "SELECT collection, name, content_hash, updated_at, "
+                "is_default FROM registry ORDER BY 1, 2"
+            )
+        ),
+        tuple(one("SELECT COUNT(*) FROM embeddings").fetchone()),
+        tuple(one("SELECT COUNT(*) FROM condensations").fetchone()),
+        # the price reads the ledger of the stages it prices, not asks
+        tuple(
+            one(
+                "SELECT COUNT(*), MAX(rowid) FROM llm_calls "
+                "WHERE role IN ('brief', 'brief-upper', 'judge')"
+            ).fetchone()
+        ),
+    ]
+    return hashlib.sha256(repr(parts).encode()).hexdigest()
 
 
 def _migrating(conn: sqlite3.Connection, tree: str, counted: set[int]) -> int:
@@ -266,12 +326,14 @@ def _priced(
     moving: int,
     leaves: int,
     upper: int,
+    rewritten: set[int],
 ) -> Plan:
     """Tokens from what briefs here measured, money from the price table."""
+    reviews = _reviews(conn, tree, rewritten)
     tokens, usd, billing = _cost(
-        conn, tree, {"brief": leaves, "brief-upper": upper}
+        conn, tree, {"brief": leaves, "brief-upper": upper}, reviews
     )
-    return Plan(older, moving, leaves + upper, tokens, usd, billing)
+    return Plan(older, moving, leaves + upper + reviews, tokens, usd, billing)
 
 
 def _owed_plan(conn: sqlite3.Connection, tree: str, owed: repair.Owed) -> Plan:
@@ -283,12 +345,13 @@ def _owed_plan(conn: sqlite3.Connection, tree: str, owed: repair.Owed) -> Plan:
         "brief": BRIEF_TRIES * touched,
         "brief-upper": BRIEF_TRIES * len(above),
     }
+    reviews = _reviews(conn, tree, set(owed.topics) | above)
     _, usd_low, _ = _cost(conn, tree, {"judge": JUDGE_LEAST * touched})
-    tokens, usd, billing = _cost(conn, tree, most)
+    tokens, usd, billing = _cost(conn, tree, most, reviews)
     return Plan(
         (),
         0,
-        sum(most.values()),
+        sum(most.values()) + reviews,
         tokens,
         usd,
         billing,
@@ -298,10 +361,22 @@ def _owed_plan(conn: sqlite3.Connection, tree: str, owed: repair.Owed) -> Plan:
     )
 
 
+def _reviews(conn: sqlite3.Connection, tree: str, rewritten: set[int]) -> int:
+    """The insights calls the briefs written again can start, at most: a pass
+    for every topic the sync's own rule would review, each a review and a
+    call that writes its findings in."""
+    passes = insights.after_rewrite(conn, tree, rewritten)
+    return INSIGHTS_CALLS * len(passes)
+
+
 def _cost(
-    conn: sqlite3.Connection, tree: str, calls: dict[str, int]
+    conn: sqlite3.Connection,
+    tree: str,
+    calls: dict[str, int],
+    reviews: int = 0,
 ) -> tuple[dict[str, int] | None, float | None, str]:
-    """Tokens, money and who bills them, for ``calls`` by role."""
+    """Tokens, money and who bills them, for ``calls`` by role, and
+    ``reviews`` insights calls priced as a build prices them."""
     tokens: dict[str, int] | None = {"input": 0, "output": 0}
     usd: float | None = 0.0
     billing = ""
@@ -325,6 +400,18 @@ def _cost(
             read, wrote = _cached(conn, tree, role, count)
             usd += price.cost(made["input"], made["output"], read, wrote)
             billing = _billing(billing, provider_of(conn, model))
+    stage = insights_stage(conn, tree, reviews) if reviews else None
+    if stage is not None:
+        if tokens is not None:
+            tokens = {
+                "input": tokens["input"] + stage.input,
+                "output": tokens["output"] + stage.output,
+            }
+        if stage.usd is None or usd is None:
+            usd = None
+        else:
+            usd += stage.usd
+            billing = _billing(billing, stage.provider)
     return tokens, usd, billing if usd else ""
 
 
@@ -383,3 +470,89 @@ def _levels(conn: sqlite3.Connection, tree: str) -> list[int]:
             (tree,),
         )
     ]
+
+
+def _dump(made: Plan) -> str:
+    return json.dumps(asdict(made))
+
+
+def _load(text: str) -> Plan:
+    data = json.loads(text)
+    data["older"] = tuple(Older(**one) for one in data["older"])
+    return Plan(**data)
+
+
+def stored(conn: sqlite3.Connection, tree: str) -> Plan | None:
+    """The kept answer for ``tree``, or None when there is none for its state.
+
+    None is "not worked out yet", which is not the same as an empty plan
+    (nothing to rewrite).
+    """
+    row = conn.execute(
+        "SELECT state, plan FROM tree_upgrade WHERE tree = ?", (tree,)
+    ).fetchone()
+    if row is None or row["state"] != fingerprint(conn, tree):
+        return None
+    return _load(row["plan"])
+
+
+def refresh(database: Database, tree: str) -> Plan:
+    """Work the answer out and keep it. Reads on a connection that never takes
+    the write lock, so a sync writing beside it is not held up."""
+    with database.connect() as conn:
+        # the state before, so a change made while this runs leaves an answer
+        # that does not match and is worked out again
+        state = fingerprint(conn, tree)
+        made = plan(conn, tree)
+    with database.write() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO tree_upgrade (tree, state, plan, "
+            "computed_at) VALUES (?, ?, ?, ?)",
+            (
+                tree,
+                state,
+                _dump(made),
+                datetime.now(UTC).isoformat(timespec="seconds"),
+            ),
+        )
+    return made
+
+
+def pending(conn: sqlite3.Connection, tree: str) -> str:
+    """The id of an upgrade-plan run for ``tree`` waiting or working, or ""."""
+    row = conn.execute(
+        "SELECT id FROM jobs WHERE op = ? AND tree = ? "
+        "AND status IN ('pending', 'running') ORDER BY created_at DESC LIMIT 1",
+        (OP, tree),
+    ).fetchone()
+    return str(row["id"]) if row else ""
+
+
+def ensure(database: Database, tree: str) -> str:
+    """Make sure the answer for ``tree``'s state is being worked out, or is
+    kept. Returns the id of the run working on it, "" when it is kept."""
+    with database.connect() as conn:
+        if stored(conn, tree) is not None:
+            return ""
+        running = pending(conn, tree)
+    return running or enqueue(database, OP, {}, tree=tree)
+
+
+def ensure_all(database: Database) -> None:
+    """``ensure`` for every tree with topics; the server calls it on start."""
+    with database.connect() as conn:
+        trees = [
+            str(row[0])
+            for row in conn.execute("SELECT DISTINCT tree FROM nodes")
+        ]
+    for tree in trees:
+        ensure(database, tree)
+
+
+def work(job: Job, context: JobContext) -> Mapping[str, int]:
+    """The ``upgrade-plan`` op."""
+    made = refresh(context.database, str(job.tree))
+    return {"older": len(made.older), "owed": made.owed, "calls": made.calls}
+
+
+OPS[OP] = work

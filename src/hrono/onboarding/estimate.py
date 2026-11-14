@@ -403,6 +403,19 @@ def _said(
     return said
 
 
+def insights_stage(
+    conn: sqlite3.Connection, tree: str, calls: int
+) -> Stage | None:
+    """What ``calls`` insights calls cost, priced as a build prices them: from
+    the tree's own ledger when it has one. None when no model has the role."""
+    try:
+        return _stage(
+            conn, "insights", _Work(calls, 0), 1, _shapes(conn, tree).shapes[1]
+        )
+    except LLMError:
+        return None
+
+
 def _insights_on(conn: sqlite3.Connection, tree: str | None) -> bool:
     row = None if tree is None else store.get(conn, "trees", tree)
     return bool(row is not None and json.loads(row["config"]).get("insights"))

@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from hrono import edits, naming
 from hrono.cluster.recipe import MIN_POINTS
+from hrono.db.database import Database
 from hrono.errors import AppError, DomainError
 from hrono.health import attention, report, triage, upgrade
 from hrono.jobs.worker import enqueue
@@ -41,9 +42,14 @@ from hrono.server.ui.nodes import refusal
 def rewrite(conn: sqlite3.Connection, tree: str) -> dict[str, object] | None:
     """What the next sync would rewrite, for Home and Health; None for nothing.
 
-    Live, not from the stored report: it is asked before any sync has run.
+    Read from the answer the worker kept (``upgrade.stored``), never worked
+    out here: that takes seconds on a big tree. Without one for the tree's
+    state it says "checking" and names the run working on it ("" when none is
+    yet: ``queue`` starts one).
     """
-    made = upgrade.plan(conn, tree)
+    made = upgrade.stored(conn, tree)
+    if made is None:
+        return {"checking": True, "job": upgrade.pending(conn, tree)}
     if not made:
         return None
     shown = made.older[: attention.SHOWN]
@@ -70,6 +76,14 @@ def rewrite(conn: sqlite3.Connection, tree: str) -> dict[str, object] | None:
     }
 
 
+def queue(
+    database: Database, tree: str, coming: dict[str, object] | None
+) -> None:
+    """Start the run that works the answer out, when none is on its way."""
+    if coming and coming.get("checking") and not coming["job"]:
+        coming["job"] = upgrade.ensure(database, tree)
+
+
 @router.get("/ui/trees/{tree}/triage", response_class=HTMLResponse)
 def triage_page(tree: str, request: Request, user: Reader) -> Response:
     """What is wrong with this tree, counted, and each kind listed.
@@ -82,7 +96,8 @@ def triage_page(tree: str, request: Request, user: Reader) -> Response:
         kept = report.load(conn, tree)
         checking = _checking(conn, tree)
         coming = rewrite(conn, tree)
-    owed = coming["owed"] if coming else 0
+    queue(request.app.state.db, tree, coming)
+    owed = int(coming.get("owed", 0)) if coming else 0
     items = tuple(shown(item, owed) for item in kept.items) if kept else ()
     context = {
         "checked_at": clock(kept.checked_at) if kept is not None else "",

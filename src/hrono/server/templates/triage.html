@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_parts.html" import rewrite_says with context %}
+{% from "_parts.html" import rewrite_says, follow with context %}
 {% macro picker(section, near, topics) %}
 <select name="to_node" aria-label="{{ _("topic for {section}", section=section) }}">
   {% for id, name in topics %}<option value="{{ id }}"{% if id == near %} selected{% endif %}>{{ name }}</option>{% endfor %}
@@ -28,7 +28,9 @@
   </div>
 </div>
 
-{% if rewrite %}
+{% if rewrite and rewrite.checking %}
+<div id="rewrite">{{ follow(rewrite.job, "Checking what the next sync rewrites...") }}</div>
+{% elif rewrite %}
 <section class="card mb-3" id="rewrite">
   <div class="card-body">
     <h2>{{ _("Rewritten by the next sync") }}</h2>

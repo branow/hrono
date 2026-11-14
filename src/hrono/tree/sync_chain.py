@@ -56,7 +56,7 @@ from hrono.cluster.monitor import (
 )
 from hrono.cluster.repair import SECTIONS, TOPICS, repair
 from hrono.embed.op import embed
-from hrono.health import report
+from hrono.health import report, upgrade
 from hrono.health.upgrade import moving_sections
 from hrono.jobs.model import Job
 from hrono.jobs.ops import OPS, JobContext
@@ -183,6 +183,7 @@ def sync(
     # written by a sync (the v9 eval tree had 11,000 of 11,006 unembedded)
     run.run("embed", embedded)
     run.run("health", lambda: report.refresh(context.database, tree))
+    upgrade.ensure(context.database, tree)
     with context.database.connect() as conn:
         settle_due = should_settle(conn, tree)
         changed = changes.since(conn, tree, before)

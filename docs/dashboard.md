@@ -70,13 +70,22 @@ Home answers four questions:
   estimate, never as spend. A tree stored by older code can also owe section
   moves that no sync has measured yet: Home says "N sections move to a topic
   that fits them better", decided by the sync's own section pass run on copies
-  (no model call, kept until the tree changes), and the calls and money are a
+  (no model call), and the calls and money are a
   range, from the judge reading each topic the moves touch and keeping every
-  brief to a full panel and a brief written up to three times. Health says it
+  brief to a full panel and a brief written up to three times, plus, on a
+  tree with insights on, a review and an extend call for each topic the
+  insights rule would review again once those briefs are written (priced as a
+  build prices its insights calls). Health says it
   too, in the brief line ("Every topic has a brief that holds; the next sync
   moves 10 sections"). It links to Health. The line is gone once the briefs
   are current and the moves are made, and a second sync with nothing changed
-  costs nothing.
+  costs nothing. The answer takes seconds on a big tree, so neither page works
+  it out: the worker does, after a server start and after a sync, maintain or
+  settle, and keeps it in the database under a hash of what it read (the
+  tree's members, briefs, pins and settings), so a restart finds it and a
+  changed tree never shows the old one. Until it is there the card reads
+  "Checking what the next sync rewrites..." and the page reloads itself when
+  the run ends.
 
 Every empty state offers its next step as a button, and every action returns
 to the page it came from saying what it did.

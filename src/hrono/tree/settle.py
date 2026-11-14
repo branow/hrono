@@ -46,7 +46,7 @@ from hrono.cluster import incubator, monitor, store
 from hrono.cluster.op import cluster
 from hrono.embed.model import resolve_embedding_model
 from hrono.embed.op import embed
-from hrono.health import report
+from hrono.health import report, upgrade
 from hrono.jobs.model import Job
 from hrono.jobs.ops import OPS, JobContext
 from hrono.jobs.stages import Stages
@@ -126,6 +126,7 @@ def settle(
         )
         _reset_drift(conn, tree)
     report.refresh(context.database, tree)
+    upgrade.ensure(context.database, tree)
     return run.outcome(
         {
             "settled": True,

@@ -9,6 +9,7 @@ briefs are current.
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -70,17 +71,33 @@ class Tree:
                     output_tokens=1,
                 )
 
+    def worked_out(self) -> None:
+        """What the worker does after a start or a change, done here."""
+        upgrade.refresh(self.client.app.state.db, TREE)  # type: ignore[attr-defined]
+
     def home(self, lang: str = "") -> str:
         if lang:
             self.client.cookies.set("hrono_lang", lang)
+        self.worked_out()
         return self.client.get(f"/ui?tree={TREE}").text
 
     def health(self) -> str:
+        self.worked_out()
         return self.client.get(f"/ui/trees/{TREE}/triage").text
 
 
 @pytest.fixture
 def tree(tmp_path: Path) -> Iterator[Tree]:
+    yield from _tree(tmp_path, worker=False)
+
+
+@pytest.fixture
+def working_tree(tmp_path: Path) -> Iterator[Tree]:
+    """The same, with the worker running."""
+    yield from _tree(tmp_path, worker=True)
+
+
+def _tree(tmp_path: Path, *, worker: bool) -> Iterator[Tree]:
     conn = open_database(tmp_path / "hrono.db")
     reconcile(conn, KEY)
     token = create_user(conn, "admin", "admin")[1]
@@ -142,9 +159,14 @@ def tree(tmp_path: Path) -> Iterator[Tree]:
         ]
     app = create_app(connection=conn, master_key=KEY, key_id=1)
     with TestClient(app) as client:
-        client.app.state.worker.stop()  # type: ignore[attr-defined]
-        client.app.state.worker.join(timeout=5)  # type: ignore[attr-defined]
-        client.post("/ui/login", data={"token": token})
+        client.post("/ui/login", data={"token": token})  # lands on Home
+        if not worker:
+            client.app.state.worker.stop()  # type: ignore[attr-defined]
+            client.app.state.worker.join(timeout=5)  # type: ignore[attr-defined]
+            # the start and Home asked for the tree's answer; the tests ask
+            with conn:
+                conn.execute("DELETE FROM jobs")
+                conn.execute("DELETE FROM tree_upgrade")
         yield Tree(client, conn, nodes)
     conn.close()
 
@@ -542,30 +564,6 @@ def test_once_the_moves_are_made_and_measured_nothing_is_announced(
     assert not upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
 
 
-def test_the_decision_is_kept_until_the_tree_changes(
-    tree: Tree, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    node_a, node_b = _stored_tree_with_strays(tree)
-    asked = []
-    real = repair.owed_moves
-
-    def counted(*args: object, **kwargs: object) -> repair.Owed:
-        asked.append(1)
-        return real(*args, **kwargs)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(repair, "owed_moves", counted)
-    upgrade._OWED.clear()
-
-    tree.home()
-    tree.health()
-    assert len(asked) == 1
-    with tree.conn:  # type: ignore[attr-defined]
-        repair.migrate(tree.conn, TREE, node_a, "emb")  # type: ignore[arg-type]
-    tree.home()
-    assert len(asked) == 2
-    assert upgrade.plan(tree.conn, TREE).owed == 0  # type: ignore[arg-type]
-
-
 def test_a_price_range_shows_both_ends_when_they_differ(tree: Tree) -> None:
     _stored_tree_with_strays(tree)
     with tree.conn:  # type: ignore[attr-defined]
@@ -580,3 +578,264 @@ def test_a_price_range_shows_both_ends_when_they_differ(tree: Tree) -> None:
     assert plan.usd_low < plan.usd
     low, high = f"${plan.usd_low:,.2f}", f"${plan.usd:,.2f}"
     assert f"billed about {low}\u2013{high}" in home
+
+
+def _jobs(tree: Tree) -> list[str]:
+    rows = tree.conn.execute(  # type: ignore[attr-defined]
+        "SELECT status FROM jobs WHERE op = 'upgrade-plan'"
+    ).fetchall()
+    return [row[0] for row in rows]
+
+
+def test_home_says_checking_and_works_nothing_out_until_the_worker_has(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stored_tree_with_strays(tree)
+
+    def never(*args: object, **kwargs: object) -> repair.Owed:
+        raise AssertionError("a page worked the owed moves out")
+
+    monkeypatch.setattr(repair, "owed_moves", never)
+
+    first = tree.client.get(f"/ui?tree={TREE}").text
+    second = tree.client.get(f"/ui?tree={TREE}").text
+    health = tree.client.get(f"/ui/trees/{TREE}/triage").text
+
+    for page in (first, second, health):
+        assert "Checking what the next sync rewrites..." in page
+        assert "model calls" not in page
+        assert "move to a topic that fits" not in page
+    assert "data-follow=" in first
+    # one run is asked for, however many pages ask
+    assert _jobs(tree) == ["pending"]
+
+
+def test_the_checking_card_reads_in_ukrainian(tree: Tree) -> None:
+    _stored_tree_with_strays(tree)
+    tree.client.cookies.set("hrono_lang", "uk")
+
+    home = tree.client.get(f"/ui?tree={TREE}").text
+
+    assert "Перевіряємо, що перепише наступне оновлення..." in home
+
+
+def test_the_kept_answer_is_shown_without_working_anything_out(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stored_tree_with_strays(tree)
+    tree.worked_out()
+
+    def never(*args: object, **kwargs: object) -> repair.Owed:
+        raise AssertionError("a page worked the owed moves out")
+
+    monkeypatch.setattr(repair, "owed_moves", never)
+
+    home = tree.client.get(f"/ui?tree={TREE}").text
+
+    assert "2 sections move to a topic that fits them better" in home
+    assert "Checking what" not in home
+    assert _jobs(tree) == []
+
+
+def test_a_changed_tree_never_shows_the_old_answer(tree: Tree) -> None:
+    node_a, _ = _stored_tree_with_strays(tree)
+    tree.worked_out()
+    assert "2 sections move" in tree.client.get(f"/ui?tree={TREE}").text
+    with tree.conn:  # type: ignore[attr-defined]
+        repair.migrate(tree.conn, TREE, node_a, "emb")  # type: ignore[arg-type]
+
+    after = tree.client.get(f"/ui?tree={TREE}").text
+
+    assert "2 sections move" not in after
+    assert "Checking what the next sync rewrites..." in after
+    assert upgrade.stored(tree.conn, TREE) is None  # type: ignore[arg-type]
+    tree.worked_out()
+    assert upgrade.stored(tree.conn, TREE) is not None  # type: ignore[arg-type]
+
+
+def test_a_changed_prompt_or_model_is_not_answered_with_the_old_figures(
+    tree: Tree,
+) -> None:
+    tree.write_briefs("an-older-prompt")
+    tree.worked_out()
+    assert "3 briefs were written by an older prompt" in tree.home()
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "UPDATE registry SET updated_at = 'later' "
+            "WHERE collection = 'models' AND name = 'brief'"
+        )
+
+    assert upgrade.stored(tree.conn, TREE) is None  # type: ignore[arg-type]
+
+
+def test_the_start_asks_for_every_tree_that_has_no_answer(tree: Tree) -> None:
+    db = tree.client.app.state.db  # type: ignore[attr-defined]
+
+    upgrade.ensure_all(db)
+    upgrade.ensure_all(db)
+    assert _jobs(tree) == ["pending"]
+
+    tree.worked_out()
+    tree.conn.execute("DELETE FROM jobs")  # type: ignore[attr-defined]
+    upgrade.ensure_all(db)
+    assert _jobs(tree) == []
+
+
+def test_the_run_keeps_the_answer_a_restart_finds(tree: Tree) -> None:
+    from hrono.jobs.model import Job
+    from hrono.jobs.ops import OPS, JobContext
+
+    _stored_tree_with_strays(tree)
+    job = Job(
+        id="j",
+        parent_id=None,
+        tree=TREE,
+        op=upgrade.OP,
+        scope={},
+        status="running",
+        error=None,
+        created_at="t",
+        updated_at="t",
+    )
+
+    done = OPS[upgrade.OP](job, JobContext(tree.client.app.state.db))  # type: ignore[attr-defined]
+
+    assert done["owed"] == 2
+    row = tree.conn.execute(  # type: ignore[attr-defined]
+        "SELECT plan FROM tree_upgrade WHERE tree = ?", (TREE,)
+    ).fetchone()
+    assert json.loads(row[0])["owed"] == 2
+
+
+def test_the_worker_fills_in_what_home_said_it_was_checking(
+    working_tree: Tree,
+) -> None:
+    tree = working_tree
+    _stored_tree_with_strays(tree)
+
+    first = tree.client.get(f"/ui?tree={TREE}").text
+    assert "Checking what the next sync rewrites..." in first
+
+    deadline = time.monotonic() + 20
+    home = first
+    while "Checking what" in home and time.monotonic() < deadline:
+        time.sleep(0.05)
+        home = tree.client.get(f"/ui?tree={TREE}").text
+
+    assert "2 sections move to a topic that fits them better" in home
+    health = tree.client.get(f"/ui/trees/{TREE}/triage").text
+    assert "2 sections move to a topic that fits them better" in health
+
+
+def _parent(tree: Tree, node_a: int, node_b: int) -> int:
+    """A parent over the two topics, its brief current."""
+    with tree.conn:  # type: ignore[attr-defined]
+        top = int(
+            tree.conn.execute(  # type: ignore[attr-defined]
+                "INSERT INTO nodes(tree, level, label, created_at) "
+                "VALUES (?, 1, -1, 'x')",
+                (TREE,),
+            ).lastrowid
+        )
+        for child in (node_a, node_b):
+            cluster_store.add_child(
+                tree.conn,  # type: ignore[arg-type]
+                top,
+                child,
+                attached=False,
+                similarity=None,
+            )
+        _, template = resolve_prompt(tree.conn, "brief-upper")  # type: ignore[arg-type]
+        briefs.upsert(
+            tree.conn,  # type: ignore[arg-type]
+            top,
+            "A summary of the parent.",
+            model_name="brief-upper",
+            prompt_name="brief-upper",
+            prompt_hash=template_hash(template),
+            member_signature="sig",
+            input_tokens=1,
+            output_tokens=1,
+        )
+    return top
+
+
+def _insights(tree: Tree, *, on: bool = True) -> None:
+    config = json.dumps({"name": TREE, "sources": [], "insights": on})
+    with tree.conn:  # type: ignore[attr-defined]
+        registry_store.insert(
+            tree.conn,  # type: ignore[arg-type]
+            "trees",
+            TREE,
+            config,
+            None,
+            "t",
+        )
+        registry_store.insert(
+            tree.conn,  # type: ignore[arg-type]
+            "models",
+            "insights",
+            json.dumps(
+                {
+                    "name": "insights",
+                    "kind": "text",
+                    "connection": "local",
+                    "model": "m",
+                    "role": "insights",
+                    "params": {},
+                    "price": {"input": 3.0, "output": 15.0},
+                }
+            ),
+            None,
+            "t",
+        )
+
+
+def test_the_plan_counts_the_insights_calls_the_moves_cause(
+    tree: Tree,
+) -> None:
+    node_a, node_b = _stored_tree_with_strays(tree)
+    _parent(tree, node_a, node_b)
+    without = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+    _insights(tree)
+
+    plan = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+
+    # the moves rewrite both topics and the parent over them: one pass on the
+    # parent, a review and a call that writes its findings in
+    assert plan.owed == 2
+    assert plan.calls == without.calls + upgrade.INSIGHTS_CALLS
+    assert plan.calls_low == without.calls_low
+    assert plan.usd is not None and without.usd is not None
+    assert plan.usd > without.usd
+    assert plan.tokens is not None and without.tokens is not None
+    assert plan.tokens["input"] > without.tokens["input"]
+
+
+def test_a_tree_with_insights_off_is_counted_as_before(tree: Tree) -> None:
+    node_a, node_b = _stored_tree_with_strays(tree)
+    _parent(tree, node_a, node_b)
+    before = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+    _insights(tree, on=False)
+
+    assert upgrade.plan(tree.conn, TREE) == before  # type: ignore[arg-type]
+
+
+def test_an_older_brief_on_an_insights_tree_counts_the_passes_too(
+    tree: Tree,
+) -> None:
+    node_a, node_b = _stored_tree_with_strays(tree)
+    top = _parent(tree, node_a, node_b)
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "UPDATE briefs SET prompt_hash = 'an-older-prompt' "
+            "WHERE node_id = ?",
+            (node_a,),
+        )
+    without = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+    _insights(tree)
+
+    plan = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+
+    assert plan.older and top
+    assert plan.calls == without.calls + upgrade.INSIGHTS_CALLS

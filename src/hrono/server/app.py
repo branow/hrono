@@ -23,6 +23,7 @@ import hrono.cluster.repair  # noqa: F401 - registers the repair op
 import hrono.embed.op  # noqa: F401 - registers the embed op
 import hrono.export.op  # noqa: F401 - registers the export op
 import hrono.health.report  # noqa: F401 - registers the health op
+import hrono.health.upgrade  # noqa: F401 - registers the upgrade-plan op
 import hrono.ingest.split_op  # noqa: F401 - registers the split op
 import hrono.ingest.sync  # noqa: F401 - registers the sync op into the registry
 import hrono.summarize.brief  # noqa: F401 - registers the brief op
@@ -40,6 +41,7 @@ from hrono.crypto.masterkey import MasterKeyError, reconcile
 from hrono.db.database import DEFAULT_PATH, Database
 from hrono.embed.model import resolve_embedding_model
 from hrono.embed.runner import start_loading
+from hrono.health import upgrade
 from hrono.jobs.worker import Worker, reclaim_stranded
 from hrono.paths import cache_root
 from hrono.registry.collections import COLLECTIONS
@@ -219,6 +221,7 @@ def create_app(
             app.state.cache_root = anchored_cache
             _import_torch()
             worker.start()
+            upgrade.ensure_all(database)
             _warm_query_encoder(database)
             yield
         finally:

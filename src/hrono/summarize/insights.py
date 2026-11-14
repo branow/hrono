@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from hrono import naming
@@ -83,7 +84,10 @@ def passes_for(
     under it is unreviewed, and a reviewed topic again when its brief is
     written again (by a pass on a part of it, too).
     """
-    tops = _Tree(conn, tree)
+    return _walk(_Tree(conn, tree), threshold)
+
+
+def _walk(tops: _Tree, threshold: int) -> tuple[Pass, ...]:
     if not tops.top:
         return ()
     found: list[Pass] = []
@@ -92,6 +96,29 @@ def passes_for(
             found.append(one)
             tops.planned.add(one.node)
     return tuple(found)
+
+
+def after_rewrite(
+    conn: sqlite3.Connection, tree: str, rewritten: Iterable[int]
+) -> tuple[Pass, ...]:
+    """The passes a sync would run if it wrote the briefs of ``rewritten``
+    again: the most the rewrite can start. A brief written after a pass counts
+    again for the topics above it, and a reviewed topic whose brief is written
+    again is reviewed again, as ``pending`` counts them.
+
+    None when insights is off for the tree or no model has the role.
+    """
+    row = store.get(conn, "trees", tree)
+    config = _config(row) if row is not None else {}
+    if not config.get("insights") or not _models(conn):
+        return ()
+    tops = _Tree(conn, tree)
+    for node in rewritten:
+        if node in tops.brief:
+            tops.brief[node] = (tops.brief[node][0], _PLANNED)
+    return _walk(
+        tops, int(config.get("insights_threshold") or INSIGHTS_THRESHOLD)
+    )
 
 
 def pending(conn: sqlite3.Connection, tree: str) -> tuple[Pass, ...]:

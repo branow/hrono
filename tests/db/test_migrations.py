@@ -144,6 +144,7 @@ def test_edit_log_rebuild_keeps_rows_and_never_reuses_an_id(
         55,
         56,
         57,
+        58,
     )
 
     # 43 adds `closed`, open (NULL) on every row that was already there
@@ -189,6 +190,7 @@ def test_recall_log_migration_keeps_existing_data(tmp_path: Path) -> None:
         55,
         56,
         57,
+        58,
     )
 
     assert conn.execute("SELECT count(*) FROM nodes").fetchone()[0] == 1

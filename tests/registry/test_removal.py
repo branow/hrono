@@ -103,6 +103,11 @@ def _history(conn: sqlite3.Connection, tree: str, node: int) -> None:
             (tree,),
         )
         conn.execute(
+            "INSERT INTO tree_upgrade(tree, state, plan, computed_at) "
+            "VALUES (?, 's', '{}', 't')",
+            (tree,),
+        )
+        conn.execute(
             "INSERT INTO section_coords(tree, section_id, dims, coords, "
             "created_at) SELECT ?, section_id, 2, x'00', 't' "
             "FROM node_members WHERE node_id = ?",
@@ -145,7 +150,7 @@ def _rows(rig: Rig, tree: str) -> dict[str, int]:
 # a table left out of the fixture above fails here rather than going unseen
 OWNED = {
     "jobs", "nodes", "section_coords", "tree_batch", "update_log", "misfit",
-    "pending", "recall_log", "exports", "tree_health",
+    "pending", "recall_log", "exports", "tree_health", "tree_upgrade",
 }  # fmt: skip
 
 

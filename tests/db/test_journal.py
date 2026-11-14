@@ -52,6 +52,10 @@ def _change(origin: Path) -> None:
 def _sync(db: Database, root: Path, run: str) -> None:
     with journal.recording(run):
         _run(db, root, Judge())
+    # the sync asks the worker to work out what the next one rewrites; no
+    # worker runs here, and a job waiting would refuse every revert
+    with db.write() as conn:
+        conn.execute("DELETE FROM jobs WHERE op = 'upgrade-plan'")
 
 
 def test_reverting_a_sync_restores_every_row(
@@ -171,6 +175,10 @@ def test_the_run_page_shows_what_changed_and_reverts_it(
     with TestClient(app) as client:
         app.state.worker.stop()
         client.post("/ui/login", data={"token": admin})
+        # Home, which login lands on, asked for the answer it shows; the
+        # worker is stopped, and a job waiting refuses a revert
+        with app.state.db.write() as held:
+            held.execute("DELETE FROM jobs WHERE op = 'upgrade-plan'")
 
         page = client.get("/ui/jobs/run-1?tree=default").text
         Path(os.environ.get("RUN_PAGE", os.devnull)).write_text(page)

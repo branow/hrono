@@ -76,6 +76,8 @@ MEANS = {
     "settle:idle": "settle — nothing to place or review",
     "health": "check what needs attention in the tree and keep the report "
     "for the Health page",
+    "upgrade-plan": "work out what the next sync would rewrite, for Home "
+    "and Health",
     "export": "write the tree out as the Markdown files an agent reads, and "
     "keep them for the Export page",
     "noop": "do nothing — a health check of the worker",
