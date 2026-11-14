@@ -64,10 +64,11 @@ Home answers four questions:
   brief prompt, or moved a tree's sections to be placed by their condensations,
   the first sync rewrites briefs for a source that did not change. Until it has
   run, Home says how many briefs were written by an older prompt (or another
-  model), how many sections move to their condensation's topic (one short line),
-  and the model calls that costs (a topic repair will shed sections from counts
-  too, once, as itself), with the money as billed or as a subscription
-  estimate, never as spend. A tree stored by older code can also owe section
+  model), how many sections are placed again by their condensation (one short
+  line; the sync places them, and does not say they move), and the model calls
+  that costs (a topic repair will shed sections from counts too, once, as
+  itself), with the money as billed or as a subscription estimate, never as
+  spend. A price whose low end is under a cent reads "up to $X", not a range. A tree stored by older code can also owe section
   moves that no sync has measured yet: Home says "N sections move to a topic
   that fits them better", decided by the sync's own section pass run on copies
   (no model call), and the calls and money are a

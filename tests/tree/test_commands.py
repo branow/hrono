@@ -144,6 +144,22 @@ def test_estimate_of_a_sync_asks_for_the_sections(
     assert "Syncing 'acme'" in result.output
 
 
+def test_a_price_whose_low_end_is_under_a_cent_reads_up_to_the_high_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    money = {"low": 0.002, "high": 19.07, "usd": 1.0}
+    body = {**ESTIMATE, "kind": "sync", "metered": money, "subscription": None}
+    fake = FakeEstimateClient(body)
+    monkeypatch.setattr("hrono.tree.commands.from_profile", lambda: fake)
+
+    result = runner.invoke(
+        cli.app, ["tree", "estimate", "acme", "--sections", "10"]
+    )
+
+    assert "Billed: up to $19.07." in result.output
+    assert "<$0.01 to" not in result.output
+
+
 def test_estimate_of_a_built_tree_names_the_cli_option(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

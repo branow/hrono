@@ -8,9 +8,11 @@
     "Наступне оновлення зробить це один раз: близько {n} викликів моделі"
   ],
   "The next sync rewrites part of this tree": "Наступне оновлення перепише частину цього дерева",
-  "about {amount} at the API's prices, an estimate and not spend": "близько {amount} за цінами API, це оцінка, а не витрати",
-  "about {amount} counting billed and subscription calls together, an estimate": "близько {amount}, якщо рахувати разом виклики з оплатою за токени й за підпискою, це оцінка",
-  "billed about {amount}": "до сплати близько {amount}",
+  "{about} {amount} at the API's prices, an estimate and not spend": "{about} {amount} за цінами API, це оцінка, а не витрати",
+  "{about} {amount} counting billed and subscription calls together, an estimate": "{about} {amount}, якщо рахувати разом виклики з оплатою за токени й за підпискою, це оцінка",
+  "billed {about} {amount}": "до сплати {about} {amount}",
+  "about": "близько",
+  "up to": "до",
   "written by an older prompt": "написаний за старішим промптом",
   "written by another model": "написаний іншою моделлю",
   "{n} brief was written by an older prompt|{n} briefs were written by an older prompt": [
@@ -23,10 +25,10 @@
     "{n} описи написано іншою моделлю",
     "{n} описів написано іншою моделлю"
   ],
-  "{n} section moves to its condensation's topic|{n} sections move to their condensation's topic": [
-    "{n} фрагмент переходить до теми свого конспекту",
-    "{n} фрагменти переходять до теми свого конспекту",
-    "{n} фрагментів переходять до теми свого конспекту"
+  "{n} section is placed again by its condensation|{n} sections are placed again by their condensation": [
+    "{n} фрагмент знову розміщується за його конспектом",
+    "{n} фрагменти знову розміщуються за їхніми конспектами",
+    "{n} фрагментів знову розміщуються за їхніми конспектами"
   ],
   "The next sync does this once, between {low} and {high} model calls": "Наступне оновлення зробить це один раз: від {low} до {high} викликів моделі",
   "{n} section moves to a topic that fits it better|{n} sections move to a topic that fits them better": [

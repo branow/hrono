@@ -308,7 +308,8 @@ def test_sections_moving_to_their_condensations_are_announced(
 
     home = tree.home()
 
-    assert "3 sections move to their condensation&#39;s topic" in home
+    assert "3 sections are placed again by their condensation" in home
+    assert "move to their condensation" not in home
     assert "about 6 model calls" in home
 
 
@@ -516,6 +517,7 @@ def test_a_stored_trees_owed_section_moves_are_announced(tree: Tree) -> None:
     assert "between 4 and 12 model calls" in home
     # tokens this small price alike at both ends: one figure, not a range
     assert "billed about &lt;$0.01." in home
+    assert "up to" not in home
 
 
 def test_health_names_the_owed_moves_in_the_brief_line(tree: Tree) -> None:
@@ -579,6 +581,23 @@ def test_a_price_range_shows_both_ends_when_they_differ(tree: Tree) -> None:
     assert plan.usd_low < plan.usd
     low, high = f"${plan.usd_low:,.2f}", f"${plan.usd:,.2f}"
     assert f"billed about {low}\u2013{high}" in home
+
+
+def test_a_range_with_a_sub_cent_low_end_reads_up_to_its_high_end(
+    tree: Tree,
+) -> None:
+    _stored_tree_with_strays(tree)
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "UPDATE briefs SET input_tokens = 300, output_tokens = 15"
+        )
+
+    plan = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+    home = tree.home()
+
+    assert plan.usd_low is not None and plan.usd is not None
+    assert f"billed up to ${plan.usd:,.2f}" in home
+    assert "&lt;$0.01\u2013" not in home
 
 
 def _asked(tree: Tree) -> bool:

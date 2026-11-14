@@ -625,12 +625,32 @@ def dollars(amount: float | None) -> str:
     return money(amount)
 
 
+def _up_to(span: tuple[float, float] | None) -> bool:
+    """Whether a range's low end is under a cent while its high end is not:
+    only the most it could cost is worth saying."""
+    return (
+        span is not None
+        and dollars(span[0]) == "<$0.01"
+        and dollars(span[1]) != "<$0.01"
+    )
+
+
+def range_word(span: tuple[float, float] | None) -> str:
+    """The word before a price range, "up to" for a sub-cent low end."""
+    return _("up to") if _up_to(span) else _("about")
+
+
 def dollar_range(span: tuple[float, float] | None) -> str:
-    """The least and most a build could cost, as one figure with a dash."""
+    """The least and most a build could cost, as one figure with a dash; the
+    most alone when the least is under a cent."""
     if span is None:
         return _("unknown")
     low, high = span
-    return dollars(low) + "\u2013" + dollars(high)
+    return (
+        dollars(high)
+        if _up_to(span)
+        else dollars(low) + "\u2013" + dollars(high)
+    )
 
 
 # Why a file is left out, as `ingest.filter` says it: a fixed few reasons, and
@@ -653,5 +673,6 @@ def reason(why: str) -> str:
 
 templates.env.filters["dollars"] = dollars
 templates.env.filters["dollar_range"] = dollar_range
+templates.env.filters["range_word"] = range_word
 templates.env.filters["reason"] = reason
 templates.env.filters["taken"] = duration

@@ -123,11 +123,13 @@
 <ul class="rewrite-says">
   {% if r.prompt %}<li>{{ n_(r.prompt, "{n} brief was written by an older prompt", "{n} briefs were written by an older prompt") }}</li>{% endif %}
   {% if r.model %}<li>{{ n_(r.model, "{n} brief was written by another model", "{n} briefs were written by another model") }}</li>{% endif %}
-  {% if r.moving %}<li>{{ n_(r.moving, "{n} section moves to its condensation's topic", "{n} sections move to their condensation's topic") }}</li>{% endif %}
+  {% if r.moving %}<li>{{ n_(r.moving, "{n} section is placed again by its condensation", "{n} sections are placed again by their condensation") }}</li>{% endif %}
   {% if r.owed %}<li>{{ n_(r.owed, "{n} section moves to a topic that fits it better", "{n} sections move to a topic that fits them better") }}</li>{% endif %}
 </ul>
-{% set said = ((r.usd_low, r.usd)|dollar_range) if r.calls_low is not none and r.usd_low is not none and (r.usd_low|dollars) != (r.usd|dollars) else (r.usd|dollars) %}
-<p class="hint">{% if r.calls_low is not none %}{{ _("The next sync does this once, between {low} and {high} model calls", low=r.calls_low, high=r.calls) }}{% else %}{{ n_(r.calls, "The next sync does this once, about {n} model call", "The next sync does this once, about {n} model calls") }}{% endif %}{% if r.usd is not none and r.billing == "metered" %}, {{ _("billed about {amount}", amount=said) }}{% elif r.usd is not none and r.billing == "subscription" %}, {{ _("about {amount} at the API's prices, an estimate and not spend", amount=said) }}{% elif r.usd is not none %}, {{ _("about {amount} counting billed and subscription calls together, an estimate", amount=said) }}{% endif %}. {{ _("A second sync with nothing changed costs nothing.") }}</p>
+{% set spans = r.calls_low is not none and r.usd_low is not none and (r.usd_low|dollars) != (r.usd|dollars) %}
+{% set about = ((r.usd_low, r.usd)|range_word) if spans else _("about") %}
+{% set said = ((r.usd_low, r.usd)|dollar_range) if spans else (r.usd|dollars) %}
+<p class="hint">{% if r.calls_low is not none %}{{ _("The next sync does this once, between {low} and {high} model calls", low=r.calls_low, high=r.calls) }}{% else %}{{ n_(r.calls, "The next sync does this once, about {n} model call", "The next sync does this once, about {n} model calls") }}{% endif %}{% if r.usd is not none and r.billing == "metered" %}, {{ _("billed {about} {amount}", about=about, amount=said) }}{% elif r.usd is not none and r.billing == "subscription" %}, {{ _("{about} {amount} at the API's prices, an estimate and not spend", about=about, amount=said) }}{% elif r.usd is not none %}, {{ _("{about} {amount} counting billed and subscription calls together, an estimate", about=about, amount=said) }}{% endif %}. {{ _("A second sync with nothing changed costs nothing.") }}</p>
 {%- endmacro %}
 
 {# What the next sync rewrites is being worked out: a line that says so and

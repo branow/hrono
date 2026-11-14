@@ -150,7 +150,10 @@ def _span_text(money: dict[str, object]) -> str:
     if money["low"] is None:
         return "unknown"
     low, high = dollars(money["low"]), dollars(money["high"])  # type: ignore[arg-type]
-    return low if low == high else f"{low} to {high}"
+    if low == high:
+        return low
+    # a low end under a cent is not worth a figure: say the most alone
+    return f"up to {high}" if low == "<$0.01" else f"{low} to {high}"
 
 
 @app.command("review")
