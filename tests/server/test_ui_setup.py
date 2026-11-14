@@ -746,6 +746,35 @@ def test_the_page_and_the_api_print_the_same_estimate(
     assert body["basis"].startswith(f"{body['sections']} sections counted")
 
 
+def test_a_metered_estimate_prints_the_same_range_on_the_page_and_api(
+    setup: Setup, repo: Path
+) -> None:
+    """qa E072: the billed line is a range too, the API's, never spend."""
+    _ready(setup, repo)
+    _priced(setup)
+    with setup.client.app.state.db.connect() as conn:  # type: ignore[attr-defined]
+        conn.execute(
+            "UPDATE registry SET config = json_set(config, '$.provider', "
+            "'anthropic') WHERE collection = 'connections' AND name = 'cc'"
+        )
+        conn.commit()
+
+    page = text(setup.page("build"))
+    body = setup.client.get(
+        f"/trees/{TREE}/estimate",
+        headers={"Authorization": f"Bearer {setup.tokens['reader']}"},
+    ).json()
+
+    money = body["metered"]
+    assert body["subscription"] is None
+    assert money["low"] < money["usd"] < money["high"]
+    assert (
+        f"It would be billed about ${money['low']:,.2f}–${money['high']:,.2f}"
+        in page
+    )
+    assert "Through your subscription" not in page
+
+
 def test_a_built_tree_is_estimated_by_the_sections_a_sync_places(
     setup: Setup, repo: Path
 ) -> None:
