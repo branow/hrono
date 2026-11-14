@@ -33,7 +33,7 @@
 </div>
 
 {% if topics and rewrite and rewrite.checking %}
-{{ checking_rewrite() }}
+{{ checking_rewrite(not running) }}
 {% elif topics and rewrite %}
 <div class="callout warn mb-3" id="rewrite">
   <div class="body">

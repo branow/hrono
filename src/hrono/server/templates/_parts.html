@@ -131,9 +131,10 @@
 {%- endmacro %}
 
 {# What the next sync rewrites is being worked out: a line that says so and
-   shows the answer when the page reloads itself (base.html, [data-reload]). #}
-{% macro checking_rewrite() -%}
-<div class="callout live mb-3" id="rewrite" data-reload="3000" role="status">
+   shows the answer when the page reloads itself (base.html, [data-reload]),
+   or, while the page follows a run of the tree, when that run ends. #}
+{% macro checking_rewrite(reload=true) -%}
+<div class="callout live mb-3" id="rewrite"{% if reload %} data-reload="3000"{% endif %} role="status">
   <div class="body">
     <div class="live-line">
       <span class="spinner" aria-hidden="true"></span>

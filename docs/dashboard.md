@@ -81,12 +81,14 @@ Home answers four questions:
   are current and the moves are made, and a second sync with nothing changed
   costs nothing. The answer takes seconds on a big tree, so neither page works
   it out: a background thread of the server does, after a server start, after
-  a sync, maintain or settle, and when a page finds none for the tree's state.
-  It is no run (Runs never lists it) and holds no write lock. It keeps the
+  a sync, maintain or settle, and when a page finds none for the tree's state
+  while no run is waiting or working (what a run writes would leave the
+  answer stale at once). It is no run (Runs never lists it) and holds no write lock. It keeps the
   answer in the database under a hash of what it read (the tree's members,
   briefs, pins and settings), so a restart finds it and a changed tree never
   shows the old one. Until it is there the card reads "Checking what the next
-  sync rewrites..." and the page asks again every few seconds.
+  sync rewrites..." and the page asks again every few seconds; while Home
+  follows a run of the tree it asks again when the run ends instead.
 
 Every empty state offers its next step as a button, and every action returns
 to the page it came from saying what it did.

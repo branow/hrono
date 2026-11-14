@@ -78,9 +78,25 @@ def rewrite(conn: sqlite3.Connection, tree: str) -> dict[str, object] | None:
 def queue(
     database: Database, tree: str, coming: dict[str, object] | None
 ) -> None:
-    """Have the answer worked out when the page had to say "checking"."""
-    if coming and coming.get("checking"):
-        upgrade.ensure(database, tree)
+    """Have the answer worked out when the page had to say "checking", unless
+    a run is waiting or working: what it writes leaves the answer stale at
+    once, and a sync, maintain or settle asks for it at its end."""
+    if not (coming and coming.get("checking")):
+        return
+    with database.connect() as conn:
+        if busy(conn):
+            return
+    upgrade.ensure(database, tree)
+
+
+def busy(conn: sqlite3.Connection) -> bool:
+    """Whether any run is waiting or working."""
+    return (
+        conn.execute(
+            "SELECT 1 FROM jobs WHERE status IN ('pending', 'running') LIMIT 1"
+        ).fetchone()
+        is not None
+    )
 
 
 @router.get("/ui/trees/{tree}/triage", response_class=HTMLResponse)

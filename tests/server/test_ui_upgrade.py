@@ -701,6 +701,44 @@ def test_the_keeper_fills_in_what_home_said_it_was_checking(
     assert "2 sections move to a topic that fits them better" in health
 
 
+def _run(tree: Tree, status: str, on: str = TREE) -> None:
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "INSERT INTO jobs (id, tree, op, scope, status, created_at, "
+            "updated_at) VALUES (?, ?, 'sync-tree', '{}', ?, 't', 't')",
+            (f"run-{on}-{status}", on, status),
+        )
+
+
+@pytest.mark.parametrize("status", ["pending", "running"])
+def test_a_page_asks_nothing_while_a_run_writes(
+    tree: Tree, status: str
+) -> None:
+    # every ledger row or vector a sync writes changes the tree's state, so an
+    # answer worked out mid-run is stale at once: a Home tab reloading every
+    # 3 s kept the keeper busy for the whole sync (a core, webERP copy)
+    _stored_tree_with_strays(tree)
+    _run(tree, status, on="another")
+
+    home = tree.client.get(f"/ui?tree={TREE}").text
+    tree.client.get(f"/ui/trees/{TREE}/triage")
+
+    assert "Checking what the next sync rewrites..." in home
+    assert not _asked(tree)
+
+
+def test_home_follows_the_trees_own_run_instead_of_reloading(
+    tree: Tree,
+) -> None:
+    _stored_tree_with_strays(tree)
+    _run(tree, "running")
+
+    home = tree.client.get(f"/ui?tree={TREE}").text
+
+    assert "Checking what the next sync rewrites..." in home
+    assert "data-reload=" not in home  # the run's end reloads the page
+
+
 def _parent(tree: Tree, node_a: int, node_b: int) -> int:
     """A parent over the two topics, its brief current."""
     with tree.conn:  # type: ignore[attr-defined]
