@@ -33,10 +33,10 @@ one server and one knowledge base. See [api.md](api.md).
   from the change journal) are added to the second run's own counts
   (`jobs/earlier.py`). A judge, propagate, upper or repair stage cut by the
   restart cannot be added up, so its counts say "since the restart". Stopping
-  the
-  server does the same on purpose: the worker puts its running job back on the
-  queue and cancels every model call in flight (`llm/inflight.py`), which ends
-  the `claude` subprocess behind each, and shutdown waits up to 25 s for that.
+  the server does the same on purpose: the worker puts its running job back on
+  the queue and cancels every model call in flight (`llm/inflight.py`), which
+  ends the `claude` subprocess behind each, and shutdown waits up to 25 s for
+  that.
   A call that times out, or is cut off by the stop, raises `Interrupted`. The
   item it was for is left as it was, with no refusal on record. After a
   timeout the run goes on and reports it (`left` for condense, `topics_left`
