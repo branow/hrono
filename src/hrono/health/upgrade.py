@@ -149,24 +149,24 @@ def moving_sections(conn: sqlite3.Connection, tree: str) -> int:
         model = str(resolve_embedding_model(conn, {})["name"])
     except (AppError, DomainError):
         return 0
-    texts = conn.execute(
-        "SELECT DISTINCT c.text AS text FROM condensations c "
-        "JOIN sections s ON s.content_hash = c.content_hash "
+    # one statement: a condensation is embedded under the hash of its text
+    # (SQLite has no sha256, so the connection is lent one)
+    conn.create_function("sha256", 1, _sha256, deterministic=True)
+    row = conn.execute(
+        "SELECT COUNT(*) FROM (SELECT DISTINCT sha256(c.text) AS hash "
+        "FROM condensations c WHERE c.model_name = ? AND c.content_hash IN "
+        "(SELECT s.content_hash FROM sections s "
         "JOIN node_members m ON m.section_id = s.id "
-        "JOIN nodes n ON n.id = m.node_id "
-        "WHERE n.tree = ? AND c.model_name = ?",
-        (tree, condenser),
-    ).fetchall()
-    return sum(
-        1
-        for row in texts
-        if conn.execute(
-            "SELECT 1 FROM embeddings WHERE content_hash = ? "
-            "AND model_name = ?",
-            (content_hash(str(row["text"]).encode("utf-8")), model),
-        ).fetchone()
-        is None
-    )
+        "JOIN nodes n ON n.id = m.node_id WHERE n.tree = ?)) t "
+        "WHERE NOT EXISTS (SELECT 1 FROM embeddings e "
+        "WHERE e.content_hash = t.hash AND e.model_name = ?)",
+        (condenser, tree, model),
+    ).fetchone()
+    return int(row[0])
+
+
+def _sha256(text: str) -> str:
+    return content_hash(text.encode("utf-8"))
 
 
 def _splits(conn: sqlite3.Connection, tree: str) -> tuple[list[int], set[int]]:

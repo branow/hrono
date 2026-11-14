@@ -287,6 +287,37 @@ def test_sections_moving_to_their_condensations_are_announced(
     assert "about 6 model calls" in home
 
 
+def test_a_condensation_the_model_has_embedded_is_not_moving(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _moving_and_over_the_cap(tree, monkeypatch)
+    conn = tree.conn
+    assert upgrade.moving_sections(conn, TREE) == 3  # type: ignore[arg-type]
+    texts = [
+        str(r["text"])
+        for r in conn.execute(  # type: ignore[attr-defined]
+            "SELECT text FROM condensations ORDER BY content_hash"
+        )
+    ]
+
+    def embed(text: str, model: str) -> None:
+        digest = content_hash(text.encode())
+        with conn:  # type: ignore[attr-defined]
+            istore.upsert_content(conn, digest, text.encode())  # type: ignore[arg-type]
+            conn.execute(  # type: ignore[attr-defined]
+                "INSERT INTO embeddings VALUES (?, ?, 1, x'00', 't')",
+                (digest, model),
+            )
+
+    embed(
+        texts[0], "another-model"
+    )  # a vector by a model that is not the tree's
+    assert upgrade.moving_sections(conn, TREE) == 3  # type: ignore[arg-type]
+    embed(texts[0], "emb")
+    embed(texts[1], "emb")
+    assert upgrade.moving_sections(conn, TREE) == 1  # type: ignore[arg-type]
+
+
 def test_an_older_brief_over_a_topic_that_splits_is_not_paid_for_itself(
     tree: Tree, monkeypatch: pytest.MonkeyPatch
 ) -> None:
