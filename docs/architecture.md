@@ -26,7 +26,11 @@ one server and one knowledge base. See [api.md](api.md).
   clones live beside it (`src/hrono/paths.py`).
 - **Jobs**: config is data you PUT; work is a job you POST. A background
   worker thread (`src/hrono/jobs/worker.py`) runs one job at a time from the
-  op registry (`jobs/ops.py`). A job whose heartbeat stops is re-queued, which
+  op registry (`jobs/ops.py`). A second thread, no job, keeps what the next
+  sync of each tree rewrites (`health/upgrade.py`, table `tree_upgrade`,
+  keyed by a hash of the tree's state) for Home and Health; it works after a
+  server start and a sync, maintain or settle, and never holds the write
+  lock while it reads. A job whose heartbeat stops is re-queued, which
   is safe because the expensive stages are content-hash cached. The re-queued
   run reports the whole job: the stages the first run finished, the briefs and
   condensations it wrote (read from the usage ledger) and the tree's diff (read
