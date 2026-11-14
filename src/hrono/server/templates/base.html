@@ -1753,6 +1753,22 @@ body:has(main.bleed) .subbar-in { max-width: none; }
 .settings-table td.acts { text-align: right; white-space: nowrap; }
 .settings-table .danger-link { color: var(--danger); }
 .settings-table td.path { min-width: 14rem; font-size: .78125rem; }
+/* Sources on a phone: a card per source instead of a table that scrolls
+   sideways. Name and trees on the first line, the location on its own line
+   (it wraps on /), then Type, Access and Which files, each with its label. */
+@media (max-width: 40rem) {
+  .settings-table.as-cards thead { display: none; } /* each cell carries its label */
+  .settings-table.as-cards, .settings-table.as-cards tbody { display: block; }
+  .settings-table.as-cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem var(--s3);
+    padding: var(--s3); margin-bottom: var(--s3); border: 1px solid var(--rule); border-radius: var(--r2); }
+  .settings-table.as-cards td { display: block; padding: 0; border: 0; min-width: 0; max-width: 100%; }
+  .settings-table.as-cards td.name { order: 1; max-width: 100%; }
+  .settings-table.as-cards td.readers { order: 2; min-width: 0; }
+  .settings-table.as-cards td.cell-2 { order: 3; flex-basis: 100%; font-size: .78125rem; font-family: var(--mono); overflow-wrap: anywhere; }
+  .settings-table.as-cards td.cell-1, .settings-table.as-cards td.cell-3, .settings-table.as-cards td.cell-4 { order: 4; flex-basis: 100%; }
+  .settings-table.as-cards td[data-label]:not(.cell-2)::before { content: attr(data-label) ": "; color: var(--ink-soft); }
+  .settings-table.as-cards td.acts { order: 5; flex-basis: 100%; text-align: left; margin-top: var(--s2); white-space: normal; }
+}
 .place-form { display: flex; gap: var(--s2); align-items: center; min-width: 18rem; }
 .place-form select { flex: 1; min-width: 0; max-width: 30rem; }
 

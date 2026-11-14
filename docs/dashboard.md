@@ -247,7 +247,10 @@ link to that tree's settings; "all trees: <name>" for an unscoped tree, which
 reads every source; "no tree reads this source" when none does. It shows the
 sources the picked tree reads, with a line to "Show all N sources"
 (`?all=1`) and back. Two sources over one repository address each carry
-"same location as <other>".
+"same location as <other>". On a phone the table becomes a card per source:
+name and trees on the first line, the location on its own line with the
+"same location" mark under it, then Type, Access and Which files, each
+labelled; nothing scrolls sideways.
 
 A tree's form carries the insights switch and its threshold. A line beneath
 them says what turning it on would cost, from the same dry run as `PUT

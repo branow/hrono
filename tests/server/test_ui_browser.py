@@ -627,6 +627,49 @@ def test_a_long_dropped_out_label_stays_inside_its_row_on_a_phone(
     assert overflow <= 0
 
 
+def test_two_sources_over_one_path_read_as_cards_on_a_phone(
+    page: object, live: Live
+) -> None:
+    for name in ("docs-mirror-of-the-whole-documentation-repository", "twin"):
+        live.write(
+            "INSERT INTO registry (collection, name, config, created_at, "
+            "updated_at) VALUES ('sources', ?, ?, 't', 't')",
+            (
+                name,
+                json.dumps(
+                    {
+                        "name": name,
+                        "type": "git",
+                        "url": str(live.repo),
+                        "auth": {"method": "none"},
+                    }
+                ),
+            ),
+        )
+    page.set_viewport_size({"width": 390, "height": 900})  # type: ignore[attr-defined]
+    page.goto(f"{live.base}/ui/config?section=sources&all=1")  # type: ignore[attr-defined]
+
+    seen = page.evaluate(  # type: ignore[attr-defined]
+        """() => {
+          const wrap = document.querySelector('.table-wrap');
+          const row = [...wrap.querySelectorAll('tbody tr')].find(
+            r => r.querySelector('.same-place'));
+          const top = sel => row.querySelector(sel).getBoundingClientRect();
+          return {
+            sideways: wrap.scrollWidth - wrap.clientWidth,
+            locationBelowName: top('td.cell-2').top >= top('td.name').bottom,
+            markBelowLocation: top('.same-place').top >= top('td.cell-2').top,
+            labelled: [...row.querySelectorAll('td[data-label]')]
+              .map(td => td.dataset.label),
+          };
+        }"""
+    )
+
+    assert seen["sideways"] <= 0
+    assert seen["locationBelowName"] and seen["markBelowLocation"]
+    assert seen["labelled"] == ["Type", "Location", "Access", "Which files"]
+
+
 def _focus_trail(page: object, steps: int) -> list[str]:
     """What each Tab lands on, as its tag, link target or label."""
     trail = []
