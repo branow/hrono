@@ -80,12 +80,13 @@ Home answers four questions:
   moves 10 sections"). It links to Health. The line is gone once the briefs
   are current and the moves are made, and a second sync with nothing changed
   costs nothing. The answer takes seconds on a big tree, so neither page works
-  it out: the worker does, after a server start and after a sync, maintain or
-  settle, and keeps it in the database under a hash of what it read (the
-  tree's members, briefs, pins and settings), so a restart finds it and a
-  changed tree never shows the old one. Until it is there the card reads
-  "Checking what the next sync rewrites..." and the page reloads itself when
-  the run ends.
+  it out: a background thread of the server does, after a server start, after
+  a sync, maintain or settle, and when a page finds none for the tree's state.
+  It is no run (Runs never lists it) and holds no write lock. It keeps the
+  answer in the database under a hash of what it read (the tree's members,
+  briefs, pins and settings), so a restart finds it and a changed tree never
+  shows the old one. Until it is there the card reads "Checking what the next
+  sync rewrites..." and the page asks again every few seconds.
 
 Every empty state offers its next step as a button, and every action returns
 to the page it came from saying what it did.
@@ -259,7 +260,8 @@ reads every source; "no tree reads this source" when none does. It shows the
 sources the picked tree reads, with a line to "Show all N sources"
 (`?all=1`) and back. Two sources over one repository address each carry
 "same location as <other>". On a phone the table becomes a card per source:
-name and trees on the first line, the location on its own line with the
+name and trees on the first line, the location on its own line, whole and
+wrapped (a table cuts a long value, and the whole is its tooltip), with the
 "same location" mark under it, then Type, Access and Which files, each
 labelled; nothing scrolls sideways.
 

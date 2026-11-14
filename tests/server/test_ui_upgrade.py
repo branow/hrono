@@ -88,16 +88,16 @@ class Tree:
 
 @pytest.fixture
 def tree(tmp_path: Path) -> Iterator[Tree]:
-    yield from _tree(tmp_path, worker=False)
+    yield from _tree(tmp_path, kept=False)
 
 
 @pytest.fixture
 def working_tree(tmp_path: Path) -> Iterator[Tree]:
-    """The same, with the worker running."""
-    yield from _tree(tmp_path, worker=True)
+    """The same, with the keeper of the answer running."""
+    yield from _tree(tmp_path, kept=True)
 
 
-def _tree(tmp_path: Path, *, worker: bool) -> Iterator[Tree]:
+def _tree(tmp_path: Path, *, kept: bool) -> Iterator[Tree]:
     conn = open_database(tmp_path / "hrono.db")
     reconcile(conn, KEY)
     token = create_user(conn, "admin", "admin")[1]
@@ -160,12 +160,12 @@ def _tree(tmp_path: Path, *, worker: bool) -> Iterator[Tree]:
     app = create_app(connection=conn, master_key=KEY, key_id=1)
     with TestClient(app) as client:
         client.post("/ui/login", data={"token": token})  # lands on Home
-        if not worker:
-            client.app.state.worker.stop()  # type: ignore[attr-defined]
-            client.app.state.worker.join(timeout=5)  # type: ignore[attr-defined]
+        client.app.state.worker.stop()  # type: ignore[attr-defined]
+        client.app.state.worker.join(timeout=5)  # type: ignore[attr-defined]
+        if not kept:
             # the start and Home asked for the tree's answer; the tests ask
+            upgrade.keeper(client.app.state.db).stop()  # type: ignore[attr-defined,union-attr]
             with conn:
-                conn.execute("DELETE FROM jobs")
                 conn.execute("DELETE FROM tree_upgrade")
         yield Tree(client, conn, nodes)
     conn.close()
@@ -580,11 +580,12 @@ def test_a_price_range_shows_both_ends_when_they_differ(tree: Tree) -> None:
     assert f"billed about {low}\u2013{high}" in home
 
 
-def _jobs(tree: Tree) -> list[str]:
-    rows = tree.conn.execute(  # type: ignore[attr-defined]
-        "SELECT status FROM jobs WHERE op = 'upgrade-plan'"
-    ).fetchall()
-    return [row[0] for row in rows]
+def _asked(tree: Tree) -> bool:
+    """Whether the keeper has been asked for the tree's answer (it is stopped
+    here, so it only keeps the ask)."""
+    keeper = upgrade.keeper(tree.client.app.state.db)  # type: ignore[attr-defined]
+    assert keeper is not None
+    return keeper.working(TREE)
 
 
 def test_home_says_checking_and_works_nothing_out_until_the_worker_has(
@@ -605,9 +606,8 @@ def test_home_says_checking_and_works_nothing_out_until_the_worker_has(
         assert "Checking what the next sync rewrites..." in page
         assert "model calls" not in page
         assert "move to a topic that fits" not in page
-    assert "data-follow=" in first
-    # one run is asked for, however many pages ask
-    assert _jobs(tree) == ["pending"]
+    assert 'data-reload="3000"' in first
+    assert _asked(tree)
 
 
 def test_the_checking_card_reads_in_ukrainian(tree: Tree) -> None:
@@ -634,7 +634,7 @@ def test_the_kept_answer_is_shown_without_working_anything_out(
 
     assert "2 sections move to a topic that fits them better" in home
     assert "Checking what" not in home
-    assert _jobs(tree) == []
+    assert not _asked(tree)
 
 
 def test_a_changed_tree_never_shows_the_old_answer(tree: Tree) -> None:
@@ -670,44 +670,17 @@ def test_a_changed_prompt_or_model_is_not_answered_with_the_old_figures(
 
 def test_the_start_asks_for_every_tree_that_has_no_answer(tree: Tree) -> None:
     db = tree.client.app.state.db  # type: ignore[attr-defined]
-
-    upgrade.ensure_all(db)
-    upgrade.ensure_all(db)
-    assert _jobs(tree) == ["pending"]
-
     tree.worked_out()
-    tree.conn.execute("DELETE FROM jobs")  # type: ignore[attr-defined]
+
     upgrade.ensure_all(db)
-    assert _jobs(tree) == []
+    assert not _asked(tree)  # kept: nothing to work out
+
+    tree.conn.execute("DELETE FROM tree_upgrade")  # type: ignore[attr-defined]
+    upgrade.ensure_all(db)
+    assert _asked(tree)
 
 
-def test_the_run_keeps_the_answer_a_restart_finds(tree: Tree) -> None:
-    from hrono.jobs.model import Job
-    from hrono.jobs.ops import OPS, JobContext
-
-    _stored_tree_with_strays(tree)
-    job = Job(
-        id="j",
-        parent_id=None,
-        tree=TREE,
-        op=upgrade.OP,
-        scope={},
-        status="running",
-        error=None,
-        created_at="t",
-        updated_at="t",
-    )
-
-    done = OPS[upgrade.OP](job, JobContext(tree.client.app.state.db))  # type: ignore[attr-defined]
-
-    assert done["owed"] == 2
-    row = tree.conn.execute(  # type: ignore[attr-defined]
-        "SELECT plan FROM tree_upgrade WHERE tree = ?", (TREE,)
-    ).fetchone()
-    assert json.loads(row[0])["owed"] == 2
-
-
-def test_the_worker_fills_in_what_home_said_it_was_checking(
+def test_the_keeper_fills_in_what_home_said_it_was_checking(
     working_tree: Tree,
 ) -> None:
     tree = working_tree

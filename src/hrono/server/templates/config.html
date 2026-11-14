@@ -425,7 +425,7 @@
             {% if not item.readers.reads %}<span class="muted">{{ _("no tree reads this source") }}</span>{% endif %}
           </td>
           {% endif %}
-          {% for cell in item.cells %}<td class="cell-{{ loop.index }}" data-label="{{ c.headings[loop.index0] }}">{{ cell }}{% if item.readers and loop.index == 2 and item.readers.same %}<br><small class="muted same-place">{{ _("same location as {other}", other=item.readers.same|join(", ")) }}</small>{% endif %}</td>{% endfor %}
+          {% for cell in item.cells %}<td class="cell-{{ loop.index }}" data-label="{{ c.headings[loop.index0] }}"{% if cell.cut %} title="{{ cell.whole }}"{% endif %}>{% if cell.cut %}<span class="cut-short">{{ cell.short }}</span><span class="cut-whole">{{ cell.whole }}</span>{% else %}{{ cell.short }}{% endif %}{% if item.readers and loop.index == 2 and item.readers.same %}<br><small class="muted same-place">{{ _("same location as {other}", other=item.readers.same|join(", ")) }}</small>{% endif %}</td>{% endfor %}
           <td class="acts">
             {% if c.name == "trees" %}
             {% if item.name != tree %}<a class="btn small quiet" href="/ui/config?tree={{ item.name }}&amp;section=trees">{{ _("Switch to it") }}</a>{% endif %}

@@ -1143,3 +1143,91 @@ def test_a_run_of_unpriced_models_fits_a_phone(
         solo_page.evaluate("document.documentElement.scrollWidth - innerWidth")  # type: ignore[attr-defined]
         <= 0
     )
+
+
+def _long_location(live: Live) -> str:
+    """Give the seeded source a location past 120 characters."""
+    long = "/srv/mirrors/" + "a-very-long-directory-name/" * 5 + "repo.git"
+    conn = sqlite3.connect(live.db_path, timeout=10)
+    try:
+        with conn:
+            row = conn.execute(
+                "SELECT name, config FROM registry WHERE collection = 'sources'"
+            ).fetchone()
+            config = json.loads(row[1])
+            config["url"] = long
+            conn.execute(
+                "UPDATE registry SET config = ? WHERE collection = 'sources' "
+                "AND name = ?",
+                (json.dumps(config), row[0]),
+            )
+    finally:
+        conn.close()
+    assert len(long) > 120
+    return long
+
+
+def test_a_long_source_location_is_whole_on_a_phone_and_cut_on_a_desk(
+    solo_page: object, solo: Live
+) -> None:
+    long = _long_location(solo)
+    url = f"{solo.base}/ui/config?tree=default&section=sources"
+    solo_page.set_viewport_size({"width": 390, "height": 900})  # type: ignore[attr-defined]
+    solo_page.goto(url)  # type: ignore[attr-defined]
+    solo_page.wait_for_load_state("load")  # type: ignore[attr-defined]
+
+    whole = solo_page.locator(".settings-table .cut-whole")  # type: ignore[attr-defined]
+    assert whole.is_visible()
+    assert whole.inner_text() == long
+    assert not solo_page.locator(".settings-table .cut-short").is_visible()  # type: ignore[attr-defined]
+    assert (
+        solo_page.evaluate("document.documentElement.scrollWidth - innerWidth")  # type: ignore[attr-defined]
+        <= 0
+    )
+
+    solo_page.set_viewport_size({"width": 1280, "height": 900})  # type: ignore[attr-defined]
+    cut = solo_page.locator(".settings-table .cut-short")  # type: ignore[attr-defined]
+    assert cut.is_visible()
+    assert cut.inner_text().endswith("…")
+    assert not whole.is_visible()
+    assert cut.locator("xpath=..").get_attribute("title") == long
+
+
+def test_the_spent_note_of_an_unpriced_model_is_whole_on_a_phone_in_ukrainian(
+    solo_page: object, solo: Live
+) -> None:
+    conn = sqlite3.connect(solo.db_path, timeout=10)
+    try:
+        with conn:
+            conn.execute(
+                "INSERT INTO jobs (id, tree, op, scope, status, created_at, "
+                "updated_at) VALUES ('unpriced', 'default', 'sync-tree', "
+                "'{}', 'succeeded', 't', 't')"
+            )
+            conn.execute(
+                "INSERT INTO llm_calls (job_id, run_id, started_by, "
+                "model, role, provider, upstream_model, input_tokens, "
+                "output_tokens, cache_read_tokens, cache_creation_tokens, "
+                "duration_ms, ok, created_at) VALUES ('unpriced', "
+                "'unpriced', NULL, 'brief', 'brief', 'anthropic', "
+                "'claude-mystery-9-20300101', 10, 5, 0, 0, 100, 1, 't')"
+            )
+    finally:
+        conn.close()
+    solo_page.context.add_cookies(  # type: ignore[attr-defined]
+        [{"name": "hrono_lang", "value": "uk", "url": solo.base}]
+    )
+    solo_page.set_viewport_size({"width": 390, "height": 900})  # type: ignore[attr-defined]
+    solo_page.goto(f"{solo.base}/ui?tree=default")  # type: ignore[attr-defined]
+    solo_page.wait_for_load_state("load")  # type: ignore[attr-defined]
+
+    note = solo_page.locator("#spent .price-note").first  # type: ignore[attr-defined]
+    assert "немає ціни для" in note.inner_text()
+    clipped = solo_page.evaluate(  # type: ignore[attr-defined]
+        "(() => { const n = document.querySelector('#spent .price-note');"
+        " const w = n.closest('.table-wrap');"
+        " return [n.scrollWidth - n.clientWidth,"
+        " n.getBoundingClientRect().right - w.getBoundingClientRect().right,"
+        " w.scrollWidth - w.clientWidth]; })()"
+    )
+    assert clipped[0] <= 0 and clipped[1] <= 0 and clipped[2] <= 0

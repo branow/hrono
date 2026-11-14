@@ -85,3 +85,24 @@ def test_the_default_descriptors_are_the_registered_ones(conn) -> None:  # type:
     assert tuple(table.name for table in config_view.tables(conn)) == tuple(
         descriptor.collection for descriptor in COLLECTIONS
     )
+
+
+def test_a_long_location_is_cut_for_a_table_and_kept_whole_beside_it(
+    conn,
+) -> None:  # type: ignore[no-untyped-def]
+    long = "/srv/mirrors/" + "a-very-long-directory-name/" * 5 + "repo.git"
+    store.insert(
+        conn,
+        "sources",
+        "a",
+        json.dumps({"type": "git", "url": long, "auth": {"method": "none"}}),
+        None,
+        "t",
+    )
+
+    (table,) = config_view.tables(conn, (_descriptor("sources"),))
+    location = table.rows[0].cells("sources")[1]
+
+    assert location.cut and location.short.endswith("…")
+    assert len(location.short) == config_view.VALUE
+    assert location.whole == long

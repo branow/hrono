@@ -44,12 +44,11 @@ def rewrite(conn: sqlite3.Connection, tree: str) -> dict[str, object] | None:
 
     Read from the answer the worker kept (``upgrade.stored``), never worked
     out here: that takes seconds on a big tree. Without one for the tree's
-    state it says "checking" and names the run working on it ("" when none is
-    yet: ``queue`` starts one).
+    state it says "checking" (``queue`` has the keeper work it out).
     """
     made = upgrade.stored(conn, tree)
     if made is None:
-        return {"checking": True, "job": upgrade.pending(conn, tree)}
+        return {"checking": True}
     if not made:
         return None
     shown = made.older[: attention.SHOWN]
@@ -79,9 +78,9 @@ def rewrite(conn: sqlite3.Connection, tree: str) -> dict[str, object] | None:
 def queue(
     database: Database, tree: str, coming: dict[str, object] | None
 ) -> None:
-    """Start the run that works the answer out, when none is on its way."""
-    if coming and coming.get("checking") and not coming["job"]:
-        coming["job"] = upgrade.ensure(database, tree)
+    """Have the answer worked out when the page had to say "checking"."""
+    if coming and coming.get("checking"):
+        upgrade.ensure(database, tree)
 
 
 @router.get("/ui/trees/{tree}/triage", response_class=HTMLResponse)

@@ -14,6 +14,7 @@ from hrono.cluster import repair as repair_module
 from hrono.cluster import store as cluster_store
 from hrono.cluster.monitor import baseline, capture_baseline, monitor
 from hrono.db.database import Database
+from hrono.health import upgrade
 from hrono.ingest.identity import content_hash
 from hrono.jobs import store
 from hrono.jobs.model import Job, to_job
@@ -1379,3 +1380,19 @@ def test_the_journal_counts_a_jobs_tree_changes_as_a_snapshot_diff_does(
             conn, TREE, before
         )
     assert (job.result or {})["tree"]["briefs_rewritten"] > 0
+
+
+def test_a_sync_asks_for_the_answer_the_next_one_is_announced_by(
+    built: tuple[Database, Path], tmp_path: Path
+) -> None:
+    db, origin = built
+    upgrade.serve(db)
+    kept = upgrade.keeper(db)
+    assert kept is not None
+    kept.stop()  # it only keeps the ask here
+    edit(origin, "f0.txt", "module 0 has been completely rewritten now\n")
+
+    _run(db, tmp_path, Judge())
+
+    assert kept.working("default")
+    upgrade.stop(db)

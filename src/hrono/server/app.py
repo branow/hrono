@@ -23,7 +23,6 @@ import hrono.cluster.repair  # noqa: F401 - registers the repair op
 import hrono.embed.op  # noqa: F401 - registers the embed op
 import hrono.export.op  # noqa: F401 - registers the export op
 import hrono.health.report  # noqa: F401 - registers the health op
-import hrono.health.upgrade  # noqa: F401 - registers the upgrade-plan op
 import hrono.ingest.split_op  # noqa: F401 - registers the split op
 import hrono.ingest.sync  # noqa: F401 - registers the sync op into the registry
 import hrono.summarize.brief  # noqa: F401 - registers the brief op
@@ -221,10 +220,12 @@ def create_app(
             app.state.cache_root = anchored_cache
             _import_torch()
             worker.start()
+            upgrade.serve(database)
             upgrade.ensure_all(database)
             _warm_query_encoder(database)
             yield
         finally:
+            upgrade.stop(database)
             if worker is not None:
                 worker.stop()
                 # a claude call takes up to ~20 s to end its CLI (stdin

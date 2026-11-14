@@ -39,6 +39,22 @@ def _short(value: object, limit: int = VALUE) -> str:
 
 
 @dataclass(frozen=True)
+class Cell:
+    """One value: cut for a table, and whole for where there is room."""
+
+    short: str
+    whole: str
+
+    @property
+    def cut(self) -> bool:
+        return self.short != self.whole
+
+
+def _cell(value: object) -> Cell:
+    return Cell(_short(value), " ".join(str(value).split()))
+
+
+@dataclass(frozen=True)
 class Row:
     name: str
     is_default: bool
@@ -49,10 +65,10 @@ class Row:
         """The item as the JSON an operator reads and edits."""
         return json.dumps(self.data, indent=2)
 
-    def cells(self, collection: str) -> tuple[str, ...]:
+    def cells(self, collection: str) -> tuple[Cell, ...]:
         """This row's value under each of its collection's named columns."""
         return tuple(
-            _short(column.read(self.data))
+            _cell(column.read(self.data))
             for column in COLUMNS.get(collection, ())
         )
 

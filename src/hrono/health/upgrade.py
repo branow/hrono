@@ -19,8 +19,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import sqlite3
-from collections.abc import Iterable, Mapping
+import threading
+import weakref
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 
@@ -33,9 +36,6 @@ from hrono.db.database import Database
 from hrono.embed.model import resolve_embedding_model
 from hrono.errors import AppError, DomainError
 from hrono.ingest.identity import content_hash
-from hrono.jobs.model import Job
-from hrono.jobs.ops import OPS, JobContext
-from hrono.jobs.worker import enqueue
 from hrono.llm.client import LLMError
 from hrono.onboarding.estimate import insights_stage, provider_of, upstream_of
 from hrono.registry import impact
@@ -63,7 +63,8 @@ BRIEF_TRIES = 3
 INSIGHTS_CALLS = 2
 # a verdict is one word (propagate._JUDGE_MAX_TOKENS)
 JUDGE_OUT = 16
-OP = "upgrade-plan"
+_logger = logging.getLogger("hrono.upgrade")
+_STOP_WAIT = 2.0  # seconds the keeper gets to end on shutdown
 # Part of the state a kept answer is worked out from: raise it when ``plan``
 # counts something it did not, so a stored answer from before is not shown.
 RULES = 1
@@ -540,24 +541,96 @@ def refresh(database: Database, tree: str) -> Plan:
     return made
 
 
-def pending(conn: sqlite3.Connection, tree: str) -> str:
-    """The id of an upgrade-plan run for ``tree`` waiting or working, or ""."""
-    row = conn.execute(
-        "SELECT id FROM jobs WHERE op = ? AND tree = ? "
-        "AND status IN ('pending', 'running') ORDER BY created_at DESC LIMIT 1",
-        (OP, tree),
-    ).fetchone()
-    return str(row["id"]) if row else ""
+class Keeper(threading.Thread):
+    """Works the answer out in the background, one tree at a time.
+
+    A thread of its own, not a job: it is bookkeeping for a page, so it must
+    not show as a run, hold a revert off, or count as something running.
+    """
+
+    def __init__(self, database: Database) -> None:
+        super().__init__(name="upgrade-keeper", daemon=True)
+        self._database = database
+        self._wanted: dict[str, None] = {}  # in the order it was asked
+        self._current: str | None = None
+        self._lock = threading.Lock()
+        self._wake = threading.Event()
+        self._stopped = threading.Event()
+
+    def ask(self, tree: str) -> None:
+        with self._lock:
+            self._wanted.setdefault(tree)
+        self._wake.set()
+
+    def working(self, tree: str) -> bool:
+        """Whether ``tree``'s answer is asked for and not yet kept."""
+        with self._lock:
+            return tree in self._wanted or tree == self._current
+
+    def stop(self) -> None:
+        """End the thread, waiting for the tree it is on."""
+        self._stopped.set()
+        self._wake.set()
+        if self.is_alive():
+            self.join(timeout=_STOP_WAIT)
+        with self._lock:
+            self._wanted.clear()
+
+    def run(self) -> None:
+        while not self._stopped.is_set():
+            self._wake.wait()
+            self._wake.clear()
+            while not self._stopped.is_set():
+                with self._lock:
+                    self._current = next(iter(self._wanted), None)
+                    self._wanted.pop(self._current or "", None)
+                if self._current is None:
+                    break
+                try:
+                    refresh(self._database, self._current)
+                except Exception:  # noqa: BLE001 - the next ask tries again
+                    _logger.exception(
+                        "upgrade plan of %s failed", self._current
+                    )
+                finally:
+                    with self._lock:
+                        self._current = None
 
 
-def ensure(database: Database, tree: str) -> str:
-    """Make sure the answer for ``tree``'s state is being worked out, or is
-    kept. Returns the id of the run working on it, "" when it is kept."""
+_KEEPERS: weakref.WeakKeyDictionary[Database, Keeper] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def serve(database: Database) -> None:
+    """Start the database's keeper. The server does it; a sync run by itself
+    (a test, a script) has none, and asks nobody."""
+    if database not in _KEEPERS:
+        _KEEPERS[database] = Keeper(database)
+        _KEEPERS[database].start()
+
+
+def keeper(database: Database) -> Keeper | None:
+    return _KEEPERS.get(database)
+
+
+def stop(database: Database) -> None:
+    """End the keeper before the database closes."""
+    if database in _KEEPERS:
+        _KEEPERS.pop(database).stop()
+
+
+def ensure(database: Database, tree: str) -> bool:
+    """Make sure the answer for ``tree``'s state is kept or on its way: asks
+    the keeper when it is not. True while it is being worked out."""
     with database.connect() as conn:
         if stored(conn, tree) is not None:
-            return ""
-        running = pending(conn, tree)
-    return running or enqueue(database, OP, {}, tree=tree)
+            return False
+    held = keeper(database)
+    if held is None:
+        return False
+    held.ask(tree)
+    return True
 
 
 def ensure_all(database: Database) -> None:
@@ -569,12 +642,3 @@ def ensure_all(database: Database) -> None:
         ]
     for tree in trees:
         ensure(database, tree)
-
-
-def work(job: Job, context: JobContext) -> Mapping[str, int]:
-    """The ``upgrade-plan`` op."""
-    made = refresh(context.database, str(job.tree))
-    return {"older": len(made.older), "owed": made.owed, "calls": made.calls}
-
-
-OPS[OP] = work
