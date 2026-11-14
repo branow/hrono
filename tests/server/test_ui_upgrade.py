@@ -313,6 +313,19 @@ def test_sections_moving_to_their_condensations_are_announced(
     assert "about 6 model calls" in home
 
 
+def test_sections_placed_again_read_in_ukrainian(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, template = resolve_prompt(tree.conn, "brief")  # type: ignore[arg-type]
+    tree.write_briefs(template_hash(template))
+    _moving_and_over_the_cap(tree, monkeypatch)
+
+    home = tree.home("uk")
+
+    assert "3 фрагменти знову розміщуються за їхніми конспектами" in home
+    assert "placed again" not in home
+
+
 def test_a_condensation_the_model_has_embedded_is_not_moving(
     tree: Tree, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -598,6 +611,21 @@ def test_a_range_with_a_sub_cent_low_end_reads_up_to_its_high_end(
     assert plan.usd_low is not None and plan.usd is not None
     assert f"billed up to ${plan.usd:,.2f}" in home
     assert "&lt;$0.01\u2013" not in home
+
+
+def test_a_sub_cent_low_end_reads_up_to_in_ukrainian(tree: Tree) -> None:
+    _stored_tree_with_strays(tree)
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute(  # type: ignore[attr-defined]
+            "UPDATE briefs SET input_tokens = 300, output_tokens = 15"
+        )
+
+    plan = upgrade.plan(tree.conn, TREE)  # type: ignore[arg-type]
+    home = tree.home("uk")
+
+    assert plan.usd is not None
+    assert f"до сплати до ${plan.usd:,.2f}" in home
+    assert "близько &lt;$0.01" not in home and "up to" not in home
 
 
 def _asked(tree: Tree) -> bool:
