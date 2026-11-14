@@ -70,7 +70,7 @@ def test_usage_by_model_is_a_readable_table(
     )
     anthropic = next(line for line in lines if line.startswith("m-anthropic"))
     # the subscription call is an estimate in its own column, never spend
-    assert claude_code.split()[-2:] == ["-", "$0.0060"]
+    assert claude_code.split()[-2:] == ["-", "$0.01"]
     assert anthropic.split()[-2:] == ["unknown", "-"]
     assert "estimate, not money spent" in result.stdout
     assert "no price for mystery-1" in result.stdout

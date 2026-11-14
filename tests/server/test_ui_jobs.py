@@ -174,9 +174,12 @@ def test_a_settle_that_only_reviewed_is_titled_as_a_review(
     for name in ("reviewed", "failed"):
         assert "review the topics that were due" in titles[name], name
         assert "place the sections" not in titles[name], name
-    for name in ("idle", "placed"):
-        assert "place the sections that were still waiting" in titles[name]
-        assert "review the topics that were due" not in titles[name], name
+    assert "place the sections that were still waiting" in titles["placed"]
+    assert "review the topics that were due" not in titles["placed"]
+    # a settle that found nothing to place or review says so
+    assert "nothing to place or review" in titles["idle"]
+    assert "place the sections" not in titles["idle"]
+    assert "nothing to place or review" not in titles["placed"]
 
 
 def test_a_failed_run_shows_its_code_and_message(browser: Browser) -> None:

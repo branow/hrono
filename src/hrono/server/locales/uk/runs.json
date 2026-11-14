@@ -472,6 +472,8 @@
   "{value}s": "{value} с",
   "{verdict} is the judge's majority answer to how much the change altered what a reader must know — {none}, {minor} or {major}.": "{verdict} — це відповідь більшості суддів на питання, наскільки зміна вплинула на те, що має знати читач: {none}, {minor} чи {major}.",
   "… cut": "… обрізано",
+  "review of topic {id}": "перегляді теми {id}",
+  "settle — nothing to place or review": "розміщення — нічого розміщувати чи переглядати",
   "review the topics that were due": "переглянути теми, що були в черзі",
   "A call to the language model was cut off, by a timeout or by the server stopping.": "Виклик мовної моделі було перервано: сплив час очікування або сервер зупинено.",
   "Run it again: the call is asked once more, and work already done is kept.": "Запустіть знову: виклик буде повторено, а виконану роботу збережено.",
@@ -496,5 +498,20 @@
     "{n} теми з механічною зміною, описи залишено",
     "{n} тем з механічною зміною, описи залишено"
   ],
-  "judge": "суддя"
+  "judge": "суддя",
+  "{n} section closer to another topic|{n} sections closer to another topic": [
+    "{n} фрагмент ближчий до іншої теми",
+    "{n} фрагменти ближчі до іншої теми",
+    "{n} фрагментів ближчі до іншої теми"
+  ],
+  "{n} stale brief|{n} stale briefs": [
+    "{n} застарілий опис",
+    "{n} застарілі описи",
+    "{n} застарілих описів"
+  ],
+  "{n} section measured|{n} sections measured": [
+    "{n} фрагмент виміряно",
+    "{n} фрагменти виміряно",
+    "{n} фрагментів виміряно"
+  ]
 }

@@ -445,3 +445,13 @@ def test_idents_wraps_only_the_backticked_parts_in_code() -> None:
     )
     assert str(idents("no ticks")) == "no ticks"
     assert str(idents("one ` tick")) == "one ` tick"
+
+
+def test_idents_pairs_all_but_the_stray_last_backtick() -> None:
+    from hrono.server.ui import idents
+
+    assert (
+        str(idents("`a` and `b` then a ` stray"))
+        == "<code>a</code> and <code>b</code> then a ` stray"
+    )
+    assert str(idents("`a` and ` stray")) == "<code>a</code> and ` stray"

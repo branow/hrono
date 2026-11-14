@@ -10,6 +10,7 @@ disclosure, because it is the detail an operator pastes into a bug report.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -151,6 +152,10 @@ SAID: dict[str, tuple[str, str]] = {
 }
 
 
+# `summarize.review.review_item`: what a failed review says it was on
+_REVIEW = re.compile(r"review of topic (?P<id>\d+)")
+
+
 @dataclass(frozen=True)
 class Failure:
     """A failed run, for a person: where, on what, why, and what next."""
@@ -158,6 +163,7 @@ class Failure:
     stage: str | None
     item: str | None
     whole: str | None
+    names_stage: bool
     says: str
     next: str
     code: str
@@ -173,10 +179,15 @@ def explain(
     found = details or {}
     stage = found.get("stage")
     item = found.get("item")
+    review = _REVIEW.fullmatch(str(item)) if item else None
+    if review:
+        # the item already says the stage: said once, in the reader's words
+        item = _("review of topic {id}", id=review["id"])
     return Failure(
         stage=str(stage) if stage else None,
-        item=short(str(item)) if item else None,
+        item=str(item) if review else short(str(item)) if item else None,
         whole=str(item) if item else None,
+        names_stage=review is not None,
         says=_(says),
         next=_(then),
         code=known,

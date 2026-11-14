@@ -97,8 +97,8 @@ def idents(text: str) -> Markup:
     is not a glossary word; `<code>` is where the page keeps those.
     """
     parts = str(escape(text)).split("`")
-    if len(parts) % 2 == 0:  # an unpaired backtick is just text
-        return Markup(escape(text))
+    if len(parts) % 2 == 0:  # the last, unpaired backtick is just text
+        parts[-2:] = ["`".join(parts[-2:])]
     return Markup(
         "".join(
             f"<code>{part}</code>" if index % 2 else part

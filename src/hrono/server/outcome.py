@@ -104,6 +104,13 @@ COUNTED: dict[str, tuple[str, str]] = {
         "topic left for the next run, its call did not finish",
         "topics left for the next run, their calls did not finish",
     ),
+    "waiting": ("section waiting for a topic", "sections waiting for a topic"),
+    "misfits": (
+        "section closer to another topic",
+        "sections closer to another topic",
+    ),
+    "stale": ("stale brief", "stale briefs"),
+    "measured": ("section measured", "sections measured"),
     "adopted": (
         "new topic hung back under the tree",
         "new topics hung back under the tree",

@@ -21,7 +21,12 @@ def usd(amount: object, billed: bool) -> str:
     known = amount.get("usd")
     if known is None:
         return "unknown"
-    dollars = float(known)
-    # a single call is a fraction of a cent; two places would show it as
-    # $0.00, so only a sub-cent figure keeps four
-    return f"${dollars:,.2f}" if dollars >= 0.01 else f"${dollars:.4f}"
+    return dollars(float(known))
+
+
+def dollars(amount: float) -> str:
+    """Money in cents; a fraction of a cent reads "<$0.01", never $0.0000.
+
+    The one rule for every figure the dashboard and the CLI show.
+    """
+    return "<$0.01" if 0 < amount < 0.005 else f"${amount:,.2f}"

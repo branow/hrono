@@ -67,6 +67,7 @@ from hrono.server.ui.settings import (
     problem,
 )
 from hrono.summarize import pool
+from hrono.usage.present import dollars as money
 from hrono.usage.present import duration
 
 STEPS = (
@@ -619,7 +620,7 @@ def dollars(amount: float | None) -> str:
     """A cost as a person reads it; unknown stays unknown, never zero."""
     if amount is None:
         return _("unknown")
-    return "<$0.01" if 0 < amount < 0.005 else f"${amount:,.2f}"
+    return money(amount)
 
 
 def dollar_range(span: tuple[float, float] | None) -> str:

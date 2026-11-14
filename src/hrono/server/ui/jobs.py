@@ -73,6 +73,7 @@ MEANS = {
     "repair": "split, merge or retire the topics that drifted",
     "settle": "place the sections that were still waiting",
     "settle:review": "review the topics that were due",
+    "settle:idle": "settle — nothing to place or review",
     "health": "check what needs attention in the tree and keep the report "
     "for the Health page",
     "export": "write the tree out as the Markdown files an agent reads, and "
@@ -284,6 +285,12 @@ def _means(job: Job) -> str:
     """What the stage does; a settle that only reviewed says so."""
     if job.op == "settle" and _only_reviewed(job):
         return MEANS["settle:review"]
+    if (
+        job.op == "settle"
+        and job.status == "succeeded"
+        and not (job.result or {}).get("settled")
+    ):
+        return MEANS["settle:idle"]
     return MEANS.get(job.op, "")
 
 

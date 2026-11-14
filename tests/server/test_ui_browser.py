@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-from tests.server.live import Live, live_server
+from hrono.db import journal
+from tests.server.live import Live, _section, live_server
 
 playwright_sync = pytest.importorskip("playwright.sync_api")
 
@@ -1027,3 +1029,38 @@ def test_find_in_page_reaches_text_inside_a_closed_disclosure(
         "'<details><summary>more</summary><p>zqxwvutsr</p></details>')"
     )
     assert page.evaluate("window.find('zqxwvutsr')")  # type: ignore[attr-defined]
+
+
+def test_a_run_that_changed_long_paths_fits_a_phone(
+    solo_page: object, solo: Live
+) -> None:
+    # grid items are as wide as their longest unbreakable path unless they
+    # may shrink: E070 qa saw the run page 498 px wide at 390
+    path = "src/" + "very_long_directory_name_" * 5 + "module.py"
+    conn = sqlite3.connect(solo.db_path, timeout=10)
+    journal.register(conn)
+    try:
+        with conn, journal.recording("long-paths"):
+            _section(conn, path, b"text " * 400)
+        with conn:
+            conn.execute(
+                "INSERT INTO jobs (id, tree, op, scope, status, created_at, "
+                "updated_at) VALUES ('long-paths', 'default', 'sync-tree', "
+                "'{}', 'succeeded', 't', 't')"
+            )
+    finally:
+        conn.close()
+    solo_page.set_viewport_size({"width": 390, "height": 800})  # type: ignore[attr-defined]
+    solo_page.goto(f"{solo.base}/ui/jobs/long-paths?tree=default")  # type: ignore[attr-defined]
+    solo_page.wait_for_load_state("load")  # type: ignore[attr-defined]
+    solo_page.click(".changed-files summary")  # type: ignore[attr-defined]
+
+    assert solo_page.locator(".changed-files").count() == 1  # type: ignore[attr-defined]
+    assert (
+        solo_page.evaluate("document.documentElement.scrollWidth - innerWidth")  # type: ignore[attr-defined]
+        <= 0
+    )
+    assert solo_page.evaluate(  # type: ignore[attr-defined]
+        "[...document.querySelectorAll('.changed-files li')]"
+        ".every(li => li.getBoundingClientRect().right <= innerWidth)"
+    )
