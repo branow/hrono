@@ -109,7 +109,14 @@ def whole_job(
         if ledger.get(role):
             _add_calls(stages, op, key, nested, ledger[role])
     cut = earlier.get("cut")
-    for op, written in _briefs_before(conn, job_id, str(earlier["at"])).items():
+    windows = {
+        str(s["op"]): (s["started"], s["ended"])
+        for s in stages
+        if s.get("started") and s.get("ended")
+    }
+    for op, written in _briefs_before(
+        conn, job_id, str(earlier["at"]), windows
+    ).items():
         if written and op == cut:
             _add_calls(stages, op, "briefed", None, written)
     for key, value in list(out.items()):
@@ -160,24 +167,37 @@ def _calls_before(
 
 
 def _briefs_before(
-    conn: sqlite3.Connection, job_id: str, started: str
+    conn: sqlite3.Connection,
+    job_id: str,
+    started: str,
+    windows: Mapping[str, tuple[str, str]],
 ) -> dict[str, int]:
-    """The topics whose brief a run before this one wrote and this one did not
-    write again, per stage, counted once however often the gate retried."""
-    return {
-        op: int(
+    """The topics whose brief a run before this one wrote and this one's own
+    stage did not write again, per stage, counted once however often the gate
+    retried. A topic another stage (adopt, repair) rewrote after the restart
+    was still this stage's before it: only a rewrite inside the stage's own
+    window under this run counts as this run's."""
+    counts: dict[str, int] = {}
+    for op, level in _BRIEF_STAGES:
+        window = windows.get(op)
+        again = (
+            " AND c.row NOT IN (SELECT row FROM changes WHERE run = ? "
+            "AND tbl = 'briefs' AND julianday(created_at) >= julianday(?) "
+            "AND julianday(created_at) <= julianday(?))"
+            if window
+            else ""
+        )
+        args = (job_id, started, *((job_id, *window) if window else ()))
+        counts[op] = int(
             conn.execute(
                 "SELECT COUNT(DISTINCT c.row) FROM changes c "
                 "JOIN nodes n ON n.id = c.row "
                 f"WHERE c.run = ? AND c.tbl = 'briefs' AND n.{level} "
-                "AND julianday(c.created_at) < julianday(?) AND c.row NOT IN ("
-                "SELECT row FROM changes WHERE run = ? AND tbl = 'briefs' "
-                "AND julianday(created_at) >= julianday(?))",
-                (job_id, started, job_id, started),
+                f"AND julianday(c.created_at) < julianday(?){again}",
+                args,
             ).fetchone()[0]
         )
-        for op, level in _BRIEF_STAGES
-    }
+    return counts
 
 
 def _add_calls(

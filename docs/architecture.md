@@ -32,7 +32,10 @@ one server and one knowledge base. See [api.md](api.md).
   condensations it wrote (read from the usage ledger) and the tree's diff (read
   from the change journal) are added to the second run's own counts
   (`jobs/earlier.py`). A judge, propagate, upper or repair stage cut by the
-  restart cannot be added up, so its counts say "since the restart". Stopping
+  restart cannot be added up, so its counts say "since the restart". Each
+  stage records the wall-clock window it ran in, so a topic that adopt or
+  repair rewrote after the restart stays counted in the brief stage that
+  wrote it first. Stopping
   the server does the same on purpose: the worker puts its running job back on
   the queue and cancels every model call in flight (`llm/inflight.py`), which
   ends the `claude` subprocess behind each, and shutdown waits up to 25 s for

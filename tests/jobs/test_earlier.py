@@ -117,7 +117,13 @@ def test_a_topic_briefed_before_and_after_the_restart_counts_once(
     _wrote_briefs(db, [2], ["2026-11-14T10:00:05.000Z"])
     result = {
         "stages": [
-            {"op": "brief-upper", "seconds": 1, "result": {"briefed": 1}}
+            {
+                "op": "brief-upper",
+                "seconds": 1,
+                "started": "2026-11-14T10:00:01+00:00",
+                "ended": "2026-11-14T10:00:09+00:00",
+                "result": {"briefed": 1},
+            }
         ],
         "earlier": {"at": NOW, "stages": [], "cut": "brief-upper"},
     }
@@ -170,6 +176,43 @@ def test_a_stage_that_finished_before_the_restart_keeps_its_own_count(
             ],
             "cut": "embed",
         },
+    }
+    with db.connect() as conn:
+        whole = earlier.whole_job(conn, "job_a", result)
+    said = [outcome.read(s["result"]).did for s in whole["stages"]]
+    assert said == [["3 briefs written"], ["2 briefs written"]]
+    db.close()
+
+
+def test_a_topic_adopt_rewrote_after_the_restart_stays_counted_in_the_cut_stage(
+    tmp_path: Path,
+) -> None:
+    # cut inside brief-upper: topics 1 and 2 written before the restart; run
+    # 2's brief-upper wrote topic 3 (its own count 1); adopt then rewrote
+    # topics 2 and 3. brief-upper wrote 3 topics, adopt 2
+    db = Database.at(tmp_path / "hrono.db")
+    _job_with(db, {"stages": [], "current": {"op": "brief-upper"}})
+    _wrote_briefs(db, [1, 2], ["2026-11-14T09:00:00.100Z"])
+    _wrote_briefs(db, [3], ["2026-11-14T10:00:05.000Z"])
+    _wrote_briefs(db, [2, 3], ["2026-11-14T10:00:20.000Z"])
+    result = {
+        "stages": [
+            {
+                "op": "brief-upper",
+                "seconds": 1,
+                "started": "2026-11-14T10:00:01+00:00",
+                "ended": "2026-11-14T10:00:09+00:00",
+                "result": {"briefed": 1},
+            },
+            {
+                "op": "adopt",
+                "seconds": 1,
+                "started": "2026-11-14T10:00:10+00:00",
+                "ended": "2026-11-14T10:00:30+00:00",
+                "result": {"briefed": 2},
+            },
+        ],
+        "earlier": {"at": NOW, "stages": [], "cut": "brief-upper"},
     }
     with db.connect() as conn:
         whole = earlier.whole_job(conn, "job_a", result)

@@ -22,6 +22,7 @@ import logging
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from hrono.jobs import earlier, store
 
@@ -55,14 +56,23 @@ class Done:
     over: str | None
     seconds: float
     result: Mapping[str, object] | None
+    started: str
+    ended: str
 
     def view(self) -> dict[str, object]:
         return {
             "op": self.op,
             "over": self.over,
             "seconds": round(self.seconds, 2),
+            "started": self.started,
+            "ended": self.ended,
             "result": None if self.result is None else dict(self.result),
         }
+
+
+def _wall() -> str:
+    """Now, as the UTC time the change journal can be compared with."""
+    return datetime.now(UTC).isoformat()
 
 
 class Stages:
@@ -108,6 +118,7 @@ class Stages:
         A stage that returns a mapping records it; ``recorded`` picks what to
         record from one that returns something else."""
         started = self._clock()
+        began = _wall()
         self._tell({**self.outcome(), "current": {"op": op, "over": over}})
         try:
             made = call()
@@ -121,7 +132,9 @@ class Stages:
             result = recorded(made)
         else:
             result = made if isinstance(made, Mapping) else None
-        self._done.append(Done(op, over, self._clock() - started, result))
+        self._done.append(
+            Done(op, over, self._clock() - started, result, began, _wall())
+        )
         self._tell(self.outcome())
         return made
 

@@ -23,6 +23,15 @@ def test_each_stage_is_reported_as_it_starts_and_as_it_ends() -> None:
     assert [len(s["stages"]) for s in seen] == [0, 1, 1, 2]  # type: ignore[arg-type]
 
 
+def test_a_finished_stage_records_the_wall_clock_window_it_ran_in() -> None:
+    run = Stages(report=lambda _: None)
+    run.run("brief-upper", lambda: {"briefed": 1})
+    stage = run.outcome()["stages"][0]  # type: ignore[index]
+
+    assert stage["started"] <= stage["ended"]
+    assert stage["started"].endswith("+00:00")
+
+
 def test_a_report_that_fails_never_fails_the_run() -> None:
     def broken(_: dict[str, object]) -> None:
         raise RuntimeError("the database is busy")
