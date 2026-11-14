@@ -335,3 +335,14 @@ What the PO decided for you, why, and how to undo it. Newest last.
   line loses the meaning in uk, a smaller font breaks the design system,
   and the old text wrapped too; ui-check finds 0 problems. Replaces: "one
   line at 390 and 1280" in E078. Undo: an epic with a shorter en and uk text.
+- D47 2026-11-14 (acceptance pass 3): its one gap, the fast suite hanging
+  near its end in 1 run of 6 with no traceback, becomes E079 (infra, two
+  tickets): pytest-timeout with a 60 s per-test bound and the thread
+  method, then 30 clean-clone runs to name and fix the waiting test. Why:
+  the quality bar says the fast suite stays under 90 s, and every later
+  gate stalls on a hang. Rejected: only `faulthandler_timeout` (the run
+  still waits forever); raising the bound. The E078 copy minors stay in
+  backlog (not gaps, another area). It is an epic the approved plan did
+  not have, so plan.md waits on a new `go`. Cost: about 1.15 h and 150k,
+  plus the recheck (0.5 h, 100k). Undo: archive E079, restore
+  `archive/acceptance-3-suite-hangs-near-end.md` to `backlog/`.

@@ -1,8 +1,24 @@
 # Plan: go through the backlog and fix the app
-Approved: 2026-11-13 (/autodev:run go)
+Approved: not yet (/autodev:run go); the plan approved 2026-11-13 is done
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-14): every epic merged; only the scoped acceptance recheck
-(0.5 h, 100k) is left, and it waits on tokens (231k left, halted)
+Left (2026-11-14): 1 epic and a recheck, about 1.7 h and 250k output
+tokens, 1 at a time (on battery)
+
+## What changed since the approval (2026-11-14, D47)
+Every approved epic (E067-E078) is merged. Acceptance pass 3 found every
+outcome holding and one gap: the fast suite hung near its end in 1 run of
+6 (pass 2 saw the full suite do it once), so the "fast suite under 90 s"
+bar does not hold every run. This adds one epic the approved plan did not
+have, so it needs your yes:
+
+| # | Epic | What the user gets | Outcome | Tickets | Hours (build + verify + merge) | Tokens |
+|---|------|--------------------|---------|---------|------|--------|
+| 13 | E079 | the suite finishes every run; a stuck test fails within 60 s and names itself | quality bar (suite) | 2 | 0.75 + 0.3 + 0.1 | 150k |
+Then: a scoped acceptance recheck (0.5 h, 100k).
+Total left: 1.65 h and 250k output tokens. The last run halted with 231k
+tokens left, so it needs a new token budget of at least 250k.
+
+## The approved plan (done)
 Based on: the insights run's epics E063-E066 (2026-11-03, board log): 25-45
 min from start to merge for 2-3 tickets, 115-145k output tokens each (retros),
 so about 12 min and 45k per ticket; real-model measurement (E069-E071) and
@@ -23,7 +39,7 @@ the sync rules nobody has changed before add a rework round where marked.
 | 11 | E077 | Home announces an upgrade at once and whole; Sources path and uk Spent fit 390; a kept brief is not counted; the manual-split flake fixed | O4, O6, O7 asked | 4 | merged 44c80f6 | spent |
 | 12 | E078 | Home's moving line says "placed again", not "move"; a sub-cent price reads "up to"; a 0-section estimate is $0.00 | O4, O7 asked | 2 | merged 617a239 | spent |
 Then: acceptance as a new user on copies of the flask, webERP and streamlink trees (about 1 h, 250k).
-Hours left: scoped acceptance recheck 0.5 h, 100k.
+Hours left: E079 and the scoped acceptance recheck, 1.65 h, 250k.
 
 Order (one at a time): E068, E067 (started beside it), E069, E070, E071,
 E072, E073, E074, then acceptance (D23, D24). E069 gained E068's frozen
@@ -93,6 +109,9 @@ acceptance recheck (0.5 h, 100k), which waits on tokens (236k left, halted).
 E078 merged at 617a239 (2026-11-14): every planned epic is in done/.
 Left: the scoped acceptance recheck (0.5 h, 100k); the run is halted on
 tokens (231k left), so it needs a new token budget to run.
+
+Acceptance pass 3 (D47): every outcome holds; the suite hang becomes
+E079 (above); the copy minors stay in backlog/E078-followups.md.
 
 Not in this plan (proposals): none.
 Needs you:
