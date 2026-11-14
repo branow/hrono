@@ -31,6 +31,9 @@ measured, 1k-7k thinking tokens per condensation dominated both the cost and
 the latency of a task that has nothing to reason about. ``thinking`` disabled
 is not enough on its own (the CLI still thinks); ``effort="low"`` cuts it
 (six judge verdicts: 1009 output tokens before, 443 after) but does not end it.
+Condensation keeps its quality at ``low``: three flask sections condensed at
+the default and at ``low`` came back as the same facts (output tokens 1516 vs
+630, 2513 vs 1820, 2957 vs 2597), so no stage needs the default back.
 
 **This CLI is somebody's configured agent, and a summarizer is not.** Left to
 its defaults it arrives carrying the operator's CLAUDE.md files, their skills,
