@@ -328,3 +328,10 @@ What the PO decided for you, why, and how to undo it. Newest last.
   plus a scoped acceptance recheck of about 0.5 h and 100k, inside the
   312k left. Undo: archive E078, restore the two
   `archive/acceptance-2-*.md` files to `backlog/`.
+- D46 2026-11-14 (E078 qa r1 ruling): Home's moving line keeps the decided
+  text of D45 and may wrap to two lines inside its list item at 390 (en
+  337 px, uk 404 px in a 290 px item at the 14px body). Done when 1 now asks
+  for one line at 1280 and one unclipped list item at 390. Why: a shorter
+  line loses the meaning in uk, a smaller font breaks the design system,
+  and the old text wrapped too; ui-check finds 0 problems. Replaces: "one
+  line at 390 and 1280" in E078. Undo: an epic with a shorter en and uk text.

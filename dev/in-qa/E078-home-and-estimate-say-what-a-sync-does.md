@@ -33,6 +33,7 @@ prints "about 0 model calls" next to "$0.00 to $1.00" (D45).
 - Home rewrite card, the moving line, one short line at 390 en and uk:
   "287 sections are placed again by their condensation" (singular: "1
   section is placed again by its condensation"). No claim that they move.
+  At 390 it may wrap to two lines inside its list item (D46).
 - A price whose low end rounds under a cent reads "up to $19.07", not
   "about <$0.01–$19.07", on Home and in the CLI.
 
@@ -43,9 +44,10 @@ Change: the copy above, en and uk; docs/dashboard.md in the same commit.
 Done when:
 - [ ] on a served copy of the flask bench (`~/hrono-bench/db/hrono.db`),
       Home en and uk shows "287 sections are placed again by their
-      condensation" (uk the same meaning), one line at 390 and 1280, light
-      and dark; no "move to their condensation's topic" anywhere in
-      `src/` or `docs/`
+      condensation" (uk the same meaning), one line at 1280 and one list
+      item at 390 (a wrap to two lines is fine, no clipping or overlap;
+      D46), light and dark; no "move to their condensation's topic"
+      anywhere in `src/` or `docs/`
 - [ ] on a webERP `snap-842d073` copy, Home's price reads "up to $..."
       where it read "about <$0.01–$..."; a range whose low end is a cent or
       more still shows both ends
@@ -70,3 +72,8 @@ Done when:
 
 ## Log
 - 2026-11-14 po: created from acceptance pass 2's two gaps (D45).
+- 2026-11-14 dev r1: t2 217c273 (now 2136f6f): sync drops the high end when sections is 0. Real app, flask copy: `--sections 0` prints 0 calls, "$0.00", no high-end clause, same JSON from GET; `--sections 10` output identical to before the change ("$0.10 to $1.12", 16 topics clause; main d011bc0 equals 4c024fe here); `--sections -1` refused in words. Mutation: `if sections` -> `if True` fails the ledger and setup tests; old test pinning high end > 0 for a quiet sync rewritten.
+- 2026-11-14 dev r1: t1 c5cc989: Home line "287 sections are placed again by their condensation" (en) and uk on flask copy; weberp snap-842d073 copy Home en/uk "up to $19.07" (was "about <$0.01-$19.07"), owed line unchanged; CLI span also "up to". Word "about/up to" is now a {about} parameter on the three Home sentences and the two setup sentences (uk keys updated). ui-check flask Home en and uk: 0 problems; the sentence wraps to two lines at 390 in both (it is the decided text). Mutations: `_up_to` False fails the Home test, CLI `if False` fails the CLI test. Fast suite 2498 passed.
+
+- 2026-11-14 qa r1: head ddeea7e (c5cc989 + one qa test commit). Drove flask bench copy: CLI --sections 0 prints 0 calls and $0.00 alone, no high-end clause, GET same; --sections 10 byte-identical to main 4c024fe served on another copy; -1/abc refused in words (400/422). Home en/uk shows "287 sections are placed again by their condensation" / "287 фрагментів знову розміщуються за їхніми конспектами"; webERP snap-842d073 copy Home en/uk "up to $19.07" / "до $19.07", owed line unchanged; flask "$0.10 to $1.12" keeps both ends. Re-ran dev mutations (if sections -> if True; _up_to off): both fail tests. Added uk tests for both lines (ddeea7e), bite on broken uk strings. ui-check Home+Health, 2 trees, en/uk, 1280/390, light/dark: 0 problems; critique evidence/E078/critique.md. Full suite 2711 passed. Ticket defect: Done when 1 asks for one line at 390 but the decided Design text needs 337 px (en) and 404 px (uk) of the 290 px the card gives at 14px body; wraps to two lines. PO rules: accept the wrap or decide a shorter text. Followups: backlog/E078-followups.md.
+- 2026-11-14 po: ruled on qa r1 ticket defect (D46): the decided text stays; at 390 it wraps inside its list item, which meets the amended Done when 1. Nothing left for dev; ready for review.
