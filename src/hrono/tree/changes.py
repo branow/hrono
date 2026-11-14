@@ -9,6 +9,7 @@ is the one thing every stage's counts together cannot tell you.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from dataclasses import dataclass
 
@@ -75,3 +76,87 @@ def since(
             if before.briefs.get(node) != when
         ),
     }
+
+
+def during(conn: sqlite3.Connection, tree: str, run: str) -> dict[str, int]:
+    """What ``run`` moved in ``tree``, as ``since`` counts it, from the journal.
+
+    A job run again after a restart takes its snapshot at the second start; the
+    journal holds the writes of every run of the job, and the first entry of a
+    row says how it stood when the job began.
+    """
+    first: dict[str, dict[object, tuple[str, dict[str, object]]]] = {
+        "nodes": {},
+        "node_members": {},
+        "briefs": {},
+    }
+    born: set[object] = set()  # member rows the run made itself
+    for entry in conn.execute(
+        "SELECT tbl, op, row, before FROM changes WHERE run = ? "
+        "AND tbl IN ('nodes', 'node_members', 'briefs') ORDER BY id",
+        (run,),
+    ):
+        table, op, old = entry["tbl"], entry["op"], _plain_row(entry["before"])
+        key: object = entry["row"]
+        if table == "node_members":
+            if op == "insert":
+                born.add(key)
+                continue
+            if key in born:
+                continue
+            key = old["section_id"]
+        first[table].setdefault(key, (str(op), old))
+    alive = {
+        int(row[0])
+        for row in conn.execute("SELECT id FROM nodes WHERE tree = ?", (tree,))
+    }
+    nodes = first.get("nodes", {})
+    added = sum(
+        1 for k, (op, _) in nodes.items() if op == "insert" and k in alive
+    )
+    removed = sum(
+        1
+        for k, (op, old) in nodes.items()
+        if op != "insert" and old.get("tree") == tree and k not in alive
+    )
+    refiled = 0
+    for section, (op, old) in first.get("node_members", {}).items():
+        if section is None or op != "delete":
+            continue
+        now = conn.execute(
+            "SELECT m.node_id FROM node_members m JOIN nodes n "
+            "ON n.id = m.node_id WHERE m.section_id = ? AND n.tree = ?",
+            (section, tree),
+        ).fetchone()
+        refiled += int(now is not None and now[0] != old["node_id"])
+    written = 0
+    for node, (op, old) in first.get("briefs", {}).items():
+        now = conn.execute(
+            "SELECT created_at FROM briefs WHERE node_id = ?", (node,)
+        ).fetchone()
+        if now is not None and node in alive:
+            written += int(op == "insert" or old.get("created_at") != now[0])
+    return {
+        "topics_added": added,
+        "topics_removed": removed,
+        "sections_refiled": refiled,
+        "briefs_rewritten": written,
+    }
+
+
+def _plain_row(before: object) -> dict[str, object]:
+    """A journaled row's old values, ``quote()`` literals undone."""
+    if not before:
+        return {}
+    out: dict[str, object] = {}
+    for column, literal in json.loads(str(before)).items():
+        if literal == "NULL":
+            out[column] = None
+        elif literal.startswith("'"):
+            out[column] = literal[1:-1].replace("''", "'")
+        else:
+            try:
+                out[column] = int(literal)
+            except ValueError:
+                out[column] = float(literal)
+    return out

@@ -58,3 +58,28 @@ def test_a_fresh_job_carries_nothing(tmp_path: Path) -> None:
         store.insert(conn, "job_b", None, "t", "sync-tree", "{}", NOW)
     assert earlier.carried(db, "job_b") is None
     db.close()
+
+
+def test_upper_briefs_a_cut_run_wrote_count_from_the_ledger(
+    tmp_path: Path,
+) -> None:
+    db = Database.at(tmp_path / "hrono.db")
+    _job_with(db, {"stages": [], "current": {"op": "brief-upper"}})
+    with db.write() as conn:
+        for _ in range(3):
+            conn.execute(
+                "INSERT INTO llm_calls (job_id, model, role, provider, "
+                "duration_ms, ok, created_at) VALUES "
+                "('job_a', 'm', 'brief-upper', 'p', 1, 1, ?)",
+                ("2026-11-14T09:00:00+00:00",),
+            )
+    result = {
+        "stages": [
+            {"op": "brief-upper", "seconds": 1, "result": {"briefed": 1}}
+        ],
+        "earlier": {"at": NOW, "stages": [], "cut": "brief-upper"},
+    }
+    with db.connect() as conn:
+        whole = earlier.whole_job(conn, "job_a", result)
+    assert whole["stages"][0]["result"]["briefed"] == 4
+    db.close()

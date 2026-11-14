@@ -10,7 +10,8 @@ previous run had finished (and the one it was in) off the job row, the new run
 stores them in its own result under ``earlier``, and ``whole_job`` adds them
 to the counts when the run ends. A stage the ledger counts one call per item
 for (a brief, a condensation) is added from the ledger, which also holds the
-part of the stage that was cut. What cannot be added up (a cut judge stage:
+part of the stage that was cut. The tree's diff is read from the change
+journal, which holds the writes of every run of the job. What cannot be added up (a cut judge stage:
 a panel of calls per topic) is said so: "counts since the restart".
 """
 
@@ -21,9 +22,12 @@ import sqlite3
 from collections.abc import Mapping
 from datetime import UTC, datetime
 
+from hrono.tree import changes
+
 # ledger role -> (stage op, the count it reports, the key it nests under)
 _ONE_CALL_EACH: dict[str, tuple[str, str, str | None]] = {
     "brief": ("brief", "briefed", None),
+    "brief-upper": ("brief-upper", "briefed", None),
     "condense": ("update", "condensed", "condense"),
 }
 # a stage cut in the middle whose finished part nothing else records
@@ -80,7 +84,7 @@ def whole_job(
     ledger = _calls_before(conn, job_id, str(earlier["at"]))
     # the ledger counts a brief or a condensation once, finished stage or cut
     # stage alike: for these it is read instead of the stages' own counts
-    counted = {op: key for op, key, _ in _ONE_CALL_EACH.values()}
+    counted = frozenset(key for _, key, _ in _ONE_CALL_EACH.values())
     seen: dict[str, int] = {}
     for old in before:
         op = str(old.get("op"))
@@ -89,7 +93,7 @@ def whole_job(
         seen[op] = at + 1
         if at < len(same):
             same[at]["result"] = _added(
-                same[at].get("result"), old.get("result"), counted.get(op)
+                same[at].get("result"), old.get("result"), counted
             )
             same[at]["seconds"] = round(
                 float(same[at].get("seconds") or 0)
@@ -100,6 +104,8 @@ def whole_job(
         if ledger.get(role):
             _add_calls(stages, op, key, nested, ledger[role])
     for key, value in list(out.items()):
+        if key == "tree":
+            out[key] = _tree_whole(conn, job_id, value)
         if key in _NOT_SUMMED or isinstance(value, bool):
             continue
         if isinstance(value, int):
@@ -116,6 +122,17 @@ def whole_job(
     if earlier.get("cut") in _UNCOUNTED_WHEN_CUT:
         out["since_restart"] = earlier["at"]
     return out
+
+
+def _tree_whole(conn: sqlite3.Connection, job_id: str, now: object) -> object:
+    """The tree's diff over the whole job, read from its change journal: the
+    run's own diff starts at the restart, after the first run wrote briefs."""
+    row = conn.execute(
+        "SELECT tree FROM jobs WHERE id = ?", (job_id,)
+    ).fetchone()
+    if row is None or row["tree"] is None or not isinstance(now, Mapping):
+        return now
+    return changes.during(conn, str(row["tree"]), job_id)
 
 
 def _earlier_count(before: list[dict[str, object]], key: str) -> int:
@@ -154,15 +171,15 @@ def _add_calls(
 
 
 def _added(
-    now: object, old: object, skip: str | None
+    now: object, old: object, skip: frozenset[str]
 ) -> dict[str, object] | None:
-    """Two results of the same stage, counts added (``skip`` is read from the
-    ledger instead)."""
+    """Two results of the same stage, counts added (the ``skip`` keys are read
+    from the ledger instead)."""
     if not isinstance(old, Mapping):
         return dict(now) if isinstance(now, Mapping) else None
     out = dict(now) if isinstance(now, Mapping) else {}
     for key, value in old.items():
-        if isinstance(value, bool) or key in _NOT_SUMMED or key == skip:
+        if isinstance(value, bool) or key in _NOT_SUMMED or key in skip:
             continue
         if isinstance(value, int):
             current = out.get(key, 0)

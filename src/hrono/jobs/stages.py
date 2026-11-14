@@ -96,9 +96,17 @@ class Stages:
         )
 
     def run[Made](
-        self, op: str, call: Callable[[], Made], *, over: str | None = None
+        self,
+        op: str,
+        call: Callable[[], Made],
+        *,
+        over: str | None = None,
+        recorded: Callable[[Made], Mapping[str, object] | None] | None = None,
     ) -> Made:
-        """Run one stage; record it, or raise ``StageFailed`` naming it."""
+        """Run one stage; record it, or raise ``StageFailed`` naming it.
+
+        A stage that returns a mapping records it; ``recorded`` picks what to
+        record from one that returns something else."""
         started = self._clock()
         self._tell({**self.outcome(), "current": {"op": op, "over": over}})
         try:
@@ -109,7 +117,10 @@ class Stages:
             raise StageFailed(
                 op, noted_item(exc) or over, exc, self.outcome()
             ) from exc
-        result = made if isinstance(made, Mapping) else None
+        if recorded is not None:
+            result = recorded(made)
+        else:
+            result = made if isinstance(made, Mapping) else None
         self._done.append(Done(op, over, self._clock() - started, result))
         self._tell(self.outcome())
         return made

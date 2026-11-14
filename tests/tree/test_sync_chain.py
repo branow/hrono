@@ -32,7 +32,7 @@ from hrono.registry import store as registry_store
 from hrono.registry.collections.sources import SOURCES
 from hrono.server.outcome import read
 from hrono.summarize import briefs, review
-from hrono.tree import sync_chain
+from hrono.tree import changes, sync_chain
 from hrono.tree.maintain import maintain
 from hrono.tree.sync_chain import sync
 from tests import world
@@ -1312,3 +1312,70 @@ def test_a_sync_stopped_and_run_again_reports_the_whole_jobs_counts(
     assert stages["brief"]["briefed"] == calls["brief"]
     assert stages["update"]["condense"]["condensed"] == calls["condense"]
     assert f"{topics} topics judged" in read(result).did
+    # briefs written before the stop count too: the sync's own headline, its
+    # tree diff and the ledger agree on the whole job
+    with db.connect() as conn:
+        since = "created_at >= (SELECT created_at FROM jobs WHERE id = ?)"
+        written = conn.execute(
+            f"SELECT COUNT(*) FROM briefs WHERE {since}",  # noqa: S608
+            (job_id,),
+        ).fetchone()[0]
+        upper = conn.execute(
+            "SELECT COUNT(*) FROM briefs b JOIN nodes n ON n.id = b.node_id "
+            f"WHERE n.level > 0 AND b.{since}",  # noqa: S608
+            (job_id,),
+        ).fetchone()[0]
+    assert upper > 0
+    assert (
+        sum(
+            (s["result"] or {}).get("briefed", 0)
+            for s in result["stages"]
+            if s["op"] in ("brief-upper", "adopt")
+        )
+        == upper
+    )
+    assert written > 0
+    assert result["tree"]["briefs_rewritten"] == written
+    assert f"{written} briefs written" in read(result).did
+
+
+def test_the_journal_counts_a_jobs_tree_changes_as_a_snapshot_diff_does(
+    built: tuple[Database, Path], tmp_path: Path
+) -> None:
+    db, origin = built
+    for i in range(6):
+        edit(origin, f"f{i}.txt", f"module {i} has been rewritten now\n")
+    with db.connect() as conn:
+        before = changes.snapshot(conn, TREE)
+    worker = Worker(
+        db,
+        {
+            "sync-tree": lambda job, ctx: sync(
+                job,
+                ctx,
+                encoder_for=fake_encoder,
+                client=Judge(),
+                core_labeler=lambda vectors: [0] * len(vectors),
+            )
+        },
+        cache_root=cache_root(tmp_path / "hrono.db"),
+    )
+    worker.start()
+    job_id = enqueue(db, "sync-tree", {}, tree=TREE)
+    try:
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            with db.connect() as conn:
+                job = to_job(store.get(conn, job_id))
+            if job.status in ("succeeded", "failed"):
+                break
+            time.sleep(0.05)
+    finally:
+        worker.stop()
+        worker.join(timeout=10)
+    assert job.status == "succeeded", job.error
+    with db.connect() as conn:
+        assert changes.during(conn, TREE, job_id) == changes.since(
+            conn, TREE, before
+        )
+    assert (job.result or {})["tree"]["briefs_rewritten"] > 0

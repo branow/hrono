@@ -169,7 +169,14 @@ def sync(
         key: _total(value, above.get(key)) if key != "pinned" else value
         for key, value in repaired.items()
     }
-    adopted, late = run.run("adopt", adopt)
+    adopted, late = run.run(
+        "adopt",
+        adopt,
+        # the briefs it wrote: the ledger counts them as the stages' own
+        recorded=lambda made: (
+            {"briefed": made[1]["briefed"]} if made[1].get("briefed") else None
+        ),
+    )
     reviewed.append(late)
     # brief, brief-upper and adopt wrote node:// brief passages; vectorise
     # them, as maintain does, or recall's cosine leg never sees a brief
@@ -233,6 +240,7 @@ def _adopt(
     """
     made = brief(_stage(tree, "brief"), context, client=client, skip=left)
     unfinished = int(made.get("topics_left", 0))  # type: ignore[call-overload]
+    written = int(made.get("briefed", 0))  # type: ignore[call-overload]
     attached = 0
     for level in _levels(context, tree, floor=0):
         attached += len(
@@ -245,6 +253,7 @@ def _adopt(
         )
     reviewed = [_brief_upper_levels(tree, context, client=client)]
     unfinished += int(reviewed[0].get("topics_left", 0))  # type: ignore[call-overload]
+    written += int(reviewed[0].get("briefed", 0))  # type: ignore[call-overload]
     if _forest(context, tree):
         # a drain on a one-topic tree leaves two tops and no level above to
         # attach to; only `build_tree` may mint the root that collects them,
@@ -260,8 +269,10 @@ def _adopt(
         )
         reviewed.append(_brief_upper_levels(tree, context, client=client))
         unfinished += int(reviewed[-1].get("topics_left", 0))  # type: ignore[call-overload]
+        written += int(reviewed[-1].get("briefed", 0))  # type: ignore[call-overload]
     return attached, {
         **_sum(reviewed),
+        **({"briefed": written} if written else {}),
         **({"topics_left": unfinished} if unfinished else {}),
     }
 
@@ -284,7 +295,11 @@ def _total(first: object, second: object) -> object:
 def _sum(runs: list[dict[str, object]]) -> dict[str, object]:
     """The insights outcomes of the runs in one stage, added up (or none)."""
     ran = [
-        {key: value for key, value in one.items() if key != "topics_left"}
+        {
+            key: value
+            for key, value in one.items()
+            if key not in ("topics_left", "briefed")
+        }
         for one in runs
     ]
     ran = [one for one in ran if one]
@@ -317,10 +332,23 @@ def _brief_upper_levels(
     """
     runs: list[dict[str, object]] = []
     left = 0
+    written = 0
+
+    def rebrief(at: int) -> dict[str, object]:
+        nonlocal written
+        made = brief_upper(
+            _stage(tree, "brief-upper", level=at),
+            context,
+            client=client,  # type: ignore[arg-type]
+        )
+        written += int(made.get("briefed", 0))  # type: ignore[call-overload]
+        return made
+
     for level in _levels(context, tree, floor=1):
         made = brief_upper(
             _stage(tree, "brief-upper", level=level), context, client=client
         )
+        written += int(made.get("briefed", 0))  # type: ignore[call-overload]
         left += int(made.get("topics_left", 0))  # type: ignore[call-overload]
         runs.append(
             review.run(
@@ -329,14 +357,14 @@ def _brief_upper_levels(
                 levels=[level],
                 root=False,
                 client=client,  # type: ignore[arg-type]
-                rebrief=lambda at: brief_upper(
-                    _stage(tree, "brief-upper", level=at),
-                    context,
-                    client=client,  # type: ignore[arg-type]
-                ),
+                rebrief=rebrief,
             )
         )
-    return {**_sum(runs), **({"topics_left": left} if left else {})}
+    return {
+        **_sum(runs),
+        **({"briefed": written} if written else {}),
+        **({"topics_left": left} if left else {}),
+    }
 
 
 def _levels(context: JobContext, tree: str, *, floor: int) -> tuple[int, ...]:

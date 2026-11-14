@@ -165,6 +165,13 @@ Runs shows every job live: status, progress, sub-steps and spend, split by
 stage. A failed run says what stopped it and what to do next, and can be
 retried with one click.
 
+A job that ran again after a server restart or a crash shows the whole job's
+counts, not the second run's: briefs and condensations from the usage ledger,
+the tree's diff from the change journal, finished stages added up. When a
+judge, propagate, upper or repair stage was cut by the restart, its counts
+start there and the page says "Counts since the restart at <time>"; `hrono
+jobs get` prints the same line.
+
 A run that changed the tree says what it changed: how many of the tree's
 topics it touched, which ones (new, rewritten, regrouped or retired, lit in
 the tree), and the sections added and removed. An admin can revert it, which

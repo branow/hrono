@@ -27,7 +27,13 @@ one server and one knowledge base. See [api.md](api.md).
 - **Jobs**: config is data you PUT; work is a job you POST. A background
   worker thread (`src/hrono/jobs/worker.py`) runs one job at a time from the
   op registry (`jobs/ops.py`). A job whose heartbeat stops is re-queued, which
-  is safe because the expensive stages are content-hash cached. Stopping the
+  is safe because the expensive stages are content-hash cached. The re-queued
+  run reports the whole job: the stages the first run finished, the briefs and
+  condensations it wrote (read from the usage ledger) and the tree's diff (read
+  from the change journal) are added to the second run's own counts
+  (`jobs/earlier.py`). A judge, propagate, upper or repair stage cut by the
+  restart cannot be added up, so its counts say "since the restart". Stopping
+  the
   server does the same on purpose: the worker puts its running job back on the
   queue and cancels every model call in flight (`llm/inflight.py`), which ends
   the `claude` subprocess behind each, and shutdown waits up to 25 s for that.
