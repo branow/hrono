@@ -89,6 +89,7 @@ dev = [
     # The claude-code provider's tests drive the real SDK against a stub CLI.
     "claude-agent-sdk>=0.2.165,<0.3",
     "playwright==1.56.0",
+    "pytest-timeout>=2.4.0",
 ]
 
 [build-system]
@@ -114,6 +115,12 @@ testpaths = ["tests"]
 # loadgroup keeps the "umap" groups of tests/conftest.py on one worker; without
 # -n it changes nothing.
 addopts = "--dist loadgroup"
+# a test that waits longer than this fails with its name and every thread's
+# stack (in its captured output) and the run goes on. "thread" kills the xdist
+# worker, which xdist then reruns 8 times with no stack; "signal" works there.
+# A slow test needing more sets @pytest.mark.timeout(<seconds>).
+timeout = 60
+timeout_method = "signal"
 markers = [
     "slow: drives a real browser or runs the real UMAP recipe (tests/conftest.py)",
 ]

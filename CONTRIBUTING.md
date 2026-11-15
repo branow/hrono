@@ -46,6 +46,12 @@ uv run pytest tests/<area>/test_x.py -k word   # one module, matching tests
 uv run pytest -n auto -m "not slow"      # everything but the slow tests
 ```
 
+Every test has a 60 s bound (pytest-timeout, `timeout_method = "signal"`): a
+test that waits longer fails with its name and a dump of every thread's stack
+in its captured output. (`thread` kills the xdist worker, and xdist reruns the
+test 8 times with no stack.) Never raise the bound to pass; find the wait. A
+test that truly needs more says so with `@pytest.mark.timeout(<seconds>)`.
+
 `slow` marks the tests that drive a real Chromium or run the real UMAP recipe
 (see `tests/conftest.py`); a quick run skips them. Run them, or the whole gate,
 before you finish: CI runs every test and skips none.
