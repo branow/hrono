@@ -135,3 +135,8 @@ acceptance recheck. Left: 1.65 h, 250k.
 hang in 30 fast and 5 full runs. Early acceptance pass 1's gap (serve
 traceback while the model loads) and the E078/E079 followups become E080
 (3 tickets), started now: +1.0 h, +130k, inside the plan.
+
+2026-11-15 E080 accepted at 9953c58: every planned epic is accepted or
+merged. Its four copy minors stay in backlog/E080-followups.md. Left: the
+E080 merge (0.1 h, 10k) and the scoped acceptance recheck (0.5 h, 100k),
+inside the 417k left.
