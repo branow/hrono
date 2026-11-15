@@ -357,3 +357,15 @@ What the PO decided for you, why, and how to undo it. Newest last.
   130k, inside the 464k left. Undo: archive E080, restore
   `archive/acceptance-1-serve-traceback-while-model-loads.md`,
   `archive/E078-followups.md` and `archive/E079-followups.md`.
+- D49 2026-11-15 (acceptance 2026-11-15 pass 2): its one gap, the suite
+  hanging in 2 of 8 runs inside SQLite's C code (a test writes on the
+  connection it injected into `create_app` while the app's worker polls
+  it), becomes E081 (infra, three tickets): reproduce on demand, move
+  test writes onto a second connection to the same file with a guard,
+  and a per-test `faulthandler` exit backstop. Why: E079's goal (the
+  suite ends every run) is not met, so this is the same planned bar, not
+  a proposal. Rejected: a higher bound, reruns, product changes for
+  tests. Cost: about 1.5 h and 150k, plus the recheck (0.5 h, 100k),
+  inside the 390k left. Undo: archive E081, restore
+  `archive/acceptance-2-2026-11-15-suite-hangs-on-shared-connection.md`
+  to `backlog/`.

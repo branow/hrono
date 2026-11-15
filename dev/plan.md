@@ -1,8 +1,8 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-15 (E079 and the recheck, run with 500k tokens; first approved 2026-11-14; the plan approved 2026-11-13 is done)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-15): the scoped acceptance recheck only, about 0.5 h
-and 100k output tokens
+Left (2026-11-15): E081 (1.5 h, 150k) and the scoped acceptance recheck (0.5 h, 100k): 2.0 h
+and 250k output tokens
 
 ## What changed since the approval (2026-11-14, D47)
 Every approved epic (E067-E078) is merged. Acceptance pass 3 found every
@@ -144,3 +144,10 @@ inside the 417k left.
 2026-11-15 E080 merged at 9d5c75b: every planned epic is in done/. Left:
 the scoped acceptance recheck (0.5 h, 100k), inside the 412k left. E080's
 four copy minors stay in backlog/E080-followups.md.
+
+2026-11-15 acceptance pass 2 (scoped, D49): every outcome holds; the
+suite still hangs in 2 of 8 runs (a test writes on the app's injected
+connection while its worker polls it, in C code no signal reaches). It
+becomes E081 (3 tickets, infra), started now: 1.0 + 0.4 + 0.1 h, 150k.
+Then the scoped acceptance recheck (0.5 h, 100k). Left: 2.0 h and 250k,
+inside the 390k left.
