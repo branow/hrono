@@ -151,3 +151,9 @@ connection while its worker polls it, in C code no signal reaches). It
 becomes E081 (3 tickets, infra), started now: 1.0 + 0.4 + 0.1 h, 150k.
 Then the scoped acceptance recheck (0.5 h, 100k). Left: 2.0 h and 250k,
 inside the 390k left.
+
+2026-11-15 E081 accepted at 9762c9c: the suite ended in 30 of 30 fast
+and 5 of 5 full runs on a clean clone, 46-56 s. Its four test-hygiene
+minors stay in backlog/E081-followups.md. Left: the E081 merge (0.1 h,
+10k) and the scoped acceptance recheck (0.5 h, 100k), inside the 334k
+left.
