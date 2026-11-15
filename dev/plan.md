@@ -1,8 +1,8 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-15 (E079 and the recheck, run with 500k tokens; first approved 2026-11-14; the plan approved 2026-11-13 is done)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-15, D48): E079's merge, E080 and the recheck, about 1.5 h
-and 240k output tokens, 1 at a time
+Left (2026-11-15): the scoped acceptance recheck only, about 0.5 h
+and 100k output tokens
 
 ## What changed since the approval (2026-11-14, D47)
 Every approved epic (E067-E078) is merged. Acceptance pass 3 found every
@@ -140,3 +140,7 @@ traceback while the model loads) and the E078/E079 followups become E080
 merged. Its four copy minors stay in backlog/E080-followups.md. Left: the
 E080 merge (0.1 h, 10k) and the scoped acceptance recheck (0.5 h, 100k),
 inside the 417k left.
+
+2026-11-15 E080 merged at 9d5c75b: every planned epic is in done/. Left:
+the scoped acceptance recheck (0.5 h, 100k), inside the 412k left. E080's
+four copy minors stay in backlog/E080-followups.md.
