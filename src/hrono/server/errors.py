@@ -23,6 +23,7 @@ from hrono.errors import (
     AppError,
     DomainError,
     Invalid,
+    Unavailable,
     as_app_error,
     envelope,
 )
@@ -48,7 +49,8 @@ def install(app: FastAPI) -> None:
 
 def _handle_app_error(request: Request, exc: Exception) -> JSONResponse:
     error = exc if isinstance(exc, AppError) else AppError("internal error")
-    if error.status_code >= 500:
+    # a wait the server expects (model loading, database busy) is no fault
+    if error.status_code >= 500 and not isinstance(error, Unavailable):
         _logger.error("%s", error.code, exc_info=error)
     else:
         _logger.warning("%s: %s", error.code, error.message)

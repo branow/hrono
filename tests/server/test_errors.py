@@ -12,6 +12,7 @@ from hrono.errors import (
     Invalid,
     NotFound,
     Unauthorized,
+    Unavailable,
 )
 from hrono.server.errors import install
 
@@ -34,6 +35,7 @@ def app_with_demo_routes() -> FastAPI:
             "notfound": NotFound("missing", details={"name": "x"}),
             "conflict": Conflict("exists"),
             "invalid": Invalid("bad field"),
+            "wait": Unavailable("the embedding model is still loading"),
             "teapot": Teapot("short and stout"),
         }
         raise errors[code]
@@ -114,3 +116,17 @@ def test_4xx_logs_warning_5xx_logs_error(
     with caplog.at_level(logging.WARNING, logger="hrono"):
         client.get("/raise/notfound")
     assert any(r.levelno == logging.WARNING for r in caplog.records)
+
+
+def test_an_expected_wait_logs_one_line_and_no_traceback(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    client = TestClient(app_with_demo_routes(), raise_server_exceptions=False)
+    with caplog.at_level(logging.WARNING, logger="hrono"):
+        response = client.get("/raise/wait")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "unavailable"
+    [record] = caplog.records
+    assert record.levelno == logging.WARNING
+    assert record.exc_info is None
+    assert "still loading" in record.getMessage()
