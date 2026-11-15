@@ -373,3 +373,16 @@ def test_a_provider_setup_does_not_know_gets_rows_with_no_model_id() -> None:
     rows = defaults.models_for("openai", "c")
 
     assert [r["model"] for r in rows if r["kind"] == "text"] == [""] * 5
+
+
+def test_the_basis_says_one_section_not_one_sections(
+    conn: sqlite3.Connection,
+) -> None:
+    _register(conn, "trees", name="plain", sources=[])
+    _models(conn, "anthropic", price=PRICE)
+
+    one = estimate.sync(conn, "plain", 1, width=4)
+    two = estimate.sync(conn, "plain", 2, width=4)
+
+    assert one.basis.startswith("1 section reported;")
+    assert two.basis.startswith("2 sections reported;")
