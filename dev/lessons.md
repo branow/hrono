@@ -38,3 +38,4 @@
 - po, ui: a Done when that says "one line at 390" for a decided sentence is measured first (text width vs the card width, en and uk); E078 asked one line for text needing 337 px (en) and 404 px (uk) of 290, qa had to stop and PO ruled D46.
 - dev, ui, i18n: a word made a {parameter} (about, up to) in a translated sentence is rendered once per value in uk and read aloud; E078 shipped uk "до сплати до $19.07" (word repeated, qa followup); give the variant its own sentence key.
 - po: the last epic of a run reserves a pass for the suite itself: run the full and fast suites 5+ times on a clean clone before acceptance, so a flake is found by dev and not as the final gap (acceptance 3, E068-E078).
+- po, dev: a hunt for a rare hang ("1 run in 6") that finds nothing in 30 clean runs ends with the bound kept and the Log saying so, not more runs; and wall time of a loop run is read as pytest time, since the machine heavy lock added 5 min to 2 of 30 runs (E079).
