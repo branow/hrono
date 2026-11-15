@@ -1,8 +1,8 @@
 # Plan: go through the backlog and fix the app
-Approved: 2026-11-14 (E079 and the recheck; the plan approved 2026-11-13 is done)
+Approved: 2026-11-15 (E079 and the recheck, run with 500k tokens; first approved 2026-11-14; the plan approved 2026-11-13 is done)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-14): 1 epic and a recheck, about 1.7 h and 250k output
-tokens, 1 at a time (on battery)
+Left (2026-11-15): 1 epic and a recheck, about 1.7 h and 250k output
+tokens, 1 at a time
 
 ## What changed since the approval (2026-11-14, D47)
 Every approved epic (E067-E078) is merged. Acceptance pass 3 found every
@@ -125,3 +125,6 @@ Needs you:
 2026-11-14 run approved (300k tokens): the workflow halted before any
 start (one epic is budgeted at 400k, more than is left). E079 waits in
 todo/; it needs about 150k plus 100k for the recheck.
+
+2026-11-15 run approved (500k tokens): E079 starts now; then the scoped
+acceptance recheck. Left: 1.65 h, 250k.

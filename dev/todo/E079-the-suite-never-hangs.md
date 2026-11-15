@@ -70,3 +70,4 @@ Done when:
 
 ## Log
 - 2026-11-14 po: created from acceptance pass 3's one gap (D47).
+- 2026-11-15 po: plan approved again (500k tokens); started.
