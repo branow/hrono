@@ -51,6 +51,8 @@ test that waits longer fails with its name and a dump of every thread's stack
 in its captured output. (`thread` kills the xdist worker, and xdist reruns the
 test 8 times with no stack.) Never raise the bound to pass; find the wait. A
 test that truly needs more says so with `@pytest.mark.timeout(<seconds>)`.
+A hang inside native code, which the 60 s signal cannot interrupt, still dumps
+every thread's stack after 90 s (`faulthandler_timeout`).
 
 `slow` marks the tests that drive a real Chromium or run the real UMAP recipe
 (see `tests/conftest.py`); a quick run skips them. Run them, or the whole gate,

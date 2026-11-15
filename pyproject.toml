@@ -121,6 +121,9 @@ addopts = "--dist loadgroup"
 # A slow test needing more sets @pytest.mark.timeout(<seconds>).
 timeout = 60
 timeout_method = "signal"
+# a hang inside native code (no Python frame to signal) still dumps every
+# thread's stack after this many seconds
+faulthandler_timeout = 90
 markers = [
     "slow: drives a real browser or runs the real UMAP recipe (tests/conftest.py)",
 ]
