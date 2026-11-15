@@ -131,7 +131,9 @@ def _server_with_model(tmp_path: Path, model_id: str) -> tuple[object, str]:
     return conn, token
 
 
-def test_a_recall_before_the_model_is_ready_says_so(tmp_path: Path) -> None:
+def test_a_recall_before_the_model_is_ready_says_so(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     """A question does not queue behind a load it cannot see.
 
     The in-flight set is seeded rather than raced for: "loading" and "failed"
@@ -147,14 +149,20 @@ def test_a_recall_before_the_model_is_ready_says_so(tmp_path: Path) -> None:
 
     try:
         with TestClient(app, raise_server_exceptions=False) as client:
-            response = client.post(
-                "/trees/default/recall",
-                json={"question": "anything"},
-                headers={"Authorization": f"Bearer {token}"},
-            )
+            caplog.clear()
+            with caplog.at_level(logging.WARNING, logger="hrono"):
+                response = client.post(
+                    "/trees/default/recall",
+                    json={"question": "anything"},
+                    headers={"Authorization": f"Bearer {token}"},
+                )
     finally:
         runner._INFLIGHT.discard(model_id)
 
+    # an expected wait is one warning line in the serve log, no traceback
+    said = [r for r in caplog.records if r.name == "hrono"]
+    assert [r.levelno for r in said] == [logging.WARNING]
+    assert said[0].exc_info is None
     assert response.status_code == 503
     body = response.json()["error"]
     assert body["code"] == "unavailable"
