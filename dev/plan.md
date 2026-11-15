@@ -157,3 +157,8 @@ and 5 of 5 full runs on a clean clone, 46-56 s. Its four test-hygiene
 minors stay in backlog/E081-followups.md. Left: the E081 merge (0.1 h,
 10k) and the scoped acceptance recheck (0.5 h, 100k), inside the 334k
 left.
+
+2026-11-15 E081 merged at 0cf3aa1: every planned epic is in done/. Left:
+the scoped acceptance recheck (0.5 h, 100k), inside the 331k left. The
+E080 copy minors and E081 test-hygiene minors stay in backlog (polish,
+no epic of their own).
