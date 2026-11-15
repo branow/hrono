@@ -346,3 +346,14 @@ What the PO decided for you, why, and how to undo it. Newest last.
   not have, so plan.md waits on a new `go`. Cost: about 1.15 h and 150k,
   plus the recheck (0.5 h, 100k). Undo: archive E079, restore
   `archive/acceptance-3-suite-hangs-near-end.md` to `backlog/`.
+- D48 2026-11-15 (E079 review, acceptance 2026-11-15 pass 1): E079
+  accepted with `timeout_method = "signal"`, not the "thread" it named
+  (under xdist thread crashes the worker 9 times and shows no stack). The
+  pass's one gap (a traceback per "still loading" recall in the serve
+  terminal) becomes E080 with E079's faulthandler followup and the E078
+  estimate-copy followups (1 section, 0 sections, the sections bound, uk
+  "до" repeated). Why: a defect a user hits on first run, inside the
+  approved run; the followups share its small size. Cost: about 0.9 h and
+  130k, inside the 464k left. Undo: archive E080, restore
+  `archive/acceptance-1-serve-traceback-while-model-loads.md`,
+  `archive/E078-followups.md` and `archive/E079-followups.md`.

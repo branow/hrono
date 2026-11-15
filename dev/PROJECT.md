@@ -28,7 +28,8 @@ Read by every autodev agent. Keep it short and true.
 - Affected tests: `uv run pytest <test files>` (or `tests/<area>`)
 - Fast suite (dev, once per epic before hand-off; merge after a clean
   rebase): `uv run pytest -n auto -m "not slow"`, budget 90 seconds
-  (measured 54 s, 2070 tests, 2026-11-02).
+  (measured 42-55 s, 2500 tests, 2026-11-15; a test over 60 s
+  fails with its name, pytest-timeout).
 - Full suite (qa, once per epic; merge only after a resolved conflict):
   `uv run pytest -n auto`, through the plugin's `heavy` lock.
 - Browser drivers: Playwright against the production app on a real port,

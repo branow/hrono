@@ -1,8 +1,8 @@
 # Plan: go through the backlog and fix the app
 Approved: 2026-11-15 (E079 and the recheck, run with 500k tokens; first approved 2026-11-14; the plan approved 2026-11-13 is done)
 Estimate: 8 epics, about 11.6 h and 2.02M output tokens, 1 at a time
-Left (2026-11-15): 1 epic and a recheck, about 1.7 h and 250k output
-tokens, 1 at a time
+Left (2026-11-15, D48): E079's merge, E080 and the recheck, about 1.5 h
+and 240k output tokens, 1 at a time
 
 ## What changed since the approval (2026-11-14, D47)
 Every approved epic (E067-E078) is merged. Acceptance pass 3 found every
@@ -14,8 +14,10 @@ have, so it needs your yes:
 | # | Epic | What the user gets | Outcome | Tickets | Hours (build + verify + merge) | Tokens |
 |---|------|--------------------|---------|---------|------|--------|
 | 13 | E079 | the suite finishes every run; a stuck test fails within 60 s and names itself | quality bar (suite) | 2 | 0.75 + 0.3 + 0.1 | 150k |
+| 14 | E080 | the serve log shows no traceback while the model loads; the estimate says "1 section", "no model call" at 0, refuses absurd sizes; a native hang dumps stacks | O4, O7 asked | 3 | 0.75 + 0.15 + 0.1 | 130k |
 Then: a scoped acceptance recheck (0.5 h, 100k).
-Total left: 1.65 h and 250k output tokens. The last run halted with 231k
+Total left: E079 merge (0.1 h, 10k) + E080 (1.0 h, 130k) + recheck (0.5 h,
+100k) = 1.6 h and 240k output tokens. The last run halted with 231k
 tokens left, so it needs a new token budget of at least 250k.
 
 ## The approved plan (done)
@@ -128,3 +130,8 @@ todo/; it needs about 150k plus 100k for the recheck.
 
 2026-11-15 run approved (500k tokens): E079 starts now; then the scoped
 acceptance recheck. Left: 1.65 h, 250k.
+
+2026-11-15 E079 accepted at ba2ffcd (D48): the signal method stays; no
+hang in 30 fast and 5 full runs. Early acceptance pass 1's gap (serve
+traceback while the model loads) and the E078/E079 followups become E080
+(3 tickets), started now: +1.0 h, +130k, inside the plan.
