@@ -11,6 +11,7 @@ load, so they are set here, before any test module imports them.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 
 import pytest
 
@@ -24,7 +25,7 @@ for _name in (
     os.environ.setdefault(_name, "1")
 
 # Imported after the variables above, which numpy and numba read on load.
-from tests import numba_cache, template_db  # noqa: E402
+from tests import app_connection, numba_cache, template_db  # noqa: E402
 
 # Before any test module imports ``open_database``: a new database is a copy
 # of one migrated once per process (see tests/template_db.py).
@@ -33,6 +34,7 @@ template_db.install()
 # tests/numba_cache.py), so a warm run skips most of the cost described below.
 numba_cache.install()
 
+from hrono.server import app as app_module  # noqa: E402
 
 # Importing umap and compiling its numba kernels costs about nine seconds once
 # per process, and it lands in whichever test first runs a real build. Spread
@@ -93,3 +95,17 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             # warm work, and one worker holding all of it is the whole run.
             group = "umap-tree" if module.startswith("tests/tree/") else "umap"
             item.add_marker(pytest.mark.xdist_group(group))
+
+
+# The app gets a connection of its own, never the one a test writes on (see
+# tests/app_connection.py).
+@pytest.fixture(autouse=True)
+def _app_never_shares_the_tests_connection(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    app_connection.raw = (
+        request.node.get_closest_marker("adopts_raw_connection") is not None
+    )
+    monkeypatch.setattr(app_module, "Database", app_connection.OwnConnection)
+    yield
+    app_connection.reset()

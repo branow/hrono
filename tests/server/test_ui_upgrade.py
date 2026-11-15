@@ -724,7 +724,8 @@ def test_the_start_asks_for_every_tree_that_has_no_answer(tree: Tree) -> None:
     upgrade.ensure_all(db)
     assert not _asked(tree)  # kept: nothing to work out
 
-    tree.conn.execute("DELETE FROM tree_upgrade")  # type: ignore[attr-defined]
+    with tree.conn:  # type: ignore[attr-defined]
+        tree.conn.execute("DELETE FROM tree_upgrade")  # type: ignore[attr-defined]
     upgrade.ensure_all(db)
     assert _asked(tree)
 

@@ -51,8 +51,12 @@ test that waits longer fails with its name and a dump of every thread's stack
 in its captured output. (`thread` kills the xdist worker, and xdist reruns the
 test 8 times with no stack.) Never raise the bound to pass; find the wait. A
 test that truly needs more says so with `@pytest.mark.timeout(<seconds>)`.
-A hang inside native code, which the 60 s signal cannot interrupt, still dumps
-every thread's stack after 90 s (`faulthandler_timeout`).
+A hang inside native code, which the 60 s signal cannot interrupt, ends the
+worker after 75 s (`faulthandler_timeout` with `faulthandler_exit_on_timeout`):
+every thread's stack goes to stderr and xdist reports "worker crashed while
+running <test>". `--max-worker-restart=0` makes that the end of the run, not
+eight reruns of the same hang. A test marked for more than 60 s must also
+raise `faulthandler_timeout`, or it is ended at 75.
 
 `slow` marks the tests that drive a real Chromium or run the real UMAP recipe
 (see `tests/conftest.py`); a quick run skips them. Run them, or the whole gate,
@@ -196,11 +200,15 @@ open an issue first so the approach can be agreed before the work.
   runner itself.
 - A wait that proves something takes time is scaled down, not slept at
   production length; a poll interval is a module constant the test patches.
-- A fixture that writes through the adopted database connection while a
-  `TestClient` is running stops the worker first
-  (`client.app.state.worker.stop()`, then `join`). The worker polls the same
-  SQLite connection from its own thread, and two threads interleaving
-  transactions on one connection fail intermittently.
+- A test writes on its own connection while a `TestClient` runs, as a second
+  process would. `tests/conftest.py` gives `create_app(connection=conn)` a
+  second connection to the same file (`tests/app_connection.py`), so the
+  worker's poll and the test never share one SQLite handle (two suite runs
+  hung that way, E081). Commit what the app must see (`with conn:`); to watch
+  what the app runs, trace `of(conn)`. `tests/server/test_app_connection.py`
+  fails if that wiring goes, and `test_shared_connection_stress.py` runs the
+  old pattern in a loop. A test of `Database.adopt` itself is marked
+  `adopts_raw_connection`.
 
 ## Reporting bugs and security issues
 

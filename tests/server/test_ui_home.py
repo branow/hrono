@@ -27,6 +27,7 @@ from hrono.server import outcome
 from hrono.server.app import create_app
 from hrono.server.freshness import Heads
 from hrono.server.ui.overview import RECENT_RUNS
+from tests.app_connection import of
 from tests.server.repo import commit, head_of, make_repo
 
 KEY = Fernet.generate_key()
@@ -358,10 +359,10 @@ def test_home_reads_only_the_runs_it_shows(browser: Browser) -> None:
         browser.run(f"job_{n:04d}", "succeeded", stamp=f"2026-10-03T{n:05d}")
     browser.sign_in()
     statements: list[str] = []
-    browser.conn.set_trace_callback(statements.append)  # type: ignore[attr-defined]
+    of(browser.conn).set_trace_callback(statements.append)  # type: ignore[attr-defined]
 
     browser.home()
-    browser.conn.set_trace_callback(None)  # type: ignore[attr-defined]
+    of(browser.conn).set_trace_callback(None)  # type: ignore[attr-defined]
 
     asked = [s for s in statements if "FROM jobs" in s]
     bounds = [

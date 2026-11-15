@@ -29,6 +29,7 @@ from hrono.ingest.identity import Address, content_hash
 from hrono.registry import store as registry_store
 from hrono.server import overlays
 from hrono.server.app import create_app
+from tests.app_connection import of
 
 KEY = Fernet.generate_key()
 TREE = "default"
@@ -314,11 +315,11 @@ def _embedding_reads(browser: Browser, url: str) -> int:
         if "embeddings" in statement.lower():
             seen += 1
 
-    browser.conn.set_trace_callback(count)  # type: ignore[attr-defined]
+    of(browser.conn).set_trace_callback(count)  # type: ignore[attr-defined]
     try:
         browser.client.get(url)
     finally:
-        browser.conn.set_trace_callback(None)  # type: ignore[attr-defined]
+        of(browser.conn).set_trace_callback(None)  # type: ignore[attr-defined]
     return seen
 
 

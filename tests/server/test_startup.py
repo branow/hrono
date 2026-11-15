@@ -47,6 +47,7 @@ def test_repeat_startup_applies_nothing(tmp_path: Path) -> None:
     conn.close()
 
 
+@pytest.mark.adopts_raw_connection
 def test_injected_connection_is_used_and_left_open(tmp_path: Path) -> None:
     conn = open_database(tmp_path / "hrono.db")
     app = create_app(connection=conn, master_key=KEY, key_id=1)
