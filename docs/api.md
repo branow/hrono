@@ -141,7 +141,8 @@ and the `insights_passes` rows, never stored. `hrono tree config set <name>
 `GET /trees/{name}/estimate` is what the Set up page prints, from the same
 function: for an unbuilt tree, its fetched git sources cut into sections
 (`unread` and `elsewhere` name the sources it could not count); for a built one,
-`?sections=N` new sections placed by a sync (refused with 400 without it). It
+`?sections=N` new sections placed by a sync (refused with 400 without it,
+and with 422 above 1,000,000). It
 returns `{kind, sections, calls, tokens: {input, output}, seconds, metered,
 subscription, unpriced, stages: [{role, model, calls, input, output}], basis,
 unread, elsewhere}`; `metered` and `subscription` are `{usd, low, high}` or

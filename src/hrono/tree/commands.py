@@ -128,11 +128,16 @@ def _estimate_text(name: str, body: dict[str, object]) -> list[str]:
         return [*lines, f"Nothing to estimate for tree '{name}' yet."]
     tokens = body["tokens"]
     what = "Syncing" if body["kind"] == "sync" else "Building"
-    lines.append(
-        f"{what} '{name}': about {body['calls']} model calls over "
-        f"{body['sections']} sections, {tokens['input']:,} tokens in and "  # type: ignore[index]
-        f"{tokens['output']:,} out, roughly {body['seconds']} s."  # type: ignore[index]
-    )
+    if body["calls"] == 0:
+        lines.append(f"{what} '{name}': no model call.")
+    else:
+        sections = body["sections"]
+        unit = "section" if sections == 1 else "sections"
+        lines.append(
+            f"{what} '{name}': about {body['calls']} model calls over "
+            f"{sections} {unit}, {tokens['input']:,} tokens in and "  # type: ignore[index]
+            f"{tokens['output']:,} out, roughly {body['seconds']} s."  # type: ignore[index]
+        )
     for key, said in (
         ("metered", "Billed"),
         ("subscription", "At the API's prices, an estimate and not spend"),

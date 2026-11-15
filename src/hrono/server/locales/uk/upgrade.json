@@ -12,7 +12,7 @@
   "{about} {amount} counting billed and subscription calls together, an estimate": "{about} {amount}, якщо рахувати разом виклики з оплатою за токени й за підпискою, це оцінка",
   "billed {about} {amount}": "до сплати {about} {amount}",
   "about": "близько",
-  "up to": "до",
+  "up to": "не більше",
   "written by an older prompt": "написаний за старішим промптом",
   "written by another model": "написаний іншою моделлю",
   "{n} brief was written by an older prompt|{n} briefs were written by an older prompt": [

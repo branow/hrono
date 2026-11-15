@@ -17,7 +17,7 @@ import sqlite3
 from dataclasses import asdict
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
@@ -269,9 +269,16 @@ def _paths_in(
     return found
 
 
+# a sync estimate above this is a typo, not a plan: refuse it, do not price it
+MAX_ESTIMATE_SECTIONS = 1_000_000
+
+
 @router.get("/trees/{name}/estimate")
 def estimate_tree(
-    name: str, request: Request, _: Reader, sections: int | None = None
+    name: str,
+    request: Request,
+    _: Reader,
+    sections: Annotated[int | None, Query(le=MAX_ESTIMATE_SECTIONS)] = None,
 ) -> dict[str, object]:
     """What building ``name`` would cost, or what ``sections`` new ones would.
 

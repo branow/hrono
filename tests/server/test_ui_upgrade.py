@@ -624,8 +624,9 @@ def test_a_sub_cent_low_end_reads_up_to_in_ukrainian(tree: Tree) -> None:
     home = tree.home("uk")
 
     assert plan.usd is not None
-    assert f"до сплати до ${plan.usd:,.2f}" in home
+    assert f"до сплати не більше ${plan.usd:,.2f}" in home
     assert "близько &lt;$0.01" not in home and "up to" not in home
+    assert "до сплати до" not in home
 
 
 def _asked(tree: Tree) -> bool:

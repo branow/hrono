@@ -391,9 +391,10 @@ def _said(
     found: Cut, basis: _Basis, rewrites: int, uncounted: bool = False
 ) -> str:
     where = f"counted from {found.files} files" if found.files else "reported"
-    said = f"{found.sections} sections {where}; " + ORIGINS[
-        basis.origin
-    ].format(per_topic=basis.per_topic, asks=basis.asks)
+    unit = "section" if found.sections == 1 else "sections"
+    said = f"{found.sections} {unit} {where}; " + ORIGINS[basis.origin].format(
+        per_topic=basis.per_topic, asks=basis.asks
+    )
     if uncounted:
         said += "; " + NOT_COUNTED
     if rewrites:

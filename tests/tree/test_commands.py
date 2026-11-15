@@ -160,6 +160,37 @@ def test_a_price_whose_low_end_is_under_a_cent_reads_up_to_the_high_end(
     assert "<$0.01 to" not in result.output
 
 
+@pytest.mark.parametrize(
+    ("sections", "calls", "line"),
+    [
+        (1, 18, "about 18 model calls over 1 section, "),
+        (0, 0, "Syncing 'acme': no model call."),
+    ],
+)
+def test_estimate_says_one_section_and_no_model_call(
+    monkeypatch: pytest.MonkeyPatch, sections: int, calls: int, line: str
+) -> None:
+    money = {"low": 0.0, "high": 0.0, "usd": 0.0}
+    body = {
+        **ESTIMATE,
+        "kind": "sync",
+        "sections": sections,
+        "calls": calls,
+        "subscription": money,
+    }
+    monkeypatch.setattr(
+        "hrono.tree.commands.from_profile", lambda: FakeEstimateClient(body)
+    )
+
+    result = runner.invoke(
+        cli.app, ["tree", "estimate", "acme", "--sections", str(sections)]
+    )
+
+    assert line in result.output
+    assert "1 sections" not in result.output
+    assert "0 model calls" not in result.output
+
+
 def test_estimate_of_a_built_tree_names_the_cli_option(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

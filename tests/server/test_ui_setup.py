@@ -801,6 +801,12 @@ def test_a_built_tree_is_estimated_by_the_sections_a_sync_places(
         f"/trees/{TREE}/estimate?sections=-1", headers=reader
     )
 
+    absurd = setup.client.get(
+        f"/trees/{TREE}/estimate?sections=99999999999999999999", headers=reader
+    )
+    assert absurd.status_code == 422
+    assert absurd.json()["error"]["code"] == "validation-error"
+    assert "1000000" in absurd.text
     assert refused.status_code == 400 and "?sections=N" in refused.text
     assert refused.json()["error"]["code"] == "sections-needed"
     assert quiet["calls"] == 0  # nothing new: no leaf brief, no call
